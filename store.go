@@ -48,6 +48,13 @@ type Session struct {
 	Loose bool `json:"loose,omitempty"`
 }
 
+// Memo is one memory file an AI agent wrote or changed: what it chose to remember.
+type Memo struct {
+	Time  time.Time `json:"t"` // when the file was last changed
+	Path  string    `json:"path"`
+	Title string    `json:"title"`
+}
+
 type Commit struct {
 	Project string    `json:"project"`
 	Repo    string    `json:"repo"`
@@ -100,6 +107,7 @@ type Bundle struct {
 	From     time.Time               `json:"from"`
 	To       time.Time               `json:"to"`
 	Sessions []Session               `json:"sessions,omitempty"`
+	Memos    []Memo                  `json:"memos,omitempty"`
 	Commits  []Commit                `json:"commits,omitempty"`
 	Notes    []Note                  `json:"notes,omitempty"`
 	Todos    []Todo                  `json:"todos,omitempty"`
@@ -109,7 +117,7 @@ type Bundle struct {
 }
 
 func (b *Bundle) empty() bool {
-	return len(b.Sessions)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
+	return len(b.Sessions)+len(b.Memos)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
 }
 
 func dayDir(date string) string     { return filepath.Join(homeDir(), "days", date) }
@@ -233,6 +241,11 @@ func splitDay(b Bundle, date string) Bundle {
 		}
 		if len(kept.Prompts) > 0 {
 			out.Sessions = append(out.Sessions, kept)
+		}
+	}
+	for _, m := range b.Memos {
+		if in(m.Time) {
+			out.Memos = append(out.Memos, m)
 		}
 	}
 	for _, c := range b.Commits {

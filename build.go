@@ -50,6 +50,9 @@ func itemIDs(records []Bundle) []string {
 				ids = append(ids, fmt.Sprintf("p:%s:%d", s.ID, p.Time.UnixMilli()))
 			}
 		}
+		for _, m := range b.Memos {
+			ids = append(ids, fmt.Sprintf("m:%s@%d", m.Path, m.Time.Unix()))
+		}
 		for _, c := range b.Commits {
 			ids = append(ids, "c:"+c.Hash)
 		}
@@ -82,6 +85,11 @@ func onlyNew(records []Bundle, seen map[string]bool) []Bundle {
 			}
 			if len(ns.Prompts) > 0 {
 				nb.Sessions = append(nb.Sessions, ns)
+			}
+		}
+		for _, m := range b.Memos {
+			if !seen[fmt.Sprintf("m:%s@%d", m.Path, m.Time.Unix())] {
+				nb.Memos = append(nb.Memos, m)
 			}
 		}
 		for _, c := range b.Commits {
@@ -119,6 +127,9 @@ func cut(s string, n int) string {
 	}
 	return s
 }
+
+// maxMemos bounds what one day sends to the model.
+const maxMemos = 60
 
 // renderMaterial lays a day's records out as text. promptChars and
 // maxPrompts shrink it when a day is too large to send whole.
@@ -207,6 +218,25 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 				}
 				fmt.Fprintf(&b, "  Files the assistant created or changed here: %s%s\n", strings.Join(shown, ", "), more)
 			}
+		}
+	}
+	first = true
+	for _, r := range records {
+		memos := r.Memos
+		skipped := 0
+		if len(memos) > maxMemos {
+			skipped = len(memos) - maxMemos
+			memos = memos[:maxMemos]
+		}
+		for _, m := range memos {
+			if first {
+				section("Notes the AI agents saved to memory (one line per file changed)")
+				first = false
+			}
+			fmt.Fprintf(&b, "- %s %s (%s)%s\n", clock(m.Time), m.Title, filepath.Base(m.Path), hostTag(r.Host))
+		}
+		if skipped > 0 {
+			fmt.Fprintf(&b, "- (%d more memory files left out)\n", skipped)
 		}
 	}
 	first = true

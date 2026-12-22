@@ -87,6 +87,66 @@ func TestReadSessionKeepsOnlyTypedPrompts(t *testing.T) {
 	}
 }
 
+func TestCollectMemory(t *testing.T) {
+	cfg := sandbox(t)
+	from := time.Date(2026, 12, 19, 0, 0, 0, 0, time.Local)
+	to := from.AddDate(0, 0, 1)
+	project1 := filepath.Join(cfg.ClaudeDir, "projects", "one", "memory")
+	project2 := filepath.Join(cfg.ClaudeDir, "projects", "two", "memory")
+	homeMemory := filepath.Join(os.Getenv("HOME"), "agent-memory")
+	excluded := filepath.Join(t.TempDir(), "excluded-memory")
+	cfg.MemoryDirs = []string{"~/agent-memory", excluded}
+	cfg.Exclude = []string{excluded}
+
+	write := func(path, body string, at time.Time) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	descriptionPath := filepath.Join(project1, "build.md")
+	write(descriptionPath, "---\nname: build\ndescription: \"Keep builds on Go 1.24; older toolchains fail\"\n---\n\nbody\n", from.Add(3*time.Hour))
+	namePath := filepath.Join(project1, "deploy.md")
+	write(namePath, "---\nname: \"deploy   checklist\"\n---\n\nbody\n", from.Add(time.Hour))
+	headingPath := filepath.Join(project2, "release.md")
+	write(headingPath, "  # Release   checklist\n\nbody\n", from.Add(4*time.Hour))
+	customPath := filepath.Join(homeMemory, "plain.md")
+	write(customPath, "\nplain   note title\nmore\n", from.Add(2*time.Hour))
+	write(filepath.Join(project2, "MEMORY.md"), "# Index\n", from.Add(2*time.Hour))
+	write(filepath.Join(project2, ".git", "hidden.md"), "# Hidden\n", from.Add(2*time.Hour))
+	write(filepath.Join(project2, "notes.txt"), "not markdown\n", from.Add(2*time.Hour))
+	write(filepath.Join(project2, "old.md"), "# Old\n", from.Add(-time.Hour))
+	write(filepath.Join(excluded, "excluded.md"), "# Excluded\n", from.Add(2*time.Hour))
+
+	memos, status := collectMemory(cfg, from, to)
+	if status.State != "ok" || status.Count != 4 || len(memos) != 4 {
+		t.Fatalf("got %d memos and status %+v; want 4", len(memos), status)
+	}
+	want := []Memo{
+		{Time: from.Add(time.Hour), Path: namePath, Title: "deploy checklist"},
+		{Time: from.Add(2 * time.Hour), Path: "~/agent-memory/plain.md", Title: "plain note title"},
+		{Time: from.Add(3 * time.Hour), Path: descriptionPath, Title: "Keep builds on Go 1.24; older toolchains fail"},
+		{Time: from.Add(4 * time.Hour), Path: headingPath, Title: "Release checklist"},
+	}
+	for i := range want {
+		if memos[i] != want[i] {
+			t.Errorf("memo %d = %+v, want %+v", i, memos[i], want[i])
+		}
+	}
+	cfg.ClaudeDir = filepath.Join(t.TempDir(), "missing")
+	cfg.MemoryDirs = nil
+	if _, status := collectMemory(cfg, from, to); status.State != "skipped" || status.Detail == "" {
+		t.Errorf("without folders, status = %+v; want skipped with a detail", status)
+	}
+}
+
 func TestLarkEventsToleratesEnvelopes(t *testing.T) {
 	doc := `{"ok":true,"data":{"items":[
 		{"summary":"Standup","start_time":{"timestamp":"1797700000"},"end_time":{"timestamp":"1797701800"}},
@@ -126,6 +186,58 @@ func TestSplitDayFilesByLocalDay(t *testing.T) {
 	}
 	if back := splitDay(b, "2026-12-17"); len(back.Notes) != 1 || back.Notes[0].ID != "b" {
 		t.Errorf("a note with a date belongs to that date: %+v", back.Notes)
+	}
+}
+
+func TestMemoMaterial(t *testing.T) {
+	from, _, _ := dayWindow("2026-12-19")
+	memo := Memo{Time: from.Add(2 * time.Hour), Path: "~/notes/build.md", Title: "Build needs Go 1.24"}
+	b := Bundle{Host: "box", Memos: []Memo{
+		{Time: from.Add(-time.Minute), Path: "~/notes/old.md", Title: "Old"},
+		memo,
+	}}
+	day := splitDay(b, "2026-12-19")
+	if len(day.Memos) != 1 || day.Memos[0] != memo {
+		t.Fatalf("split memos = %+v, want %+v", day.Memos, memo)
+	}
+	if (&Bundle{Memos: []Memo{memo}}).empty() {
+		t.Error("a bundle with only a memo is not empty")
+	}
+
+	id := fmt.Sprintf("m:%s@%d", memo.Path, memo.Time.Unix())
+	if ids := itemIDs([]Bundle{day}); len(ids) != 1 || ids[0] != id {
+		t.Errorf("item ids = %v, want %q", ids, id)
+	}
+	if fresh := onlyNew([]Bundle{day}, map[string]bool{id: true}); len(fresh) != 0 {
+		t.Errorf("seen memo was kept: %+v", fresh)
+	}
+	if fresh := onlyNew([]Bundle{day}, map[string]bool{}); len(fresh) != 1 || len(fresh[0].Memos) != 1 || fresh[0].Memos[0] != memo {
+		t.Errorf("new memo was dropped: %+v", fresh)
+	}
+
+	text := renderMaterial("2026-12-19", []Bundle{day}, "hub", 300, 0)
+	wantLine := fmt.Sprintf("- %s Build needs Go 1.24 (build.md) @box", clock(memo.Time))
+	if !strings.Contains(text, "## Notes the AI agents saved to memory (one line per file changed)\n"+wantLine+"\n") {
+		t.Errorf("memory section missing from:\n%s", text)
+	}
+	many := Bundle{Host: "box"}
+	for i := 0; i < maxMemos+2; i++ {
+		many.Memos = append(many.Memos, Memo{
+			Time:  from.Add(time.Duration(i) * time.Minute),
+			Path:  fmt.Sprintf("~/notes/m%d.md", i),
+			Title: fmt.Sprintf("Memo %d", i),
+		})
+	}
+	limited := renderMaterial("2026-12-19", []Bundle{many}, "hub", 300, 0)
+	if !strings.Contains(limited, fmt.Sprintf("(m%d.md) @box\n", maxMemos-1)) {
+		t.Errorf("memo %d missing from:\n%s", maxMemos-1, limited)
+	}
+	if strings.Contains(limited, fmt.Sprintf("(m%d.md)", maxMemos)) || !strings.Contains(limited, "- (2 more memory files left out)\n") {
+		t.Errorf("memo limit was not stated correctly:\n%s", limited)
+	}
+	plain := renderMaterial("2026-12-19", []Bundle{{Host: "box"}}, "hub", 300, 0)
+	if strings.Contains(plain, "Notes the AI agents saved to memory") {
+		t.Errorf("bundle without memos rendered a memory section:\n%s", plain)
 	}
 }
 
@@ -238,7 +350,9 @@ func TestConfigSet(t *testing.T) {
 	must(configSet(&cfg, "disabled_sources", "lark", "set"))
 	must(configSet(&cfg, "disabled_sources", "git", "add"))
 	must(configSet(&cfg, "disabled_sources", "lark", "rm"))
-	if cfg.Language != "zh" || cfg.CatchupDays != 3 || len(cfg.Disabled) != 1 || cfg.Disabled[0] != "git" {
+	must(configSet(&cfg, "memory_dirs", "~/agent-memory", "add"))
+	if cfg.Language != "zh" || cfg.CatchupDays != 3 || len(cfg.Disabled) != 1 || cfg.Disabled[0] != "git" ||
+		len(cfg.MemoryDirs) != 1 || cfg.MemoryDirs[0] != filepath.Join(os.Getenv("HOME"), "agent-memory") {
 		t.Errorf("config after edits: %+v", cfg)
 	}
 	for _, bad := range [][3]string{{"role", "boss", "set"}, {"report_time", "25:00", "set"}, {"port", "x", "set"}, {"nope", "1", "set"}, {"language", "zh", "add"}} {

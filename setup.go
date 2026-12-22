@@ -281,7 +281,7 @@ type Check struct {
 }
 
 // optionalSources maps check names to the sources disabled_sources takes.
-var optionalSources = map[string]string{"claude sessions": "claude", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
+var optionalSources = map[string]string{"claude sessions": "claude", "agent memory": "memory", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
 
 func doctor(cfg Config, checkRemotes bool) []Check {
 	var out []Check
@@ -309,6 +309,16 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		add("claude sessions", "ok", fmt.Sprintf("%d session files in %s", len(files), projects), "")
 	default:
 		add("claude sessions", "off", "nothing at "+projects, "daybook config set claude_dir <path>   # only if Claude Code keeps its data elsewhere")
+	}
+
+	dirs := memoryDirs(cfg)
+	switch {
+	case cfg.disabled("memory"):
+		add("agent memory", "off", "disabled in config", "daybook config rm disabled_sources memory")
+	case len(dirs) == 0:
+		add("agent memory", "off", "no agent memory folders found", "daybook config add memory_dirs <path>")
+	default:
+		add("agent memory", "ok", fmt.Sprintf("%d folders read", len(dirs)), "")
 	}
 
 	if _, err := exec.LookPath("git"); err != nil {

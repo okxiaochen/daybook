@@ -119,8 +119,9 @@ with a `hint` naming the fix. `daybook schema` prints the whole command surface.
 Collection calls no model. On each scheduled run, for a day that has new
 material, one prompt goes to `claude -p --model haiku` (your existing Claude Code login; no
 API key). It contains only: the prompts *you* typed, cut to 300 characters;
-commit subjects; calendar titles and times; finished task titles; your notes.
-Never assistant replies, tool output or file contents.
+commit subjects; the one-line description of each memory file an agent changed
+that day; calendar titles and times; finished task titles; your notes. Never
+assistant replies, tool output or other file contents.
 
 - Say how reports should be written (template, grouping, what to leave out):
   `daybook instructions --set "..."`, or the settings page. It is added to the
@@ -130,6 +131,7 @@ Never assistant replies, tool output or file contents.
   `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
   '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
 - Leave a folder out entirely: `daybook config add exclude ~/personal`
+- Read memory folders from other agents: `daybook config add memory_dirs <path>`
 - Use another AI command line or a wrapper — anything that reads the prompt on
   stdin and prints only the answer: `daybook config set summarizer_cmd "<cmd>"`,
   then `daybook doctor --model` to prove it works. It runs under `sh -c`, so it

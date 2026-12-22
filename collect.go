@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -281,6 +283,133 @@ func collectClaude(cfg Config, from, to time.Time) ([]Session, SourceStatus) {
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Prompts[0].Time.Before(out[j].Prompts[0].Time) })
+	return out, SourceStatus{State: "ok", Count: len(out)}
+}
+
+// ---- agent memory ----
+
+func memoryDirs(cfg Config) []string {
+	matches, _ := filepath.Glob(filepath.Join(claudeDir(cfg), "projects", "*", "memory"))
+	all := append(matches, cfg.MemoryDirs...)
+	var out []string
+	for _, dir := range all {
+		dir = filepath.Clean(expandPath(dir))
+		if underAny(dir, cfg.Exclude) {
+			continue
+		}
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			continue
+		}
+		out = append(out, dir)
+	}
+	return out
+}
+
+func tildePath(path string) string {
+	home, _ := os.UserHomeDir()
+	rel, _ := filepath.Rel(home, path)
+	if !strings.HasPrefix(rel, "..") {
+		return filepath.Join("~", rel)
+	}
+	return path
+}
+
+func memoTitle(raw string) string {
+	lines := strings.Split(raw, "\n")
+	body := lines
+	var description, name string
+	if strings.TrimSpace(lines[0]) == "---" {
+		for i, line := range lines[1:] {
+			if strings.TrimSpace(line) == "---" {
+				body = lines[i+2:]
+				break
+			}
+			key, value, _ := strings.Cut(line, ":")
+			value = strings.TrimSpace(value)
+			if len(value) > 1 && value[0] == value[len(value)-1] && (value[0] == '"' || value[0] == '\'') {
+				value = strings.TrimSpace(value[1 : len(value)-1])
+			}
+			switch strings.TrimSpace(key) {
+			case "description":
+				description = value
+			case "name":
+				name = value
+			}
+		}
+	}
+	title := description
+	if title == "" {
+		title = name
+	}
+	if title == "" {
+		for _, line := range body {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "#") {
+				title = strings.TrimSpace(strings.TrimLeft(line, "#"))
+				break
+			}
+		}
+	}
+	if title == "" {
+		for _, line := range body {
+			if line = strings.TrimSpace(line); line != "" {
+				title = line
+				break
+			}
+		}
+	}
+	return cut(spaceRe.ReplaceAllString(strings.TrimSpace(title), " "), 200)
+}
+
+func readMemoTitle(path string) (string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, 4*1024))
+	if err != nil {
+		return "", false
+	}
+	return memoTitle(string(raw)), true
+}
+
+func collectMemory(cfg Config, from, to time.Time) ([]Memo, SourceStatus) {
+	if cfg.disabled("memory") {
+		return nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
+	}
+	dirs := memoryDirs(cfg)
+	if len(dirs) == 0 {
+		return nil, SourceStatus{State: "skipped", Detail: "no agent memory folders found"}
+	}
+	var out []Memo
+	for _, root := range dirs {
+		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() {
+				if strings.HasPrefix(d.Name(), ".") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.Name() == "MEMORY.md" || !strings.HasSuffix(d.Name(), ".md") {
+				return nil
+			}
+			st, err := d.Info()
+			if err != nil || st.ModTime().Before(from) || !st.ModTime().Before(to) {
+				return nil
+			}
+			title, ok := readMemoTitle(path)
+			if !ok {
+				return nil
+			}
+			out = append(out, Memo{Time: st.ModTime(), Path: tildePath(path), Title: title})
+			return nil
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Time.Before(out[j].Time) })
 	return out, SourceStatus{State: "ok", Count: len(out)}
 }
 
@@ -681,6 +810,8 @@ func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	var st SourceStatus
 	b.Sessions, st = collectClaude(cfg, from, to)
 	b.Sources["claude"] = st
+	b.Memos, st = collectMemory(cfg, from, to)
+	b.Sources["memory"] = st
 	var dirs []string
 	for _, s := range b.Sessions {
 		dirs = append(dirs, sessionDir(s))
