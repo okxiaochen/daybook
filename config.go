@@ -54,8 +54,9 @@ type Config struct {
 	ScanRoots     []string `json:"scan_roots" help:"folders searched for git repositories, so your own commits made outside Claude Code (in an editor or a terminal) are found too; filled in on first use with the folders in your home that hold repositories; empty turns the search off"`
 	Authors       []string `json:"authors" help:"more git author names or emails that are you (a work address, an old name); git's own user.name and user.email, globally and in each repository, and this computer's account name count already"`
 	Exclude       []string `json:"exclude" help:"paths left out entirely; a session or repository under any of them is ignored"`
-	Disabled      []string `json:"disabled_sources" help:"sources to skip: claude, git, lark, cadence"`
+	Disabled      []string `json:"disabled_sources" help:"sources to skip: claude, codex, git, lark, cadence"`
 	ClaudeDir     string   `json:"claude_dir" help:"Claude Code config directory; empty means $CLAUDE_CONFIG_DIR or ~/.claude"`
+	CodexHomes    []string `json:"codex_homes" help:"Codex home folders to read sessions from; empty means $CODEX_HOME or ~/.codex"`
 	CadenceBin    string   `json:"cadence_bin" help:"path of the cadence command; empty means look it up"`
 	LarkBin       string   `json:"lark_bin" help:"path of lark-cli; empty means look it up"`
 	Remotes       []Remote `json:"remotes"`
@@ -355,7 +356,7 @@ func setConfigValue(cfg *Config, key, value, op string) error {
 				return err
 			}
 		}
-		if key == "repos" || key == "exclude" || key == "scan_roots" {
+		if key == "repos" || key == "exclude" || key == "scan_roots" || key == "codex_homes" {
 			for i, p := range vals {
 				vals[i] = expandPath(p)
 			}

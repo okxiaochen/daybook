@@ -61,6 +61,24 @@ func claudeDir(cfg Config) string {
 	return filepath.Join(h, ".claude")
 }
 
+// codexHomes lists the Codex home folders to read, expanded.
+func codexHomes(cfg Config) []string {
+	homes := cfg.CodexHomes
+	if len(homes) == 0 {
+		if v := os.Getenv("CODEX_HOME"); v != "" {
+			homes = []string{v}
+		} else {
+			h, _ := os.UserHomeDir()
+			homes = []string{filepath.Join(h, ".codex")}
+		}
+	}
+	out := make([]string, len(homes))
+	for i, h := range homes {
+		out[i] = expandPath(h)
+	}
+	return out
+}
+
 // internalMarker opens every prompt Daybook itself sends to a model, so its
 // own summarising never shows up as work in the next report.
 const internalMarker = "[daybook]"
@@ -245,6 +263,44 @@ func underAny(path string, roots []string) bool {
 	return false
 }
 
+// prepareSession applies the filters and project assignment shared by all
+// session sources.
+func prepareSession(cfg Config, s Session) (Session, bool) {
+	if len(s.Prompts) == 0 || s.Cwd == homeDir() || underAny(s.Cwd, cfg.Exclude) || inTempDir(s.Cwd) {
+		return s, false
+	}
+	s.Project = repoOf(s.Cwd).Project
+	if repoOf(s.Cwd).Root == "" {
+		if r, ok := repoOfFiles(s); ok {
+			s.Project, s.Repo = r.Project, r.Root
+		} else {
+			s.Loose = true
+		}
+	}
+	name, keep := cfg.projectName(s.Project)
+	if !keep {
+		return s, false
+	}
+	s.Project = name
+	return s, true
+}
+
+// prepareRun applies the filters and project assignment for non-interactive
+// runs. Scratch folders stay in: delegated runs often work there.
+func prepareRun(cfg Config, r Run, cwd string) (Run, bool) {
+	if underAny(cwd, cfg.Exclude) {
+		return r, false
+	}
+	if repo := repoOf(cwd); repo.Root != "" {
+		name, keep := cfg.projectName(repo.Project)
+		if !keep {
+			return r, false
+		}
+		r.Project = name
+	}
+	return r, true
+}
+
 func collectClaude(cfg Config, from, to time.Time) ([]Session, SourceStatus) {
 	if cfg.disabled("claude") {
 		return nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
@@ -262,26 +318,173 @@ func collectClaude(cfg Config, from, to time.Time) ([]Session, SourceStatus) {
 			continue
 		}
 		s := readSession(f, from, to, cfg.PromptChars)
-		if len(s.Prompts) == 0 || s.Cwd == homeDir() || underAny(s.Cwd, cfg.Exclude) || inTempDir(s.Cwd) {
-			continue
-		}
-		s.Project = repoOf(s.Cwd).Project
-		if repoOf(s.Cwd).Root == "" {
-			if r, ok := repoOfFiles(s); ok {
-				s.Project, s.Repo = r.Project, r.Root
-			} else {
-				s.Loose = true
-			}
-		}
-		name, keep := cfg.projectName(s.Project)
+		s, keep := prepareSession(cfg, s)
 		if !keep {
 			continue
 		}
-		s.Project = name
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Prompts[0].Time.Before(out[j].Prompts[0].Time) })
 	return out, SourceStatus{State: "ok", Count: len(out)}
+}
+
+// ---- Codex sessions ----
+
+var (
+	codexTagRe    = regexp.MustCompile(`^<[a-z][a-z0-9_]*[\s>]`)
+	codexPastedRe = regexp.MustCompile(`</?pasted_content\b[^>]*>`)
+
+	codexMetaMark  = []byte(`"session_meta"`)
+	codexUserMarks = [][]byte{[]byte(`"role":"user"`), []byte(`"role": "user"`)}
+)
+
+type codexRead struct {
+	session Session
+	run     Run
+	exec    bool
+	leftOut bool
+}
+
+// readCodexSession extracts the user's prompts inside [from, to) from one
+// Codex thread, or the first surviving task from an exec run.
+func readCodexSession(path string, from, to time.Time, limit int) codexRead {
+	out := codexRead{session: Session{ID: strings.TrimSuffix(filepath.Base(path), ".jsonl"), Tool: "codex"}}
+	f, err := os.Open(path)
+	if err != nil {
+		return out
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 256*1024)
+	for {
+		line, err := r.ReadBytes('\n')
+		if len(line) > 0 && (bytes.Contains(line, codexMetaMark) || bytes.Contains(line, codexUserMarks[0]) || bytes.Contains(line, codexUserMarks[1])) {
+			var rec struct {
+				Type      string `json:"type"`
+				Timestamp string `json:"timestamp"`
+				Payload   struct {
+					ID           string `json:"id"`
+					Cwd          string `json:"cwd"`
+					Source       any    `json:"source"`
+					ThreadSource string `json:"thread_source"`
+					Type         string `json:"type"`
+					Role         string `json:"role"`
+					Content      []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				} `json:"payload"`
+			}
+			if json.Unmarshal(line, &rec) == nil {
+				switch rec.Type {
+				case "session_meta":
+					src, isString := rec.Payload.Source.(string)
+					if !isString || (rec.Payload.ThreadSource != "" && rec.Payload.ThreadSource != "user") {
+						out.leftOut = true
+						return out
+					}
+					out.session.ID, out.session.Cwd = rec.Payload.ID, rec.Payload.Cwd
+					if src == "exec" {
+						t, terr := time.Parse(time.RFC3339Nano, rec.Timestamp)
+						if terr != nil || t.Before(from) || !t.Before(to) {
+							return out
+						}
+						out.exec = true
+						out.run = Run{ID: rec.Payload.ID, Time: t, Tool: "codex"}
+					}
+				case "response_item":
+					if rec.Payload.Type != "message" || rec.Payload.Role != "user" {
+						break
+					}
+					t, terr := time.Parse(time.RFC3339Nano, rec.Timestamp)
+					if !out.exec && (terr != nil || t.Before(from) || !t.Before(to)) {
+						break
+					}
+					var parts []string
+					for _, c := range rec.Payload.Content {
+						if c.Type == "input_text" {
+							parts = append(parts, c.Text)
+						}
+					}
+					text := codexPastedRe.ReplaceAllString(strings.TrimSpace(strings.Join(parts, "\n")), "")
+					if text == "" || strings.HasPrefix(text, "# AGENTS.md instructions") || codexTagRe.MatchString(text) {
+						break
+					}
+					text = cleanPrompt(text, limit)
+					if text == "" {
+						break
+					}
+					if out.exec {
+						out.run.Title = text
+						return out
+					}
+					out.session.Prompts = append(out.session.Prompts, Prompt{Time: t, Text: text})
+				}
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	return out
+}
+
+func collectCodex(cfg Config, from, to time.Time) ([]Session, []Run, SourceStatus) {
+	if cfg.disabled("codex") {
+		return nil, nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
+	}
+	var roots []string
+	for _, home := range codexHomes(cfg) {
+		roots = append(roots, filepath.Join(home, "sessions"))
+	}
+	var out []Session
+	var runs []Run
+	leftOut := 0
+	found := false
+	for _, root := range roots {
+		if !fileExists(root) {
+			continue
+		}
+		found = true
+		files, _ := filepath.Glob(filepath.Join(root, "*", "*", "*", "rollout-*.jsonl"))
+		for _, f := range files {
+			st, err := os.Stat(f)
+			// A file last written before the window cannot hold anything in it.
+			if err != nil || st.ModTime().Before(from) {
+				continue
+			}
+			got := readCodexSession(f, from, to, cfg.PromptChars)
+			if got.leftOut {
+				leftOut++
+				continue
+			}
+			if got.exec {
+				if got.run.Title == "" {
+					continue
+				}
+				run, keep := prepareRun(cfg, got.run, got.session.Cwd)
+				if !keep {
+					continue
+				}
+				runs = append(runs, run)
+				continue
+			}
+			s, keep := prepareSession(cfg, got.session)
+			if !keep {
+				continue
+			}
+			out = append(out, s)
+		}
+	}
+	if !found {
+		return nil, nil, SourceStatus{State: "skipped", Detail: "no Codex sessions at " + strings.Join(roots, ", ")}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Prompts[0].Time.Before(out[j].Prompts[0].Time) })
+	sort.Slice(runs, func(i, j int) bool { return runs[i].Time.Before(runs[j].Time) })
+	status := SourceStatus{State: "ok", Count: len(out)}
+	if leftOut > 0 {
+		status.Detail = fmt.Sprintf("%d agent-started threads left out", leftOut)
+	}
+	return out, runs, status
 }
 
 // ---- git ----
@@ -681,6 +884,11 @@ func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	var st SourceStatus
 	b.Sessions, st = collectClaude(cfg, from, to)
 	b.Sources["claude"] = st
+	codex, runs, st := collectCodex(cfg, from, to)
+	b.Sources["codex"] = st
+	b.Sessions = append(b.Sessions, codex...)
+	b.Runs = runs
+	sort.Slice(b.Sessions, func(i, j int) bool { return b.Sessions[i].Prompts[0].Time.Before(b.Sessions[j].Prompts[0].Time) })
 	var dirs []string
 	for _, s := range b.Sessions {
 		dirs = append(dirs, sessionDir(s))

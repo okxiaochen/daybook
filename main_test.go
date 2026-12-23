@@ -87,6 +87,97 @@ func TestReadSessionKeepsOnlyTypedPrompts(t *testing.T) {
 	}
 }
 
+func TestCollectCodexKeepsTypedUserTurns(t *testing.T) {
+	cfg := sandbox(t)
+	home := t.TempDir()
+	cfg.CodexHomes = []string{home}
+	from := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 0, 1)
+	dir := filepath.Join(home, "sessions", "2026", "12", "19")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, lines ...string) {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		at := from.Add(12 * time.Hour)
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("rollout-2026-12-19T09-00-00-live.jsonl",
+		`{"timestamp":"2026-12-19T09:00:00.000Z","type":"session_meta","payload":{"id":"thread-live","cwd":"/work/proj","source":"cli","thread_source":"user"}}`,
+		`{"timestamp":"2026-12-19T09:01:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\ncwd: /work/proj\n</environment_context>"}]}}`,
+		`{"timestamp":"2026-12-19T09:02:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions\nfollow the rules"}]}}`,
+		`{"timestamp":"2026-12-19T10:00:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"fix the"},{"type":"input_text","text":"nightly job"}]}}`,
+		`{"timestamp":"2026-12-19T10:05:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<codex_internal_context source=\"goal\">\ninternal instructions\n</codex_internal_context>"}]}}`,
+		`{"timestamp":"2026-12-19T10:10:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<pasted_content id=\"p1\">pasted line</pasted_content>\nand a question"}]}}`,
+		`{"timestamp":"2026-12-20T10:00:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"outside the window"}]}}`,
+	)
+	write("rollout-2026-12-19T09-10-00-exec.jsonl",
+		`{"timestamp":"2026-12-19T09:10:00.000Z","type":"session_meta","payload":{"id":"thread-exec","cwd":"/work/proj","source":"exec","thread_source":"user"}}`,
+		`{"timestamp":"2026-12-19T09:11:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"run the batch"}]}}`,
+	)
+	write("rollout-2026-12-18T23-59-00-exec-old.jsonl",
+		`{"timestamp":"2026-12-18T23:59:00.000Z","type":"session_meta","payload":{"id":"thread-exec-old","cwd":"/work/proj","source":"exec"}}`,
+		`{"timestamp":"2026-12-19T00:01:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"started before the window"}]}}`,
+	)
+	write("rollout-2026-12-19T09-15-00-exec-empty.jsonl",
+		`{"timestamp":"2026-12-19T09:15:00.000Z","type":"session_meta","payload":{"id":"thread-exec-empty","cwd":"/work/proj","source":"exec"}}`,
+		`{"timestamp":"2026-12-19T09:16:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\ncwd: /work/proj\n</environment_context>"}]}}`,
+	)
+	write("rollout-2026-12-19T09-20-00-subagent.jsonl",
+		`{"timestamp":"2026-12-19T09:20:00.000Z","type":"session_meta","payload":{"id":"thread-subagent","cwd":"/work/proj","source":{"subagent":{"thread_id":"thread-live"}}}}`,
+		`{"timestamp":"2026-12-19T09:21:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"subagent prompt"}]}}`,
+	)
+	write("rollout-2026-12-19T09-30-00-review.jsonl",
+		`{"timestamp":"2026-12-19T09:30:00.000Z","type":"session_meta","payload":{"id":"thread-review","cwd":"/work/proj","source":"cli","thread_source":"guardian_review"}}`,
+		`{"timestamp":"2026-12-19T09:31:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"review prompt"}]}}`,
+	)
+
+	got, runs, status := collectCodex(cfg, from, to)
+	if status.State != "ok" || status.Count != 1 || len(got) != 1 {
+		t.Fatalf("collectCodex = %d sessions, status %+v", len(got), status)
+	}
+	s := got[0]
+	if s.ID != "thread-live" || s.Tool != "codex" || s.Cwd != "/work/proj" {
+		t.Errorf("session = id %q tool %q cwd %q", s.ID, s.Tool, s.Cwd)
+	}
+	if len(s.Prompts) != 2 || s.Prompts[0].Text != "fix the nightly job" || s.Prompts[1].Text != "pasted line and a question" {
+		t.Fatalf("prompts = %+v, want two typed prompts", s.Prompts)
+	}
+	wantRun := Run{
+		ID:    "thread-exec",
+		Time:  time.Date(2026, 12, 19, 9, 10, 0, 0, time.UTC),
+		Tool:  "codex",
+		Title: "run the batch",
+	}
+	if len(runs) != 1 || runs[0] != wantRun {
+		t.Fatalf("runs = %+v, want %+v", runs, wantRun)
+	}
+	if status.Detail != "2 agent-started threads left out" {
+		t.Errorf("detail = %q", status.Detail)
+	}
+}
+
+func TestRenderMaterialNamesCodex(t *testing.T) {
+	at := time.Date(2026, 12, 19, 10, 0, 0, 0, time.Local)
+	text := renderMaterial("2026-12-19", []Bundle{{Host: "mac", Sessions: []Session{
+		{ID: "claude", Project: "proj-a", Branch: "x", Prompts: []Prompt{{Time: at, Text: "one"}}},
+		{ID: "codex", Project: "proj-b", Branch: "x", Tool: "codex", Prompts: []Prompt{{Time: at.Add(time.Hour), Text: "two"}}},
+	}}}, "mac", 0, 0)
+	for _, want := range []string{
+		"\n### proj-a (10:00-10:00, branch x)\n",
+		"\n### proj-b (11:00-11:00, branch x, codex)\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("material missing %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestLarkEventsToleratesEnvelopes(t *testing.T) {
 	doc := `{"ok":true,"data":{"items":[
 		{"summary":"Standup","start_time":{"timestamp":"1797700000"},"end_time":{"timestamp":"1797701800"}},
@@ -113,7 +204,10 @@ func TestSplitDayFilesByLocalDay(t *testing.T) {
 	b := Bundle{Host: "h", Sessions: []Session{{ID: "s", Prompts: []Prompt{
 		{Time: from.Add(-time.Minute), Text: "yesterday"},
 		{Time: from.Add(time.Hour), Text: "today"},
-	}}}, Notes: []Note{
+	}}}, Runs: []Run{
+		{ID: "r-old", Time: from.Add(-time.Minute), Tool: "codex", Title: "yesterday"},
+		{ID: "r-today", Time: from.Add(3 * time.Hour), Tool: "codex", Title: "today"},
+	}, Notes: []Note{
 		{ID: "a", Time: from.Add(2 * time.Hour), Text: "today"},
 		{ID: "b", Time: from.Add(2 * time.Hour), Date: "2026-12-17", Text: "filed back"},
 	}}
@@ -121,11 +215,87 @@ func TestSplitDayFilesByLocalDay(t *testing.T) {
 	if len(day.Sessions) != 1 || len(day.Sessions[0].Prompts) != 1 || day.Sessions[0].Prompts[0].Text != "today" {
 		t.Errorf("sessions: %+v", day.Sessions)
 	}
+	if len(day.Runs) != 1 || day.Runs[0].ID != "r-today" {
+		t.Errorf("runs: %+v", day.Runs)
+	}
 	if len(day.Notes) != 1 || day.Notes[0].ID != "a" {
 		t.Errorf("notes: %+v", day.Notes)
 	}
 	if back := splitDay(b, "2026-12-17"); len(back.Notes) != 1 || back.Notes[0].ID != "b" {
 		t.Errorf("a note with a date belongs to that date: %+v", back.Notes)
+	}
+}
+
+func TestRunMaterial(t *testing.T) {
+	from, _, _ := dayWindow("2026-12-19")
+	run := Run{ID: "r1", Time: from.Add(2 * time.Hour), Project: "proj", Tool: "codex", Title: "run the batch"}
+	b := Bundle{Host: "box", Runs: []Run{run}}
+	if b.empty() {
+		t.Error("a bundle with only a run is not empty")
+	}
+
+	id := "r:" + run.ID
+	if ids := itemIDs([]Bundle{b}); len(ids) != 1 || ids[0] != id {
+		t.Errorf("item ids = %v, want %q", ids, id)
+	}
+	if fresh := onlyNew([]Bundle{b}, map[string]bool{id: true}); len(fresh) != 0 {
+		t.Errorf("seen run was kept: %+v", fresh)
+	}
+	if fresh := onlyNew([]Bundle{b}, map[string]bool{}); len(fresh) != 1 || len(fresh[0].Runs) != 1 || fresh[0].Runs[0] != run {
+		t.Errorf("new run was dropped: %+v", fresh)
+	}
+
+	text := renderMaterial("2026-12-19", []Bundle{b}, "hub", 300, 0)
+	wantLine := fmt.Sprintf("- %s [proj] run the batch @box", clock(run.Time))
+	if !strings.Contains(text, "## Tasks handed to coding agents (non-interactive runs, not typed by the user)\n"+wantLine+"\n") {
+		t.Errorf("run section missing from:\n%s", text)
+	}
+	noProject := renderMaterial("2026-12-19", []Bundle{{Host: "hub", Runs: []Run{
+		{Time: from.Add(time.Hour), Tool: "codex", Title: "scratch work"},
+	}}}, "hub", 300, 0)
+	if !strings.Contains(noProject, fmt.Sprintf("- %s scratch work\n", clock(from.Add(time.Hour)))) || strings.Contains(noProject, "[]") {
+		t.Errorf("empty project should leave out the bracket:\n%s", noProject)
+	}
+
+	batch := Bundle{Host: "hub", Runs: []Run{
+		{Time: from.Add(time.Minute), Tool: "codex", Title: "single one"},
+		{Time: from.Add(2 * time.Minute), Tool: "codex", Project: "proj", Title: "shard 7"},
+		{Time: from.Add(3 * time.Minute), Tool: "codex", Project: "proj", Title: "shard 12"},
+		{Time: from.Add(4 * time.Minute), Tool: "codex", Project: "proj", Title: "shard 3"},
+		{Time: from.Add(5 * time.Minute), Tool: "codex", Title: "single two"},
+	}}
+	grouped := renderMaterial("2026-12-19", []Bundle{batch}, "hub", 300, 0)
+	wantGrouped := "## Tasks handed to coding agents (non-interactive runs, not typed by the user)\n" +
+		fmt.Sprintf("- %s [proj] shard 7 (x3)\n- %s single one\n- %s single two\n",
+			clock(from.Add(2*time.Minute)), clock(from.Add(time.Minute)), clock(from.Add(5*time.Minute)))
+	if !strings.Contains(grouped, wantGrouped) {
+		t.Errorf("grouped runs:\n%s\nwant:\n%s", grouped, wantGrouped)
+	}
+
+	many := Bundle{Host: "box"}
+	for i := 0; i < maxRuns+1; i++ {
+		name := string(rune('A' + i))
+		at := from.Add(time.Duration(i) * 10 * time.Minute)
+		many.Runs = append(many.Runs,
+			Run{Time: at, Tool: "codex", Title: "batch " + name + " 1"},
+			Run{Time: at.Add(time.Minute), Tool: "codex", Title: "batch " + name + " 2"},
+		)
+	}
+	many.Runs = append(many.Runs, Run{Time: from.Add(time.Hour), Tool: "codex", Title: "solo"})
+	limited := renderMaterial("2026-12-19", []Bundle{many}, "hub", 300, 0)
+	if !strings.Contains(limited, fmt.Sprintf("- %s batch A 1 (x2) @box\n", clock(from))) {
+		t.Errorf("first group missing from:\n%s", limited)
+	}
+	last := string(rune('A' + maxRuns - 1))
+	if !strings.Contains(limited, fmt.Sprintf("- %s batch %s 1 (x2) @box\n", clock(from.Add(time.Duration(maxRuns-1)*10*time.Minute)), last)) {
+		t.Errorf("group %s missing from:\n%s", last, limited)
+	}
+	if strings.Contains(limited, "batch "+string(rune('A'+maxRuns))) || !strings.Contains(limited, "- (3 more runs left out)\n") {
+		t.Errorf("run limit was not stated correctly:\n%s", limited)
+	}
+	plain := renderMaterial("2026-12-19", []Bundle{{Host: "box"}}, "hub", 300, 0)
+	if strings.Contains(plain, "Tasks handed to coding agents") {
+		t.Errorf("bundle without runs rendered a run section:\n%s", plain)
 	}
 }
 

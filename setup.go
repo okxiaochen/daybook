@@ -281,7 +281,7 @@ type Check struct {
 }
 
 // optionalSources maps check names to the sources disabled_sources takes.
-var optionalSources = map[string]string{"claude sessions": "claude", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
+var optionalSources = map[string]string{"claude sessions": "claude", "codex sessions": "codex", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
 
 func doctor(cfg Config, checkRemotes bool) []Check {
 	var out []Check
@@ -309,6 +309,27 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		add("claude sessions", "ok", fmt.Sprintf("%d session files in %s", len(files), projects), "")
 	default:
 		add("claude sessions", "off", "nothing at "+projects, "daybook config set claude_dir <path>   # only if Claude Code keeps its data elsewhere")
+	}
+
+	var readHomes, roots []string
+	files := 0
+	for _, home := range codexHomes(cfg) {
+		root := filepath.Join(home, "sessions")
+		roots = append(roots, root)
+		if !fileExists(root) {
+			continue
+		}
+		readHomes = append(readHomes, home)
+		found, _ := filepath.Glob(filepath.Join(root, "*", "*", "*", "rollout-*.jsonl"))
+		files += len(found)
+	}
+	switch {
+	case cfg.disabled("codex"):
+		add("codex sessions", "off", "disabled in config", "daybook config rm disabled_sources codex")
+	case len(readHomes) > 0:
+		add("codex sessions", "ok", fmt.Sprintf("%d session files in %s", files, strings.Join(readHomes, ", ")), "")
+	default:
+		add("codex sessions", "off", "nothing at "+strings.Join(roots, ", "), "daybook config add codex_homes <path>")
 	}
 
 	if _, err := exec.LookPath("git"); err != nil {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -50,6 +51,9 @@ func itemIDs(records []Bundle) []string {
 				ids = append(ids, fmt.Sprintf("p:%s:%d", s.ID, p.Time.UnixMilli()))
 			}
 		}
+		for _, r := range b.Runs {
+			ids = append(ids, "r:"+r.ID)
+		}
 		for _, c := range b.Commits {
 			ids = append(ids, "c:"+c.Hash)
 		}
@@ -82,6 +86,11 @@ func onlyNew(records []Bundle, seen map[string]bool) []Bundle {
 			}
 			if len(ns.Prompts) > 0 {
 				nb.Sessions = append(nb.Sessions, ns)
+			}
+		}
+		for _, r := range b.Runs {
+			if !seen["r:"+r.ID] {
+				nb.Runs = append(nb.Runs, r)
 			}
 		}
 		for _, c := range b.Commits {
@@ -118,6 +127,55 @@ func cut(s string, n int) string {
 		return string(r[:n]) + "…"
 	}
 	return s
+}
+
+// maxRuns bounds how many run groups one day sends to the model.
+const maxRuns = 40
+
+// runDigitsRe collapses digit runs so batch runs that differ only in a shard
+// number or a path tail share a key.
+var runDigitsRe = regexp.MustCompile(`\d+`)
+
+// runGroup is one task handed to coding agents, with the runs that share its
+// project and title key.
+type runGroup struct {
+	run   Run
+	count int
+}
+
+func runKey(title string) string {
+	r := []rune(runDigitsRe.ReplaceAllString(title, "N"))
+	if len(r) > 80 {
+		r = r[:80]
+	}
+	return string(r)
+}
+
+// groupRuns folds runs into groups by project and title key, largest group
+// first, ties by the earliest run.
+func groupRuns(runs []Run) []runGroup {
+	index := map[[2]string]int{}
+	var groups []runGroup
+	for _, run := range runs {
+		key := [2]string{run.Project, runKey(run.Title)}
+		i, ok := index[key]
+		if !ok {
+			index[key] = len(groups)
+			groups = append(groups, runGroup{run: run, count: 1})
+			continue
+		}
+		groups[i].count++
+		if run.Time.Before(groups[i].run.Time) {
+			groups[i].run = run
+		}
+	}
+	sort.SliceStable(groups, func(i, j int) bool {
+		if groups[i].count != groups[j].count {
+			return groups[i].count > groups[j].count
+		}
+		return groups[i].run.Time.Before(groups[j].run.Time)
+	})
+	return groups
 }
 
 // renderMaterial lays a day's records out as text. promptChars and
@@ -184,6 +242,9 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 			if s.Branch != "" && s.Branch != "HEAD" {
 				branch = ", branch " + s.Branch
 			}
+			if s.Tool != "" {
+				branch += ", " + s.Tool
+			}
 			fmt.Fprintf(&b, "\n### %s%s (%s-%s%s)\n", s.Project, hostTag(r.Host),
 				clock(s.Prompts[0].Time), clock(s.Prompts[len(s.Prompts)-1].Time), branch)
 			prompts := s.Prompts
@@ -207,6 +268,35 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 				}
 				fmt.Fprintf(&b, "  Files the assistant created or changed here: %s%s\n", strings.Join(shown, ", "), more)
 			}
+		}
+	}
+	first = true
+	for _, r := range records {
+		groups := groupRuns(r.Runs)
+		skipped := 0
+		if len(groups) > maxRuns {
+			for _, g := range groups[maxRuns:] {
+				skipped += g.count
+			}
+			groups = groups[:maxRuns]
+		}
+		for _, g := range groups {
+			if first {
+				section("Tasks handed to coding agents (non-interactive runs, not typed by the user)")
+				first = false
+			}
+			project := ""
+			if g.run.Project != "" {
+				project = " [" + g.run.Project + "]"
+			}
+			count := ""
+			if g.count > 1 {
+				count = fmt.Sprintf(" (x%d)", g.count)
+			}
+			fmt.Fprintf(&b, "- %s%s %s%s%s\n", clock(g.run.Time), project, cut(g.run.Title, promptChars), count, hostTag(r.Host))
+		}
+		if skipped > 0 {
+			fmt.Fprintf(&b, "- (%d more runs left out)\n", skipped)
 		}
 	}
 	first = true

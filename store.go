@@ -30,11 +30,12 @@ type Prompt struct {
 	Text string    `json:"text"`
 }
 
-// Session is one Claude Code conversation, reduced to what the user typed.
+// Session is one coding-agent conversation, reduced to what the user typed.
 type Session struct {
 	ID      string   `json:"id"`
 	Project string   `json:"project"`
 	Cwd     string   `json:"cwd"`
+	Tool    string   `json:"tool,omitempty"`
 	Branch  string   `json:"branch,omitempty"`
 	Prompts []Prompt `json:"prompts"`
 	// Files the assistant created or changed, relative to Cwd where possible.
@@ -46,6 +47,16 @@ type Session struct {
 	// Loose is set when the session belongs to no repository (a home or
 	// parent folder): it still feeds the report but is not a project.
 	Loose bool `json:"loose,omitempty"`
+}
+
+// Run is one non-interactive coding-agent run: a task handed to an agent by a
+// script or by another agent for the user, not typed into a session.
+type Run struct {
+	ID      string    `json:"id"`
+	Time    time.Time `json:"t"` // when the run started
+	Project string    `json:"project,omitempty"`
+	Tool    string    `json:"tool"`
+	Title   string    `json:"title"` // the task it was given, cut like a prompt
 }
 
 type Commit struct {
@@ -100,6 +111,7 @@ type Bundle struct {
 	From     time.Time               `json:"from"`
 	To       time.Time               `json:"to"`
 	Sessions []Session               `json:"sessions,omitempty"`
+	Runs     []Run                   `json:"runs,omitempty"`
 	Commits  []Commit                `json:"commits,omitempty"`
 	Notes    []Note                  `json:"notes,omitempty"`
 	Todos    []Todo                  `json:"todos,omitempty"`
@@ -109,7 +121,7 @@ type Bundle struct {
 }
 
 func (b *Bundle) empty() bool {
-	return len(b.Sessions)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
+	return len(b.Sessions)+len(b.Runs)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
 }
 
 func dayDir(date string) string     { return filepath.Join(homeDir(), "days", date) }
@@ -233,6 +245,11 @@ func splitDay(b Bundle, date string) Bundle {
 		}
 		if len(kept.Prompts) > 0 {
 			out.Sessions = append(out.Sessions, kept)
+		}
+	}
+	for _, r := range b.Runs {
+		if in(r.Time) {
+			out.Runs = append(out.Runs, r)
 		}
 	}
 	for _, c := range b.Commits {

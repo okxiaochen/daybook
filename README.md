@@ -1,7 +1,7 @@
 # Daybook
 
 A work journal that writes itself. It collects what you did on every machine —
-Claude Code sessions, git commits, Lark calendar, tasks finished in Cadence —
+Claude Code and Codex sessions, git commits, Lark calendar, tasks finished in Cadence —
 and writes one Markdown report per day. To-dos you dictate go to Cadence.
 
 One Go binary, no dependencies. A Mac is the **hub**: it collects, writes the
@@ -119,8 +119,9 @@ with a `hint` naming the fix. `daybook schema` prints the whole command surface.
 Collection calls no model. On each scheduled run, for a day that has new
 material, one prompt goes to `claude -p --model haiku` (your existing Claude Code login; no
 API key). It contains only: the prompts *you* typed, cut to 300 characters;
-commit subjects; calendar titles and times; finished task titles; your notes.
-Never assistant replies, tool output or file contents.
+the first prompt of each non-interactive agent run, cut the same way; commit
+subjects; calendar titles and times; finished task titles; your notes. Never
+assistant replies, tool output or file contents.
 
 - Say how reports should be written (template, grouping, what to leave out):
   `daybook instructions --set "..."`, or the settings page. It is added to the
