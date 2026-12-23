@@ -1221,6 +1221,65 @@ func TestBuildsAtOnceCallTheModelOnce(t *testing.T) {
 	}
 }
 
+func TestBuildDayLocksOnlyItsOwnDay(t *testing.T) {
+	cfg := sandbox(t)
+	held, other := "2026-12-19", "2026-12-20"
+	for _, date := range []string{held, other} {
+		from, _, _ := dayWindow(date)
+		rec := Bundle{Host: "mac", Date: date, Notes: []Note{{ID: "n-" + date, Time: from.Add(time.Hour), Text: date}}}
+		if err := writeRecord(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	release, err := lockFile("locks/build-" + held + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	released := false
+	defer func() {
+		if !released {
+			release()
+		}
+	}()
+
+	otherDone := make(chan error, 1)
+	go func() {
+		_, err := buildDay(cfg, other, false, true)
+		otherDone <- err
+	}()
+	select {
+	case err := <-otherDone:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("building another day waited for the held day's lock")
+	}
+
+	heldDone := make(chan error, 1)
+	go func() {
+		_, err := buildDay(cfg, held, false, true)
+		heldDone <- err
+	}()
+	select {
+	case err := <-heldDone:
+		t.Fatalf("building the held day returned before its lock was released: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	release()
+	released = true
+	select {
+	case err := <-heldDone:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("building the held day did not continue after its lock was released")
+	}
+}
+
 func TestPeriodsListMonthsUnderTheirQuarter(t *testing.T) {
 	sandbox(t)
 	for _, d := range []string{"2026-12-19", "2026-10-02", "2026-09-30", "2026-05-04", "2025-12-31"} {

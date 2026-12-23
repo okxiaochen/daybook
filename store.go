@@ -295,10 +295,11 @@ func listDays() []string {
 // lockFile waits until no other Daybook process holds the named lock, and
 // takes it. The system drops it if the process dies.
 func lockFile(name string) (release func(), err error) {
-	if err := os.MkdirAll(homeDir(), 0o755); err != nil {
+	path := filepath.Join(homeDir(), name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(homeDir(), name), os.O_CREATE|os.O_RDWR, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return nil, err
 	}

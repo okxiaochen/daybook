@@ -371,9 +371,10 @@ type BuildResult struct {
 // not edited, it is regenerated; if it was edited, only the new material is
 // summarised and appended, so nothing a person wrote is lost.
 func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error) {
-	// The scheduled run, the page and a terminal can all build; whoever comes
-	// second finds the report written and has nothing left to ask a model.
-	release, err := lockFile("build.lock")
+	// The scheduled run, the page and a terminal can all build the same day;
+	// whoever comes second waits, then finds the report written and has
+	// nothing left to ask a model. Other days build alongside it.
+	release, err := lockFile("locks/build-" + date + ".lock")
 	if err != nil {
 		return BuildResult{Date: date}, err
 	}
