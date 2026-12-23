@@ -33,6 +33,7 @@ type Proposal struct {
 	Status  string    `json:"status"` // pending, running, applied, failed, declined
 	Output  string    `json:"output,omitempty"`
 	Current string    `json:"current,omitempty"` // the setting's value when proposed
+	Decided time.Time `json:"decided,omitzero"`  // when the user clicked
 }
 
 func proposalsPath() string { return filepath.Join(homeDir(), "proposals.jsonl") }
@@ -78,6 +79,34 @@ func appendProposal(p Proposal) error {
 
 func proposeCommands() []*Cmd {
 	return []*Cmd{
+		{
+			Path:    []string{"propose", "list"},
+			Summary: "List the proposals of this conversation and what became of them.",
+			Discussion: "pending: the card still waits for a click. applied: the user clicked and the change was saved, or the command ran. " +
+				"failed: it was clicked and went wrong; output says how. declined: the user does not want it. `config get <key>` prints a setting's value now.",
+			Run: func(c *Ctx) (any, string, error) {
+				var st ChatState
+				if raw, err := os.ReadFile(chatPath()); err == nil {
+					_ = json.Unmarshal(raw, &st)
+				}
+				ps := proposalsSince(st.Started)
+				var b strings.Builder
+				for _, p := range ps {
+					what := p.Command
+					if p.Kind == "setting" {
+						what = p.Op + " " + p.Key + " " + p.Value
+					}
+					fmt.Fprintf(&b, "%-9s %s  %s\n", p.Status, p.Time.Format("2006-01-02 15:04"), what)
+					if p.Status == "failed" && p.Output != "" {
+						fmt.Fprintf(&b, "          %s\n", cut(p.Output, 300))
+					}
+				}
+				if len(ps) == 0 {
+					b.WriteString("No proposals in this conversation.\n")
+				}
+				return map[string]any{"proposals": ps}, b.String(), nil
+			},
+		},
 		{
 			Path:    []string{"propose", "setting"},
 			Summary: "Ask the user to approve a change to a setting the chat box may not change itself.",
@@ -138,6 +167,38 @@ func proposeCommands() []*Cmd {
 			},
 		},
 	}
+}
+
+// decisionNote tells the assistant what the user clicked since the last turn
+// began. The click goes to the server, so without this the assistant only
+// knows that it proposed something, and guesses. An approved command is left
+// out: its output is a message of its own.
+func decisionNote(cfg Config, ps []Proposal, since time.Time) string {
+	var b strings.Builder
+	for _, p := range ps {
+		if !p.Decided.After(since) {
+			continue
+		}
+		switch {
+		case p.Kind == "command" && p.Status == "declined":
+			fmt.Fprintf(&b, "- The user declined to run: %s\n", p.Command)
+		case p.Kind != "setting":
+		case p.Status == "declined":
+			fmt.Fprintf(&b, "- The user declined the change to %s.\n", p.Key)
+		case p.Status == "failed":
+			fmt.Fprintf(&b, "- The user clicked Apply for %s, and it failed: %s\n", p.Key, p.Output)
+		case p.Status == "applied":
+			now := ""
+			if f, err := configField(&cfg, p.Key); err == nil {
+				now = fmt.Sprint(f.Interface())
+			}
+			fmt.Fprintf(&b, "- The user clicked Apply for %s and it was saved. Its value now: %s\n", p.Key, now)
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "[From Daybook, since the last message:\n" + b.String() + "]\n\n"
 }
 
 // proposalsSince lists the proposals made in the current conversation.
@@ -203,11 +264,12 @@ func proposalRoutes(mux *http.ServeMux) {
 			if err == nil {
 				_, err = refreshSchedule(cfg, p.Key)
 			}
-			p.Status = "applied"
+			p.Status, p.Decided = "applied", time.Now()
 			if err != nil {
 				p.Status, p.Output = "failed", err.Error()
 			}
 			_ = appendProposal(p)
+			answerClickLocked(time.Now().Format(dateFmt))
 			sendJSON(w, 200, p)
 			return
 		}
@@ -216,7 +278,7 @@ func proposalRoutes(mux *http.ServeMux) {
 			sendErr(w, fail("", "wait for the assistant to finish first."))
 			return
 		}
-		p.Status = "running"
+		p.Status, p.Decided = "running", time.Now()
 		_ = appendProposal(p)
 		chatNow.Busy, chatNow.Since = true, time.Now()
 		saveChat()
@@ -249,7 +311,7 @@ func proposalRoutes(mux *http.ServeMux) {
 			sendErr(w, fail("", "that proposal is no longer waiting."))
 			return
 		}
-		p.Status = "declined"
+		p.Status, p.Decided = "declined", time.Now()
 		_ = appendProposal(p)
 		sendJSON(w, 200, p)
 	})

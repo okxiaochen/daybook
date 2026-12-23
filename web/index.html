@@ -243,7 +243,7 @@
   .ctools .ic:hover, .ctools .pill:hover, .pick.open .pill { color: var(--text); background: rgba(127,127,127,.14); }
   .pick { position: relative; }
   .pick[hidden] { display: none; }
-  .pick .menu { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 150px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.25); padding: 4px; z-index: 5; }
+  .pick .menu { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 150px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.25); padding: 4px; z-index: 5; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
   .pick .menu button { display: flex; width: 100%; justify-content: space-between; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
   .pick .menu button:hover { background: rgba(127,127,127,.14); }
   .pick .menu button.on::after { content: "✓"; color: var(--accent); }
@@ -1846,7 +1846,20 @@ function stepsHTML(steps, key, live) {
   const open = live || chatState.open.has(key) ? ' open' : '';
   return `<details class="steps" data-k="${key}"${open}><summary>${L('过程（{0} 步）', n)}</summary><ol>${rows}</ol></details>`;
 }
+// Drawing replaces every button. Between press and release that would swallow
+// the click (Apply on a card while the assistant still answers), so it waits.
+$('#chat-log').addEventListener('pointerdown', e => { if (e.target.closest('[data-prop]')) chatState.pressed = true; });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => {
+  if (!chatState.pressed) return;
+  setTimeout(() => {   // after the click itself
+    chatState.pressed = false;
+    const st = chatState.held;
+    chatState.held = null;
+    if (st) chatRender(st);
+  });
+});
 function chatRender(st) {
+  if (chatState.pressed) { chatState.held = st; return; }
   const log = $('#chat-log');
   // Follow the conversation when it grows or when the reader is at the
   // end already; otherwise leave them where they were reading.
@@ -1861,6 +1874,7 @@ function chatRender(st) {
     .sort((a, b) => new Date(a.t) - new Date(b.t));
   for (const { m, p } of items) {
     if (p) { chatAdd('proposal', proposalCard(p)); continue; }
+    if (m.kind === 'clicked') continue;   // the card shows it
     if (m.kind === 'ran') { chatAdd('me', `<span class="help">${L('已运行')}</span> <code>${esc(m.text)}</code>`); continue; }
     const steps = stepsHTML(m.steps, m.t, false);
     if (m.kind === 'stopped') chatAdd('err', steps + esc(L('已停止。停止前已经做完的修改会保留。')));
@@ -1900,7 +1914,8 @@ $('#chat-log').addEventListener('click', async e => {
   try { await api('POST', `/api/proposals/${encodeURIComponent(b.dataset.id)}/${b.dataset.prop}`); }
   catch (err) { toast(L('失败：') + err.message); }
   const st = await chatSync();
-  if (st && !st.busy && b.dataset.prop === 'apply') chatDone();
+  // Shown at once; the assistant may only now start to answer the click.
+  if (st && b.dataset.prop === 'apply') chatDone();
 });
 const EFFORT_NAME = { low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
 const modelName = v => ({ haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' })[v] || v;
@@ -1911,7 +1926,9 @@ function chatOptions(o) {
   const fill = (id, list, cur, label, key) => {
     const p = $(id);
     p.querySelector('.pill span').textContent = label(cur);
-    p.querySelector('.menu').innerHTML = list.map(v => `<button type="button" data-key="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(label(v))}</button>`).join('');
+    const html = list.map(v => `<button type="button" data-key="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(label(v))}</button>`).join('');
+    // Left alone when nothing changed: an open menu keeps its place and its clicks.
+    if (p.dataset.html !== html) { p.dataset.html = html; p.querySelector('.menu').innerHTML = html; }
   };
   fill('#pick-model', o.models, o.model, modelName, 'chat_model');
   fill('#pick-effort', o.efforts, o.effort, effortLabel, 'chat_effort');
@@ -1925,7 +1942,14 @@ document.addEventListener('click', async e => {
   if (pill) {
     const p = pill.parentElement, open = !p.classList.contains('open');
     closePicks();
-    if (open) { p.classList.add('open'); p.querySelector('.menu').hidden = false; }
+    if (open) {
+      const m = p.querySelector('.menu');
+      p.classList.add('open'); m.hidden = false;
+      // The panel cuts off what reaches past it, so a long list scrolls inside.
+      m.style.maxHeight = Math.max(120, p.getBoundingClientRect().top - $('#chat').getBoundingClientRect().top - 14) + 'px';
+      const on = m.querySelector('.on');
+      if (on) m.scrollTop = on.offsetTop - (m.clientHeight - on.offsetHeight) / 2;
+    }
     return;
   }
   closePicks();
@@ -2013,6 +2037,8 @@ async function chatDone() {
     else if (state.page === 'home') await loadHome();
     else if (!state.editing && state.page === 'project') await openProject(state.project.name);
     else if (!state.editing && state.page === 'summary') await openSummary(state.summary.period.name);
+    else if (state.page === 'status') await openStatus();
+    else if (state.page === 'config' && !$('#view').contains(document.activeElement)) await openConfig();
   } catch (_) {}
 }
 async function chatReset() {

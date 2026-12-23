@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -462,10 +463,23 @@ func review(cfg Config, prompt string) (string, error) {
 	return runModel(cfg, cmdline, prompt)
 }
 
+// modelLimit only catches a model command that hangs: the daily run has nobody
+// watching, and would otherwise hold the day's lock and never get to the next
+// day. It is far above what a slow model needs.
+var modelLimit = 30 * time.Minute
+
+// tooSlow marks the error of a model command that ran into modelLimit, so
+// doctor can tell it from a login problem.
+const tooSlow = "the model command gave no answer within"
+
 func runModel(cfg Config, cmdline, prompt string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), modelLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", cmdline)
+	// Its own process group: a wrapper starts the real AI command as a child,
+	// which would otherwise live on and keep the output open.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// A neutral directory, so the model picks up no project instructions.
 	cmd.Dir = homeDir()
 	cmd.Env = modelEnv(cfg)
@@ -473,6 +487,11 @@ func runModel(cfg Config, cmdline, prompt string) (string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			// Whatever is on stderr by now is a warning, not the reason.
+			return "", fail("use a faster model or a lower effort in summarizer_cmd or review_cmd",
+				tooSlow+" %s and was stopped.", modelLimit)
+		}
 		detail := strings.TrimSpace(errb.String())
 		if detail == "" {
 			detail = strings.TrimSpace(out.String())

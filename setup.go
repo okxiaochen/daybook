@@ -389,9 +389,14 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 			}
 			add("summarizer", "problem", detail,
 				`daybook config set summarizer_cmd "<command that reads the prompt on stdin and prints the answer>" && daybook doctor --model`)
-		} else if last := loadState().LastBuildError; last != "" {
-			add("summarizer", "problem", "the last report could not be written: "+last,
-				"if it is a login problem, run `claude` once and log in; then: daybook build")
+		} else if st := loadState(); st.LastBuildError != "" && st.LastBuildCmd != "" && st.LastBuildCmd != cfg.SummarizerCmd {
+			add("summarizer", "ok", sum+" (changed since the last report failed, and not used yet; try it with `daybook build`)", "")
+		} else if last := st.LastBuildError; last != "" {
+			fix := "if it is a login problem, run `claude` once and log in; then: daybook build"
+			if strings.Contains(last, tooSlow) {
+				fix = "use a faster model or a lower effort in summarizer_cmd; then: daybook build"
+			}
+			add("summarizer", "problem", "the last report could not be written: "+last, fix)
 		} else {
 			add("summarizer", "ok", sum, "")
 		}

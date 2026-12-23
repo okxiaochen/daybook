@@ -178,8 +178,11 @@ type State struct {
 	CaughtUp time.Time `json:"caughtUp"`
 	// LastBuildError is the most recent failure to write a report, kept so
 	// doctor can show a problem that happened during an unattended run.
-	LastBuildError string     `json:"lastBuildError,omitempty"`
-	Update         UpdateInfo `json:"update"`
+	LastBuildError string `json:"lastBuildError,omitempty"`
+	// LastBuildCmd is the summarizer_cmd that failed: the error says nothing
+	// about a command set since.
+	LastBuildCmd string     `json:"lastBuildCmd,omitempty"`
+	Update       UpdateInfo `json:"update"`
 }
 
 type RemoteStatus struct {

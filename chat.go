@@ -152,7 +152,7 @@ Rules:
 - The user wants to do everything here, without a terminal. Two things you cannot do directly, you propose, and the user approves with one click in this chat box:
   - Settings that decide what Daybook runs (summarizer_cmd, review_cmd, chat_cmd, chat_models_cmd, source_cmds, update_repo, and listen, which opens this page to other devices on the network): ` + "`daybook propose setting <key> <value> --why \"...\"`" + `. For a wrapper in chat_cmd, keep {model} and {effort} where its model and effort go, or leave them out if it has none.
   - Any other command on this computer (installing or logging in a tool, a git or shell check): ` + "`daybook propose run --cmd \"...\" --why \"...\"`" + `. Its output comes back to you as the next message.
-  After proposing, say in one line that a card is waiting for their click. Never say it is done before that.
+  After proposing, say in one line that a card is waiting for their click. Never say it is done before that. Their click on a setting is told to you as soon as it happens; ` + "`daybook propose list`" + ` shows what became of every card and ` + "`daybook config get <key>`" + ` the value now. Go by those two, not by an error in ` + "`daybook doctor`" + `, which may be older than the change.
 
 The user's message follows.
 
@@ -385,7 +385,9 @@ func chatCtx(parent context.Context, cfg Config, message, session, viewing strin
 // running when the page is reloaded or closed, and the page shows the whole
 // conversation, and whether a turn is still running, when it comes back.
 
-// ChatMessage is one bubble: me (the user), ai (Markdown), err, stopped.
+// ChatMessage is one bubble: me (the user), ai (Markdown), err, stopped, ran
+// (an approved command), or clicked (an applied setting; its card shows it, so
+// the page draws nothing).
 type ChatMessage struct {
 	Kind  string       `json:"kind"`
 	Text  string       `json:"text"`
@@ -459,7 +461,44 @@ func startTurnLocked(prompt string, shown ChatMessage, date string) {
 			chatNow.Messages = append(chatNow.Messages, ChatMessage{Kind: "ai", Text: reply.Reply, Time: time.Now(), Model: reply.Model, Steps: steps})
 		}
 		saveChat()
+		// A card clicked while this turn ran is answered now.
+		if err == nil {
+			answerClickLocked(date)
+		}
 	}()
+}
+
+// lastTurnLocked is when the last turn began. chatMu must be held.
+func lastTurnLocked() time.Time {
+	var last time.Time
+	for _, m := range chatNow.Messages {
+		if m.Kind == "me" || m.Kind == "ran" || m.Kind == "clicked" {
+			last = m.Time
+		}
+	}
+	return last
+}
+
+// answerClickLocked starts a turn when the user applied a setting since the
+// last one began, so the assistant carries on without waiting for a message.
+// While a turn is running it does nothing; that turn calls it when it ends.
+// chatMu must be held.
+func answerClickLocked(date string) {
+	cfg := loadConfig()
+	if cmd := strings.TrimSpace(cfg.ChatCmd); chatNow.Busy || cmd == "" || cmd == "none" {
+		return
+	}
+	last, ps, key := lastTurnLocked(), proposalsSince(chatNow.Started), ""
+	for _, p := range ps {
+		if p.Kind == "setting" && p.Decided.After(last) && (p.Status == "applied" || p.Status == "failed") {
+			key = p.Key
+		}
+	}
+	if key == "" {
+		return
+	}
+	startTurnLocked(decisionNote(cfg, ps, last)+"[The user wrote nothing. Carry on with what the change was for; if nothing is left to do, say in one line that it is in effect.]",
+		ChatMessage{Kind: "clicked", Text: key, Time: time.Now()}, date)
 }
 
 func chatPath() string { return filepath.Join(homeDir(), "chat.json") }
@@ -532,7 +571,8 @@ func chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		shown := strings.TrimSpace(body.Message)
-		startTurnLocked(msg+attachmentNote(files), ChatMessage{Kind: "me", Text: shown, Time: time.Now(), Files: files}, body.Date)
+		note := decisionNote(loadConfig(), proposalsSince(chatNow.Started), lastTurnLocked())
+		startTurnLocked(note+msg+attachmentNote(files), ChatMessage{Kind: "me", Text: shown, Time: time.Now(), Files: files}, body.Date)
 		st := chatNow
 		chatMu.Unlock()
 		sendJSON(w, 200, st)
