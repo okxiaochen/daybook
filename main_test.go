@@ -1186,10 +1186,10 @@ func TestProposals(t *testing.T) {
 		t.Fatalf("the chat must be pointed to propose: %v", err)
 	}
 	cmds := proposeCommands()
-	if _, _, err := cmds[0].Run(&Ctx{Args: []string{"chat_cmd", "my-ai -p --model {model}"}, opts: map[string][]string{"why": {"use my wrapper"}}}); err != nil {
+	if _, _, err := cmds[1].Run(&Ctx{Args: []string{"chat_cmd", "my-ai -p --model {model}"}, opts: map[string][]string{"why": {"use my wrapper"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := cmds[0].Run(&Ctx{Args: []string{"chat_effort", "rm -rf /"}}); err == nil {
+	if _, _, err := cmds[1].Run(&Ctx{Args: []string{"chat_effort", "rm -rf /"}}); err == nil {
 		t.Fatal("an invalid value must be refused before it is offered")
 	}
 	ps := proposalsSince(time.Time{})
@@ -1199,6 +1199,7 @@ func TestProposals(t *testing.T) {
 	// The user's click, from the page: not the chat's environment.
 	t.Setenv("DAYBOOK_CHAT", "")
 	h := newServer(7788)
+	defer freshChat(t)()
 	req := httptest.NewRequest("POST", "/api/proposals/"+ps[0].ID+"/apply", nil)
 	req.Host = "localhost:7788"
 	req.Header.Set("X-Daybook", "1")
@@ -1690,5 +1691,169 @@ func TestTodayCountsCodexLive(t *testing.T) {
 	e := effortOf(cfg, liveRecords(cfg, now.Format(dateFmt)), nil)
 	if len(e.Projects) != 1 || e.Projects[0].Prompts != 1 || e.Minutes == 0 {
 		t.Errorf("effort: %+v", e)
+	}
+}
+
+// A click on a card reaches the assistant: it is told at the start of the
+// next message, and can list what became of each card.
+func TestAppliedProposalIsToldToTheAssistant(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.SummarizerCmd = "old-ai"
+	_ = saveConfig(cfg)
+	start := time.Now()
+	_ = appendProposal(Proposal{ID: "aaaaaaaa", Kind: "setting", Key: "summarizer_cmd", Value: "new-ai -p", Op: "set", Time: start, Status: "pending", Current: "old-ai"})
+	_ = appendProposal(Proposal{ID: "bbbbbbbb", Kind: "setting", Key: "review_cmd", Value: "x", Op: "set", Time: start, Status: "pending"})
+	if n := decisionNote(loadConfig(), readProposals(), start); n != "" {
+		t.Fatalf("nothing was clicked yet: %q", n)
+	}
+	h := newServer(7788)
+	for _, p := range []string{"aaaaaaaa/apply", "bbbbbbbb/decline"} {
+		req := httptest.NewRequest("POST", "/api/proposals/"+p, nil)
+		req.Host, req.RemoteAddr = "localhost:7788", "127.0.0.1:50000"
+		req.Header.Set("X-Daybook", "1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	n := decisionNote(loadConfig(), readProposals(), start)
+	if !strings.Contains(n, "Apply for summarizer_cmd and it was saved. Its value now: new-ai -p") || !strings.Contains(n, "declined the change to review_cmd") {
+		t.Fatalf("note: %q", n)
+	}
+	if n := decisionNote(loadConfig(), readProposals(), time.Now()); n != "" {
+		t.Fatalf("told once: %q", n)
+	}
+	_, text, err := proposeCommands()[0].Run(&Ctx{})
+	if err != nil || !strings.Contains(text, "applied") || !strings.Contains(text, "declined") {
+		t.Fatalf("propose list: %q %v", text, err)
+	}
+}
+
+// An error from a summarizer that was replaced since says nothing about the
+// new one.
+func TestDoctorAfterSummarizerChange(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.SummarizerCmd = "sh -c old"
+	st := loadState()
+	st.LastBuildError, st.LastBuildCmd = "it broke", "sh -c old"
+	_ = writeJSON(statePath(), st)
+	get := func() Check {
+		for _, c := range doctor(cfg, false) {
+			if c.Name == "summarizer" {
+				return c
+			}
+		}
+		return Check{}
+	}
+	if c := get(); c.State != "problem" || !strings.Contains(c.Detail, "it broke") {
+		t.Fatalf("the current command failed: %+v", c)
+	}
+	cfg.SummarizerCmd = "sh -c new"
+	if c := get(); c.State != "ok" || !strings.Contains(c.Detail, "sh -c new") || strings.Contains(c.Detail, "it broke") {
+		t.Fatalf("the command was replaced: %+v", c)
+	}
+}
+
+// A model command that takes too long is stopped with everything it started,
+// and the error says so instead of quoting unrelated warnings.
+func TestModelTimeout(t *testing.T) {
+	cfg := sandbox(t)
+	old := modelLimit
+	modelLimit = 300 * time.Millisecond
+	defer func() { modelLimit = old }()
+	start := time.Now()
+	_, err := runModel(cfg, "echo unrelated warning >&2; sleep 20; echo late", "hi")
+	if err == nil || !strings.Contains(err.Error(), tooSlow) || strings.Contains(err.Error(), "unrelated") {
+		t.Fatalf("error: %v", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("the child kept it waiting for %s", d)
+	}
+}
+
+// freshChat gives a test an empty conversation; the returned function waits
+// for a running turn, which writes into the test's folder, and clears it.
+func freshChat(t *testing.T) func() {
+	t.Helper()
+	reset := func() {
+		chatMu.Lock()
+		chatNow, chatRan = ChatState{}, false
+		chatMu.Unlock()
+	}
+	reset()
+	return func() { waitChat(t); reset() }
+}
+
+func waitChat(t *testing.T) []ChatMessage {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		chatMu.Lock()
+		busy, msgs := chatNow.Busy, append([]ChatMessage{}, chatNow.Messages...)
+		chatMu.Unlock()
+		if !busy {
+			return msgs
+		}
+	}
+	t.Fatal("the turn did not end")
+	return nil
+}
+
+// Applying a setting starts the assistant by itself; a click during a turn is
+// answered once when that turn ends; declining starts nothing.
+func TestApplyStartsTheAssistant(t *testing.T) {
+	cfg := sandbox(t)
+	dir := t.TempDir()
+	seen, gate := filepath.Join(dir, "seen"), filepath.Join(dir, "gate")
+	script := filepath.Join(dir, "ai.sh")
+	body := "#!/bin/sh\ncat >> " + seen + "\necho '<TURN>' >> " + seen + "\nwhile [ -e " + gate + " ]; do sleep 0.02; done\n" +
+		`echo '{"result":"ok","session_id":"0f0f0f0f-aaaa-bbbb-cccc-121212121212"}'` + "\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg.ChatCmd = script
+	_ = saveConfig(cfg)
+	defer freshChat(t)()
+	h := newServer(7788)
+	click := func(id, value, what string) {
+		t.Helper()
+		_ = appendProposal(Proposal{ID: id, Kind: "setting", Key: "summarizer_cmd", Value: value, Op: "set", Time: time.Now(), Status: "pending"})
+		req := httptest.NewRequest("POST", "/api/proposals/"+id+"/"+what, nil)
+		req.Host, req.RemoteAddr = "localhost:7788", "127.0.0.1:50000"
+		req.Header.Set("X-Daybook", "1")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s: %d %s", id, rec.Code, rec.Body)
+		}
+	}
+	turns := func() (string, int) {
+		raw, _ := os.ReadFile(seen)
+		return string(raw), strings.Count(string(raw), "<TURN>")
+	}
+
+	click("aaaaaaaa", "no", "decline")
+	if msgs := waitChat(t); len(msgs) != 0 {
+		t.Fatalf("declining needs no answer: %+v", msgs)
+	}
+	_ = os.WriteFile(gate, nil, 0o644)
+	click("bbbbbbbb", "ai-one", "apply")
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if _, n := turns(); n == 1 {
+			break
+		}
+	}
+	click("cccccccc", "ai-two", "apply") // while the first is being answered
+	if loadConfig().SummarizerCmd != "ai-two" {
+		t.Fatal("a click during a turn is saved at once")
+	}
+	_ = os.Remove(gate)
+	msgs := waitChat(t)
+	log, n := turns()
+	if n != 2 || !strings.Contains(log, "Its value now: ai-one") || !strings.Contains(log, "Its value now: ai-two") {
+		t.Fatalf("one turn per click, %d:\n%s", n, log)
+	}
+	if len(msgs) != 4 || msgs[0].Kind != "clicked" || msgs[1].Kind != "ai" || msgs[2].Kind != "clicked" || msgs[3].Kind != "ai" {
+		t.Fatalf("messages: %+v", msgs)
 	}
 }

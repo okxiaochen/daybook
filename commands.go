@@ -755,9 +755,9 @@ func buildDates(cfg Config, dates []string, force, noModel, collect, progress bo
 		fmt.Fprintf(&b, "%d failed; run the same command again: days already written are skipped.\n", n)
 	}
 	state := loadState()
-	state.LastBuildError = ""
+	state.LastBuildError, state.LastBuildCmd = "", ""
 	if firstErr != nil {
-		state.LastBuildError = firstErr.Error()
+		state.LastBuildError, state.LastBuildCmd = firstErr.Error(), cfg.SummarizerCmd
 	}
 	_ = writeJSON(statePath(), state)
 	res["days"] = results
