@@ -2062,7 +2062,7 @@ $('#chat-form').addEventListener('submit', async e => {
   $('#chat-input').value = ''; $('#chat-input').style.height = 'auto';
 });
 $('#chat-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#chat-form').requestSubmit(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$('#chat-send').classList.contains('busy')) $('#chat-form').requestSubmit(); }
 });
 
 (async () => {
