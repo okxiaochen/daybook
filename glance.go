@@ -31,6 +31,8 @@ func liveRecords(cfg Config, date string) []Bundle {
 	from, to, _ := dayWindow(date)
 	local := Bundle{Host: cfg.Host}
 	local.Sessions, _ = collectClaude(cfg, from, to)
+	codex, runs, _ := collectCodex(cfg, from, to)
+	local.Sessions, local.Runs = append(local.Sessions, codex...), runs
 	var dirs []string
 	for _, s := range local.Sessions {
 		dirs = append(dirs, sessionDir(s))

@@ -1672,3 +1672,23 @@ func TestWeekComparesTheSameDays(t *testing.T) {
 		t.Errorf("projects: %+v", w.Projects)
 	}
 }
+
+func TestTodayCountsCodexLive(t *testing.T) {
+	cfg := sandbox(t)
+	home := t.TempDir()
+	cfg.CodexHomes = []string{home}
+	now := time.Now()
+	stamp := now.UTC().Format(time.RFC3339Nano)
+	path := filepath.Join(home, "sessions", now.Format("2006"), now.Format("01"), now.Format("02"), "rollout-a.jsonl")
+	_ = writeFile(path, []byte(`{"timestamp":"`+stamp+`","type":"session_meta","payload":{"id":"a","cwd":"/work/proj","source":"cli"}}
+{"timestamp":"`+stamp+`","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"add a button"}]}}
+`))
+	// Nothing was collected yet: today's figures come from the session files.
+	if a := todayActivity(cfg); len(a) != 1 || a[0].Project != "proj" || a[0].Prompts != 1 {
+		t.Errorf("activity: %+v", a)
+	}
+	e := effortOf(cfg, liveRecords(cfg, now.Format(dateFmt)), nil)
+	if len(e.Projects) != 1 || e.Projects[0].Prompts != 1 || e.Minutes == 0 {
+		t.Errorf("effort: %+v", e)
+	}
+}
