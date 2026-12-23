@@ -57,6 +57,7 @@ type Config struct {
 	Disabled      []string `json:"disabled_sources" help:"sources to skip: claude, codex, git, lark, cadence"`
 	ClaudeDir     string   `json:"claude_dir" help:"Claude Code config directory; empty means $CLAUDE_CONFIG_DIR or ~/.claude"`
 	CodexHomes    []string `json:"codex_homes" help:"Codex home folders to read sessions from; empty means $CODEX_HOME or ~/.codex"`
+	SourceCmds    []string `json:"source_cmds" help:"commands that add material from other tools; each runs on every collection with the period in DAYBOOK_FROM and DAYBOOK_TO and prints one JSON object per line"`
 	CadenceBin    string   `json:"cadence_bin" help:"path of the cadence command; empty means look it up"`
 	LarkBin       string   `json:"lark_bin" help:"path of lark-cli; empty means look it up"`
 	Remotes       []Remote `json:"remotes"`
@@ -400,7 +401,7 @@ func setConfigValue(cfg *Config, key, value, op string) error {
 // protectedSetting names the settings that decide what code Daybook runs or
 // installs. The chat assistant may not change them.
 func protectedSetting(key string) bool {
-	return key == "summarizer_cmd" || key == "review_cmd" || key == "chat_cmd" || key == "chat_models_cmd" || key == "update_repo" || key == "listen"
+	return key == "summarizer_cmd" || key == "review_cmd" || key == "chat_cmd" || key == "chat_models_cmd" || key == "source_cmds" || key == "update_repo" || key == "listen"
 }
 
 // configReset puts one setting back to its recommended value.

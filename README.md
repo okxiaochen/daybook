@@ -131,6 +131,14 @@ assistant replies, tool output or file contents.
   `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
   '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
 - Leave a folder out entirely: `daybook config add exclude ~/personal`
+- Add material from other tools with a command of your own:
+  `daybook config add source_cmds "<command>"`. Each command runs on every
+  collection under `sh -c` with the period in `DAYBOOK_FROM` and `DAYBOOK_TO`
+  (RFC 3339) and prints one JSON object per line:
+  `{"id": "...", "t": "...", "kind": "...", "text": "..."}`, where `t` is RFC
+  3339 or `YYYY-MM-DD` and `kind` is the group the item is shown under. What it
+  prints is sent to the model as part of the day's material. The page's
+  assistant cannot change this setting; it proposes it for your click.
 - Use another AI command line or a wrapper — anything that reads the prompt on
   stdin and prints only the answer: `daybook config set summarizer_cmd "<cmd>"`,
   then `daybook doctor --model` to prove it works. It runs under `sh -c`, so it

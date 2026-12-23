@@ -286,7 +286,7 @@ func syncDates(cfg Config, dates []string) SyncResult {
 				res.TodosImported++
 			}
 		}
-		res.Remotes[r.Name] = SourceStatus{State: "ok", Count: len(b.Sessions) + len(b.Runs) + len(b.Commits) + len(b.Notes)}
+		res.Remotes[r.Name] = SourceStatus{State: "ok", Count: len(b.Sessions) + len(b.Runs) + len(b.Extras) + len(b.Commits) + len(b.Notes)}
 	}
 	state.LastRun = time.Now()
 	_ = writeJSON(statePath(), state)

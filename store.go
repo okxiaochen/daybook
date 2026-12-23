@@ -59,6 +59,15 @@ type Run struct {
 	Title   string    `json:"title"` // the task it was given, cut like a prompt
 }
 
+// Extra is one item a source command printed: material from a tool Daybook
+// does not read by itself.
+type Extra struct {
+	ID   string    `json:"id"`
+	Time time.Time `json:"t"`
+	Kind string    `json:"kind"`
+	Text string    `json:"text"`
+}
+
 type Commit struct {
 	Project string    `json:"project"`
 	Repo    string    `json:"repo"`
@@ -112,6 +121,7 @@ type Bundle struct {
 	To       time.Time               `json:"to"`
 	Sessions []Session               `json:"sessions,omitempty"`
 	Runs     []Run                   `json:"runs,omitempty"`
+	Extras   []Extra                 `json:"extras,omitempty"`
 	Commits  []Commit                `json:"commits,omitempty"`
 	Notes    []Note                  `json:"notes,omitempty"`
 	Todos    []Todo                  `json:"todos,omitempty"`
@@ -121,7 +131,7 @@ type Bundle struct {
 }
 
 func (b *Bundle) empty() bool {
-	return len(b.Sessions)+len(b.Runs)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
+	return len(b.Sessions)+len(b.Runs)+len(b.Extras)+len(b.Commits)+len(b.Notes)+len(b.Events)+len(b.Tasks) == 0
 }
 
 func dayDir(date string) string     { return filepath.Join(homeDir(), "days", date) }
@@ -250,6 +260,11 @@ func splitDay(b Bundle, date string) Bundle {
 	for _, r := range b.Runs {
 		if in(r.Time) {
 			out.Runs = append(out.Runs, r)
+		}
+	}
+	for _, x := range b.Extras {
+		if in(x.Time) {
+			out.Extras = append(out.Extras, x)
 		}
 	}
 	for _, c := range b.Commits {

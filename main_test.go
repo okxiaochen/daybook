@@ -178,6 +178,64 @@ func TestRenderMaterialNamesCodex(t *testing.T) {
 	}
 }
 
+func TestCollectExtras(t *testing.T) {
+	cfg := sandbox(t)
+	from, _, _ := dayWindow("2026-12-19")
+	to := from.AddDate(0, 0, 1)
+	at := from.Add(3 * time.Hour)
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	merged := write("merged.sh", fmt.Sprintf(`
+printf '{"id":"mr-1","t":"%s","kind":"Merged merge requests","text":"MR 42 merged, window %%s to %%s"}\n' "$DAYBOOK_FROM" "$DAYBOOK_TO"
+printf '{"id":"doc-1","t":"2026-12-19","kind":"Documents written","text":"Design doc published"}\n'
+echo 'this line is not JSON'
+printf '{"id":"no-kind","t":"%s","text":"missing kind"}\n'
+printf '{"id":"yesterday","t":"%s","kind":"Merged merge requests","text":"before the window"}\n'
+printf '{"id":"tomorrow","t":"%s","kind":"Merged merge requests","text":"at the end of the window"}\n'
+`, at.Format(time.RFC3339), at.Format(time.RFC3339), from.Add(-time.Hour).Format(time.RFC3339), to.Format(time.RFC3339)))
+	tickets := write("tickets.sh", fmt.Sprintf(`
+printf '{"id":"ticket-1","t":"%s","kind":"Tickets closed","text":"%s"}\n'
+echo "no such tool" >&2
+exit 1
+`, from.Add(4*time.Hour).Format(time.RFC3339), strings.Repeat("x", 310)))
+
+	cfg.SourceCmds = []string{merged, tickets}
+	extras, status := collectExtras(cfg, from, to)
+	if status.State != "error" || status.Count != 3 || len(extras) != 3 {
+		t.Fatalf("got %d extras and status %+v; want 3 kept and an error", len(extras), status)
+	}
+	if !strings.Contains(status.Detail, filepath.Base(tickets)) {
+		t.Errorf("detail %q does not name the failing script %s", status.Detail, filepath.Base(tickets))
+	}
+	want := []Extra{
+		{ID: "doc-1", Time: from, Kind: "Documents written", Text: "Design doc published"},
+		{ID: "mr-1", Time: at, Kind: "Merged merge requests",
+			Text: "MR 42 merged, window " + from.Format(time.RFC3339) + " to " + to.Format(time.RFC3339)},
+		{ID: "ticket-1", Time: from.Add(4 * time.Hour), Kind: "Tickets closed", Text: strings.Repeat("x", 300) + "…"},
+	}
+	for i := range want {
+		got := extras[i]
+		if got.ID != want[i].ID || got.Kind != want[i].Kind || got.Text != want[i].Text || !got.Time.Equal(want[i].Time) {
+			t.Errorf("extra %d = %+v, want %+v", i, got, want[i])
+		}
+	}
+}
+
+func TestCollectExtrasSkipsWithoutCommands(t *testing.T) {
+	cfg := sandbox(t)
+	from, _, _ := dayWindow("2026-12-19")
+	if extras, status := collectExtras(cfg, from, from.AddDate(0, 0, 1)); len(extras) != 0 || status.State != "skipped" || status.Detail != "no source commands configured" {
+		t.Errorf("got %+v and %+v; want skipped with no items", extras, status)
+	}
+}
+
 func TestLarkEventsToleratesEnvelopes(t *testing.T) {
 	doc := `{"ok":true,"data":{"items":[
 		{"summary":"Standup","start_time":{"timestamp":"1797700000"},"end_time":{"timestamp":"1797701800"}},
@@ -296,6 +354,63 @@ func TestRunMaterial(t *testing.T) {
 	plain := renderMaterial("2026-12-19", []Bundle{{Host: "box"}}, "hub", 300, 0)
 	if strings.Contains(plain, "Tasks handed to coding agents") {
 		t.Errorf("bundle without runs rendered a run section:\n%s", plain)
+	}
+}
+
+func TestExtraMaterial(t *testing.T) {
+	from, _, _ := dayWindow("2026-12-19")
+	mr := Extra{ID: "mr-1", Time: from.Add(time.Hour), Kind: "Merged merge requests", Text: "MR 42 merged"}
+	doc := Extra{ID: "doc-1", Time: from.Add(2 * time.Hour), Kind: "Documents written", Text: "Design doc published"}
+	b := Bundle{Host: "box", Extras: []Extra{
+		{ID: "old", Time: from.Add(-time.Minute), Kind: "Merged merge requests", Text: "Old"},
+		mr, doc,
+	}}
+	day := splitDay(b, "2026-12-19")
+	if len(day.Extras) != 2 || day.Extras[0] != mr || day.Extras[1] != doc {
+		t.Fatalf("split extras = %+v, want %+v and %+v", day.Extras, mr, doc)
+	}
+	if (&Bundle{Extras: []Extra{doc}}).empty() {
+		t.Error("a bundle with only an extra is not empty")
+	}
+
+	if ids := itemIDs([]Bundle{{Extras: []Extra{mr, doc}}}); len(ids) != 2 || ids[0] != "x:doc-1" || ids[1] != "x:mr-1" {
+		t.Errorf("item ids = %v, want x:doc-1 and x:mr-1", ids)
+	}
+	if fresh := onlyNew([]Bundle{day}, map[string]bool{"x:doc-1": true}); len(fresh) != 1 || len(fresh[0].Extras) != 1 || fresh[0].Extras[0] != mr {
+		t.Errorf("onlyNew = %+v, want only mr-1", fresh)
+	}
+
+	text := renderMaterial("2026-12-19", []Bundle{{Host: "box", Extras: []Extra{
+		mr, doc,
+		{ID: "mr-2", Time: from.Add(3 * time.Hour), Kind: "Merged merge requests", Text: "MR 43 merged"},
+		{ID: "ticket-1", Time: from.Add(4 * time.Hour), Kind: "Tickets closed", Text: "Closed PAY-9"},
+	}}}, "hub", 300, 0)
+	want := "## Merged merge requests (from a source command)\n- MR 42 merged @box\n- MR 43 merged @box\n\n" +
+		"## Documents written (from a source command)\n- Design doc published @box\n\n" +
+		"## Tickets closed (from a source command)\n- Closed PAY-9 @box\n"
+	if !strings.Contains(text, want) {
+		t.Errorf("extras rendered as:\n%s\nwant:\n%s", text, want)
+	}
+
+	many := Bundle{Host: "box"}
+	for i := 0; i < maxExtras+2; i++ {
+		many.Extras = append(many.Extras, Extra{
+			ID:   fmt.Sprintf("x%d", i),
+			Time: from.Add(time.Duration(i) * time.Minute),
+			Kind: "Merged merge requests",
+			Text: fmt.Sprintf("MR %d merged", i),
+		})
+	}
+	limited := renderMaterial("2026-12-19", []Bundle{many}, "hub", 300, 0)
+	if !strings.Contains(limited, fmt.Sprintf("- MR %d merged @box\n", maxExtras-1)) {
+		t.Errorf("item %d missing from:\n%s", maxExtras-1, limited)
+	}
+	if strings.Contains(limited, fmt.Sprintf("- MR %d merged", maxExtras)) || !strings.Contains(limited, "- (2 more left out)\n") {
+		t.Errorf("the extra limit was not stated correctly:\n%s", limited)
+	}
+	plain := renderMaterial("2026-12-19", []Bundle{{Host: "box"}}, "hub", 300, 0)
+	if strings.Contains(plain, "from a source command") {
+		t.Errorf("bundle without extras rendered an extra section:\n%s", plain)
 	}
 }
 
@@ -550,10 +665,13 @@ func TestChatPassesContextAndResumes(t *testing.T) {
 func TestChatCannotChangeWhatDaybookExecutes(t *testing.T) {
 	cfg := sandbox(t)
 	t.Setenv("DAYBOOK_CHAT", "1")
-	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "update_repo"} {
+	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "source_cmds", "update_repo"} {
 		if err := configSet(&cfg, key, "some-other-command", "set"); err == nil {
 			t.Errorf("%s must not be settable from the chat box", key)
 		}
+	}
+	if err := configSet(&cfg, "source_cmds", "some-other-command", "add"); err == nil {
+		t.Error("source_cmds must not be extendable from the chat box")
 	}
 	if err := configSet(&cfg, "language", "zh", "set"); err != nil {
 		t.Errorf("ordinary settings stay changeable: %v", err)
