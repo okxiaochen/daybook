@@ -4,7 +4,7 @@ What changed for the people who use Daybook, newest first. Each version has a
 section in Chinese and in English; `scripts/release.sh` puts it at the top of
 the release notes and does not publish a version without one.
 
-## 0.1.24 — unreleased
+## 0.1.24 — 2026-12-24
 
 ### 中文
 - 修复：在 iPad 或 iPhone 上把 Daybook 添加到主屏幕后打不开。请删掉旧图标，重新添加一次。
