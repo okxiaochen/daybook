@@ -451,6 +451,7 @@ func newServer(port int) http.Handler {
 		sendJSON(w, 200, map[string]any{"ok": true, "started": true})
 	})
 
+	letterRoutes(mux, &building)
 	chatRoutes(mux)
 
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {

@@ -1745,6 +1745,79 @@ func TestLanguageFollowsWhatTheUserWrites(t *testing.T) {
 	}
 }
 
+func TestYearLetter(t *testing.T) {
+	cfg := sandbox(t)
+	repo := filepath.Join(os.Getenv("HOME"), "app")
+	git := func(args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=me", "-c", "user.email=me@x"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	_ = os.MkdirAll(repo, 0o755)
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "hello")
+	root := git("rev-parse", "HEAD")[:12]
+	at := func(s string) time.Time {
+		v, _ := time.ParseInLocation("2006-01-02 15:04", s, time.Local)
+		return v
+	}
+	add := func(date string, commits ...Commit) {
+		_ = writeRecord(Bundle{Host: cfg.Host, Date: date, Commits: commits})
+	}
+	add("2026-01-04", Commit{Project: "old", Repo: repo, Hash: "notaroot", Time: at("2026-01-04 04:17"), Subject: "fix"}) // began before the records
+	for d := 7; d <= 11; d++ {
+		add(fmt.Sprintf("2026-03-%02d", d), Commit{Project: "app", Repo: repo, Hash: map[bool]string{true: root, false: fmt.Sprint("c", d)}[d == 7], Time: at(fmt.Sprintf("2026-03-%02d 10:00", d)), Subject: "hello"})
+	}
+	_ = writeRecord(Bundle{Host: cfg.Host, Date: "2026-05-01", Commits: []Commit{{Project: "app", Hash: "x1", Time: at("2026-05-01 09:00")}, {Project: "secret", Hash: "x2", Time: at("2026-05-01 09:01")}, {Project: "app", Hash: "x3", Time: at("2026-05-01 09:02")}},
+		Extras: []Extra{{ID: "tag:v1", Kind: releaseKind, Project: "app", Text: "v1.0.0 at 09:02", Time: at("2026-05-01 09:02")}}})
+	cfg.ProjectNames = map[string]string{"secret": "-"}
+	year, _ := parseYear("2026")
+	var got []string
+	for _, m := range yearMoments(cfg, year) {
+		got = append(got, m.sentence())
+	}
+	text := strings.Join(got, "\n")
+	for _, want := range []string{"for 7 days between 2026-01-04 and 2026-05-01, with 8 commits", "2026-03-07: the very first commit of app", "2026-05-01, 2 of them, in app. 1 versions were released that day: app v1.0.0.",
+		"2026-01-04 at 04:17, in old", "in a row with something on record: 5, from 2026-03-07 to 2026-03-11"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "secret") || strings.Contains(text, "very first commit of old") {
+		t.Errorf("a hidden project, or a beginning that is not one:\n%s", text)
+	}
+
+	seen := filepath.Join(t.TempDir(), "prompt")
+	cfg.ReviewCmd = "cat > " + seen + `; printf '# 2026\n\nDear you.\n\nStill open.\n'`
+	if _, err := buildLetter(cfg, year, false); err == nil {
+		t.Error("without reports there is nothing to write about")
+	}
+	_ = writeFile(reportPath("2026-05-01"), []byte("# d\n\n## 摘要\n发布了第一版。\n"))
+	res, err := buildLetter(cfg, year, false)
+	if err != nil || res["letter"] != "Dear you.\n\nStill open." {
+		t.Fatalf("%v, %q", err, res["letter"])
+	}
+	if p, _ := os.ReadFile(seen); !strings.Contains(string(p), "very first commit of app") || !strings.Contains(string(p), "发布了第一版") || strings.Contains(string(p), "secret") {
+		t.Errorf("the prompt:\n%s", p)
+	}
+	if _, err := buildLetter(cfg, year, false); err == nil {
+		t.Error("a letter is not replaced without force")
+	}
+	if path, err := docPath(cfg, "letter:2026"); err != nil || len(readHistory(path)) != 1 {
+		t.Errorf("its history: %v %v", path, err)
+	}
+	if _, err := parseYear("2026-Q4"); err == nil {
+		t.Error("only a year has a letter")
+	}
+	for _, p := range listPeriods() {
+		if strings.Contains(p.Name, "letter") {
+			t.Errorf("a letter is not a review: %v", p)
+		}
+	}
+}
+
 func TestPeriodStatsSayWhatIsNotRecorded(t *testing.T) {
 	cfg := sandbox(t)
 	year, _ := parsePeriod("2026")

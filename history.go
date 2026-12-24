@@ -175,7 +175,8 @@ func versionText(path, version string) (string, error) {
 	return "", fail("daybook history <doc>", "there is no version %q.", version)
 }
 
-// docPath resolves a document name: a date, project:<name> or review:<period>.
+// docPath resolves a document name: a date, project:<name>, review:<period>
+// or letter:<year>.
 func docPath(cfg Config, doc string) (string, error) {
 	switch {
 	case strings.HasPrefix(doc, "project:"):
@@ -190,10 +191,16 @@ func docPath(cfg Config, doc string) (string, error) {
 			return "", err
 		}
 		return summaryPath(p.Name), nil
+	case strings.HasPrefix(doc, "letter:"):
+		p, err := parseYear(strings.TrimPrefix(doc, "letter:"))
+		if err != nil {
+			return "", err
+		}
+		return letterPath(p.Name), nil
 	}
 	date, err := parseDate(doc)
 	if err != nil {
-		return "", usageErr("a document is a date, project:<name> or review:<period>", "%q is not a document.", doc)
+		return "", usageErr("a document is a date, project:<name>, review:<period> or letter:<year>", "%q is not a document.", doc)
 	}
 	return reportPath(date), nil
 }
@@ -205,7 +212,7 @@ func historyCommand() *Cmd {
 		Discussion: "Each change is logged with its time and author: ai (the model, while building), daybook (built without a model), " +
 			"you (on the page), assistant (the page's chat), cli (the command line: the user or an agent), unknown (from before the log). " +
 			"Every version's text is kept, so --show prints one and --restore makes it current again (logged as a new change).",
-		Args: []Arg{{Name: "doc", Summary: "A date (YYYY-MM-DD, today, yesterday), project:<name> for a roadmap, or review:<period>."}},
+		Args: []Arg{{Name: "doc", Summary: "A date (YYYY-MM-DD, today, yesterday), project:<name> for a roadmap, review:<period>, or letter:<year>."}},
 		Opts: []Opt{
 			{Name: "show", Value: "version", Summary: "Print that version's text."},
 			{Name: "restore", Value: "version", Summary: "Make that version current again."},

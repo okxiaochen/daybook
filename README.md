@@ -106,6 +106,10 @@ missed run, a machine that stopped syncing, a finished month without a review),
 what the last report left open, today so far, this week against the same days
 last week, and the latest reports. It calls no model.
 
+Under Reviews, a month, a quarter or a year is written up when you ask for it.
+A year can also have a letter: a short, personal one, made only of things that
+happened, with the moments behind it (`daybook summary letter 2026 --write`).
+
 ## Chat on the page
 
 The page has an assistant you can tell what you want — "add Wednesday's design

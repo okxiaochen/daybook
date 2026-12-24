@@ -379,6 +379,7 @@ func commands() []*Cmd {
 	all = append(all, historyCommand())
 	all = append(all, proposeCommands()...)
 	all = append(all, sourceCommands()...)
+	all = append(all, letterCommand())
 	return all
 }
 

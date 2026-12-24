@@ -70,6 +70,14 @@
   #nav-home { margin: 0 12px 8px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   #nav-home:hover { background: var(--line); }
   #nav-home.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .letter { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0 18px; margin: 0 0 30px; }
+  .letter .text { max-width: 38em; font-size: 16.5px; line-height: 2; }
+  .letter .text p { margin: 0 0 1.1em; }
+  .letter .bar { margin: 6px 0 0; }
+  .moments { list-style: none; margin: 18px 0 20px; padding: 0; font-size: 14px; }
+  .moments li { display: grid; grid-template-columns: 3.2em 1fr; gap: 12px; padding: 7px 0; }
+  .moments time { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .moments q { color: var(--dim); overflow-wrap: anywhere; }
   .card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .card .it { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; }
   .card .it + .it { border-top: 1px solid var(--line); }
@@ -593,6 +601,13 @@ const EN = {
   '{0}，上周同期 {1}': '{0}; {1} by this day last week',
   '其中会议 {0}': 'meetings {0}', '上周 {0}': 'last week {0}',
   '本周还没有统计到活动。': 'No activity yet this week.', '另有 {0} 个项目': '{0} more projects',
+  '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
+  '一封短信，只写这一年真实发生过的事。只存在这台电脑上。': 'A short letter made only of things that happened this year. It stays on this computer.',
+  '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
+  '重写会换掉现在这封，旧的留在修改记录里。继续？': 'This replaces the letter; the current one stays in its history. Continue?',
+  '有记录的日子': 'Days on record', '{0} 天 · {1} 次提交': '{0} days · {1} commits', '今年的第一次提交': 'First commit of the year',
+  '{0} 的第一次提交': 'First commit of {0}', '提交最多的一天': 'Most commits in a day', '{0} 次提交 · {1}': '{0} commits · {1}', '发布 {0} 个版本': '{0} versions released',
+  '夜最深的一次提交': 'Deepest in the night', '最长的连续记录': 'Longest run', '{0} 天，到 {1}': '{0} days, until {1}', '年度总结': 'Review of the year',
   '最近几天': 'Recent days', '这篇日报没有摘要。': 'This report has no summary.',
   '还没有日报。': 'No reports yet.',
   '不在任何 Git 仓库里的会话，没有项目页': 'Sessions outside any git repository; there is no project page',
@@ -1453,11 +1468,53 @@ async function openSummary(name) {
   clearNav();
   try { state.summary = await api('GET', '/api/summary/' + encodeURIComponent(name)); }
   catch (e) { toast(L('失败：') + e.message); return; }
+  state.letter = null; state.letterEdit = false;
+  if (state.summary.period.kind === 'year') try { state.letter = await api('GET', '/api/letter/' + encodeURIComponent(state.summary.period.name)); } catch (_) {}
   renderSide(); renderSummary();
+}
+// The letter about a year, above its review, with the moments it rests on.
+function momentRow(m) {
+  const subject = m.text ? ` <q>${esc(m.text)}</q>` : '';
+  const what = {
+    totals: () => `${L('有记录的日子')}: ${L('{0} 天 · {1} 次提交', m.days, m.commits)}`,
+    start: () => `${L('今年的第一次提交')} · ${esc(m.project)}${subject}`,
+    first: () => `${L('{0} 的第一次提交', esc(m.project))}${subject}`,
+    busiest: () => `${L('提交最多的一天')}: ${L('{0} 次提交 · {1}', m.commits, esc((m.projects || []).join(', ')))}${m.versions ? ' · ' + L('发布 {0} 个版本', m.versions.length) : ''}`,
+    late: () => `${L('夜最深的一次提交')} · ${esc(m.clock)} · ${esc(m.project)}${subject}`,
+    streak: () => `${L('最长的连续记录')}: ${L('{0} 天，到 {1}', m.days, m.until.slice(5))}`,
+  }[m.kind];
+  return what ? `<li><time>${m.kind === 'totals' ? '' : esc(m.date.slice(5))}</time><span>${what()}</span></li>` : '';
+}
+function letterBlock(s) {
+  const l = state.letter;
+  if (!l || (!l.exists && !s.reports)) return '';
+  let body;
+  if (state.letterEdit) {
+    body = `<textarea class="editor short" id="letter-editor">${esc(l.letter)}</textarea>
+      <div class="bar"><button class="btn primary" data-act="letter-save">${L('保存')}</button><button class="btn" data-act="letter-cancel">${L('取消')}</button></div>`;
+  } else if (l.exists) {
+    const order = [...l.moments].sort((a, b) => (a.kind === 'totals' ? -1 : b.kind === 'totals' ? 1 : a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    body = `<div class="text">${l.letter.trim().split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join('')}</div>
+      <ul class="moments">${order.map(momentRow).join('')}</ul>
+      <div class="bar"><button class="btn" data-act="letter-edit">${L('编辑')}</button><button class="btn" data-act="letter-rewrite">${L('重写')}</button><button class="hist-link" data-act="history" data-doc="letter:${esc(s.period.name)}">${L('修改记录')}</button></div>`;
+  } else {
+    body = `<p class="help">${L('一封短信，只写这一年真实发生过的事。只存在这台电脑上。')}</p>
+      <div class="bar"><button class="btn" data-act="letter-write">${L('写一封')}</button></div>`;
+  }
+  return `<section class="letter"><h2 class="sec">${L('写给这一年')}</h2>${body}</section>${s.exists ? `<h2 class="sec">${L('年度总结')}</h2>` : ''}`;
+}
+async function writeLetter(force) {
+  if (force && !confirm(L('重写会换掉现在这封，旧的留在修改记录里。继续？'))) return;
+  const name = state.summary.period.name;
+  document.querySelectorAll('#view .btn').forEach(b => b.disabled = true);
+  toast(L('正在写，大约需要一分钟…'));
+  try { await api('POST', `/api/letter/${encodeURIComponent(name)}/build`, { force }); toast(L('写好了')); }
+  catch (e) { toast(L('失败：') + e.message); }
+  if (state.page === 'summary' && state.summary.period.name === name) await openSummary(name);
 }
 function renderSummary() {
   const s = state.summary, p = s.period, v = $('#view');
-  state.editing = state.summaryEdit;
+  state.editing = state.summaryEdit || state.letterEdit;
   let body;
   if (state.summaryEdit) {
     body = `<div class="bar"><button class="btn primary" data-act="summary-save">${L('保存')}</button><button class="btn" data-act="summary-cancel">${L('取消')}</button></div>
@@ -1472,8 +1529,9 @@ function renderSummary() {
   } else {
     body = `<div class="empty"><p>${L('这段时间没有日报，无法生成总结。可以先在"日期"里补生成那些天的日报。')}</p></div>`;
   }
-  v.innerHTML = `<header class="day"><h1>${esc(p.name)}</h1><span class="meta">${L('{0} → {1} · 这段时间有 {2} 篇日报', p.from, p.to, s.reports)}</span>${s.exists ? `<button class="hist-link" data-act="history" data-doc="review:${esc(p.name)}">${L('修改记录')}</button>` : ''}</header>${body}`;
+  v.innerHTML = `<header class="day"><h1>${esc(p.name)}</h1><span class="meta">${L('{0} → {1} · 这段时间有 {2} 篇日报', p.from, p.to, s.reports)}</span>${s.exists ? `<button class="hist-link" data-act="history" data-doc="review:${esc(p.name)}">${L('修改记录')}</button>` : ''}</header>${state.summaryEdit ? '' : letterBlock(s)}${state.letterEdit ? '' : body}`;
   if (state.summaryEdit) $('#summary-editor').focus();
+  if (state.letterEdit) $('#letter-editor').focus();
 }
 async function buildSummary(force) {
   if (force && !confirm(L('重新生成会丢掉现有内容（包括手动修改）。继续？'))) return;
@@ -1565,6 +1623,17 @@ $('#view').addEventListener('click', async e => {
       return;
     case 'build': return build(false);
     case 'rebuild': return build(true);
+    case 'letter-write': return writeLetter(false);
+    case 'letter-rewrite': return writeLetter(true);
+    case 'letter-edit': state.letterEdit = true; return renderSummary();
+    case 'letter-cancel': state.letterEdit = false; return renderSummary();
+    case 'letter-save':
+      try {
+        const text = $('#letter-editor').value;
+        await api('PUT', `/api/letter/${encodeURIComponent(state.summary.period.name)}`, { letter: text });
+        state.letter.letter = text; state.letterEdit = false; toast(L('已保存')); renderSummary();
+      } catch (err) { toast(L('失败：') + err.message); }
+      return;
     case 'summary-build': return buildSummary(false);
     case 'summary-rebuild': return buildSummary(true);
     case 'summary-edit': state.summaryEdit = true; return renderSummary();
@@ -1707,6 +1776,7 @@ $('#view').addEventListener('keydown', async e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') {
     if (e.target.id === 'editor') { e.preventDefault(); $('[data-act=save]').click(); }
     if (e.target.id === 'roadmap-editor') { e.preventDefault(); $('[data-act=roadmap-save]').click(); }
+    if (e.target.id === 'letter-editor') { e.preventDefault(); $('[data-act=letter-save]').click(); }
     if (e.target.id === 'summary-editor') { e.preventDefault(); $('[data-act=summary-save]').click(); }
   }
 });

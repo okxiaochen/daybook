@@ -4,7 +4,7 @@ What changed for the people who use Daybook, newest first. Each version has a
 section in Chinese and in English; `scripts/release.sh` puts it at the top of
 the release notes and does not publish a version without one.
 
-## 0.1.23 — unreleased
+## 0.1.23 — 2026-12-24
 
 ### 中文
 - 可以选择接收开发版：在设置页的“版本”里选“开发版”，就能更早试用新功能。默认仍是正式版，不选就不会收到。
@@ -12,6 +12,7 @@ the release notes and does not publish a version without one.
 - 日报各部分的标题固定下来，不再每天换说法。
 - 新命令 `daybook source list / add / test / rm`：查看和管理日报的来源，可以先试跑自己的脚本再启用。输出格式写在 `daybook source add --help` 里，AI 不用翻代码就会用。每条内容可以加 `project`，会跟随项目改名和隐藏。
 - 修复：带必填参数的命令加 `--help` 会报错。现在能看到用法，只输入 `daybook source` 这样的组名也会列出组里的命令。
+- 新功能“写给这一年”：在年度总结页，可以让 AI 写一封关于这一年的短信，只写真实发生过的事，并列出背后的那些时刻，比如每个项目的第一次提交、最忙的一天。信只存在你的电脑上。命令行：`daybook summary letter 2026 --write`。
 - 月、季、年总结更有重点：只有主要项目单独成段，其余合并成一组；遗留事项只留真正要带到下一阶段的；数据按用时排序，没有记录的数字不再写成 0。
 - 语言设为自动时，按你平时写作的语言来写。以前只有英文提交的日子和季度，会突然变成英文。
 - 更新时只保留最近两个旧版本，不再一直占用磁盘。
@@ -25,6 +26,7 @@ the release notes and does not publish a version without one.
 - The sections of a report have the same headings every day.
 - New commands `daybook source list / add / test / rm` show and manage where a report's material comes from, and try a script of yours before it is used. The format is in `daybook source add --help`, so an agent can write one without reading the code. An item can carry a `project`, and then follows its renaming and hiding.
 - Fixed: `--help` failed on every command with a required argument. A group name alone, such as `daybook source`, now lists its commands.
+- New: a letter about your year. On the page of a year's review, have the AI write a short letter made only of things that happened, listed with the moments behind it, such as the first commit of each project and the busiest day. It stays on your computer. From a terminal: `daybook summary letter 2026 --write`.
 - Month, quarter and year reviews are more focused: only the main projects get a section and the rest share one, only what matters next is carried over, the figures are ranked by time, and a figure that was not recorded is no longer shown as 0.
 - With the language on auto, reports and reviews follow the language you usually write in, also for days and quarters that hold nothing but English commits.
 - An update keeps the last two replaced versions instead of all of them.
