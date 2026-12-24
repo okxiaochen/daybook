@@ -833,7 +833,7 @@ func TestSummaryIsWrittenFromReportsAndKept(t *testing.T) {
 	if strings.Contains(p, "十月的旧遗留") {
 		t.Errorf("a day's open items are left out of a period review")
 	}
-	if !strings.Contains(p, "Cadence: 1 days") {
+	if !strings.Contains(p, "Cadence: 1 days, under half an hour, 1 commits\nNo prompts are on record") {
 		t.Errorf("activity figures are given to the model:\n%s", p)
 	}
 	if _, err := buildSummary(cfg, q4, false); err == nil {
@@ -1714,6 +1714,61 @@ func TestBuildDayLocksOnlyItsOwnDay(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("building the held day did not continue after its lock was released")
+	}
+}
+
+func TestLanguageFollowsWhatTheUserWrites(t *testing.T) {
+	cfg := sandbox(t)
+	write := func(date string, texts ...string) {
+		from, _, _ := dayWindow(date)
+		var ps []Prompt
+		for i := 0; i < 12; i++ {
+			ps = append(ps, Prompt{Time: from.Add(time.Duration(i) * time.Minute), Text: texts[i%len(texts)]})
+		}
+		_ = writeRecord(Bundle{Host: cfg.Host, Date: date, Sessions: []Session{{ID: "s", Prompts: ps}}})
+	}
+	if writesChinese(cfg) {
+		t.Error("nothing written says nothing about the language")
+	}
+	for _, c := range []struct {
+		texts []string
+		want  bool
+	}{{[]string{"修一下 issue", "ok", "发布吧"}, true}, {[]string{"fix the bug", "ship it", "看看"}, false}, {[]string{"日本語で書く", "直してください"}, false}} {
+		write("2026-12-19", c.texts...)
+		if got := writesChinese(cfg); got != c.want || strings.Contains(languageRule(cfg), "in Chinese") != c.want {
+			t.Errorf("%v: Chinese = %v, want %v", c.texts, got, c.want)
+		}
+	}
+	cfg.Language = "en"
+	if languageRule(cfg) != "Write in this language: en." {
+		t.Error("the setting decides when there is one")
+	}
+}
+
+func TestPeriodStatsSayWhatIsNotRecorded(t *testing.T) {
+	cfg := sandbox(t)
+	year, _ := parsePeriod("2026")
+	day := func(date string, b Bundle) {
+		b.Host, b.Date = cfg.Host, date
+		_ = writeRecord(b)
+	}
+	var commits []Commit
+	for i := 0; i < 12; i++ {
+		commits = append(commits, Commit{Project: fmt.Sprintf("p%02d", i), Hash: fmt.Sprint(i)})
+	}
+	day("2026-02-01", Bundle{Commits: commits})
+	day("2026-02-02", Bundle{Commits: commits[:3]})
+	from, _, _ := dayWindow("2026-08-01")
+	repo := "/Users/someone/p00"
+	day("2026-08-01", Bundle{Sessions: []Session{{ID: "s", Project: "p00", Cwd: repo, Repo: repo, Prompts: []Prompt{{Time: from, Text: "go"}}}}})
+	got := periodStats(cfg, year)
+	for _, want := range []string{"Days with activity: 3", "- p00: 3 days, about 1 h, 2 commits, 1 prompts", "- p01: 2 days, under half an hour, 2 commits\n", "- 4 other projects, about 1 h, 4 commits\n", "only from 2026-08-01"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, " 0 ") {
+		t.Errorf("a figure that is not known is shown as zero:\n%s", got)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // BuildMeta records what a report was written from, so a later run can tell
@@ -387,10 +388,50 @@ func fitMaterial(cfg Config, date string, records []Bundle) string {
 }
 
 func languageRule(cfg Config) string {
-	if cfg.Language == "" || cfg.Language == "auto" {
-		return "Write in the language the user's own prompts and notes are mostly written in."
+	if cfg.Language != "" && cfg.Language != "auto" {
+		return "Write in this language: " + cfg.Language + "."
 	}
-	return "Write in this language: " + cfg.Language + "."
+	if writesChinese(cfg) {
+		return "Write in Chinese, the way the user writes it, even where the material is in English; keep names, commands and code as they are."
+	}
+	return "Write in the language the user's own prompts and notes are mostly written in."
+}
+
+// writesChinese reports whether most of the user's latest prompts and notes
+// are in Chinese. The material alone cannot tell: a day of commits, or a
+// quarter from before sessions were kept, is all English whoever wrote it.
+func writesChinese(cfg Config) bool {
+	const enough = 200
+	seen, chinese := 0, 0
+	look := func(text string) {
+		seen++
+		han := false
+		for _, r := range text {
+			if unicode.In(r, unicode.Hiragana, unicode.Katakana) {
+				return
+			}
+			han = han || unicode.Is(unicode.Han, r)
+		}
+		if han {
+			chinese++
+		}
+	}
+	for _, date := range listDays() {
+		for _, b := range readRecords(date, cfg.Host) {
+			for _, s := range b.Sessions {
+				for _, p := range s.Prompts {
+					look(p.Text)
+				}
+			}
+			for _, n := range b.Notes {
+				look(n.Text)
+			}
+		}
+		if seen >= enough {
+			break
+		}
+	}
+	return seen >= 10 && chinese*2 > seen
 }
 
 func instructionsPath() string { return filepath.Join(homeDir(), "instructions.md") }

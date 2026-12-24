@@ -144,37 +144,104 @@ func listPeriods() []PeriodInfo {
 	return out
 }
 
-// periodStats counts activity per project inside a period, from the records.
+// statRows is how many projects the figures name; the rest are one line.
+const statRows = 8
+
+// periodStats counts activity per project inside a period, from the records,
+// most time first: days alone would hide a project done in one long week.
+// Prompts are often missing for older days, because Claude Code deletes its
+// sessions after a while; that is said, never shown as zero.
 func periodStats(cfg Config, p Period) string {
 	type row struct {
 		name             string
 		days             int
 		prompts, commits int
+		minutes          int
+	}
+	minutes := map[string]int{}
+	for _, d := range effortHistory(cfg, p.From, p.To) {
+		for name, m := range d.Projects {
+			minutes[name] += m
+		}
 	}
 	var rows []row
 	active := map[string]bool{}
+	firstPrompt := ""
 	for name, days := range projectStats(cfg) {
-		r := row{name: name}
+		r := row{name: name, minutes: minutes[name]}
 		for date, d := range days {
 			if date >= p.From && date <= p.To {
 				r.days++
 				r.prompts += d.Prompts
 				r.commits += d.Commits
 				active[date] = true
+				if d.Prompts > 0 && (firstPrompt == "" || date < firstPrompt) {
+					firstPrompt = date
+				}
 			}
 		}
 		if r.days > 0 {
 			rows = append(rows, r)
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].days > rows[j].days })
+	sort.Slice(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.minutes != b.minutes {
+			return a.minutes > b.minutes
+		}
+		if a.days != b.days {
+			return a.days > b.days
+		}
+		if a.prompts+a.commits != b.prompts+b.commits {
+			return a.prompts+a.commits > b.prompts+b.commits
+		}
+		return a.name < b.name
+	})
 	var b strings.Builder
 	fmt.Fprintf(&b, "Days with activity: %d\n", len(active))
-	for _, r := range rows {
-		fmt.Fprintf(&b, "- %s: %d days, %d prompts to the AI assistant, %d commits\n", r.name, r.days, r.prompts, r.commits)
+	line := func(name string, minutes, prompts, commits int) {
+		b.WriteString("- " + name)
+		if minutes >= 30 {
+			fmt.Fprintf(&b, ", about %d h", (minutes+30)/60)
+		} else if minutes > 0 {
+			b.WriteString(", under half an hour")
+		}
+		if commits > 0 {
+			fmt.Fprintf(&b, ", %d commits", commits)
+		}
+		if prompts > 0 {
+			fmt.Fprintf(&b, ", %d prompts to the AI assistant", prompts)
+		}
+		b.WriteString("\n")
+	}
+	shown := rows
+	if len(rows) > statRows+1 { // one leftover project is named, not counted
+		shown = rows[:statRows]
+	}
+	for _, r := range shown {
+		line(fmt.Sprintf("%s: %d days", r.name, r.days), r.minutes, r.prompts, r.commits)
+	}
+	if rest := rows[len(shown):]; len(rest) > 0 {
+		minutes, prompts, commits := 0, 0, 0
+		for _, r := range rest {
+			minutes, prompts, commits = minutes+r.minutes, prompts+r.prompts, commits+r.commits
+		}
+		line(fmt.Sprintf("%d other projects", len(rest)), minutes, prompts, commits)
+	}
+	earlier := false
+	for d := range active {
+		earlier = earlier || firstPrompt == "" || d < firstPrompt
+	}
+	if earlier && firstPrompt != "" {
+		fmt.Fprintf(&b, "Prompts are on record only from %s; earlier ones were not kept.\n", firstPrompt)
+	} else if earlier {
+		b.WriteString("No prompts are on record for this period.\n")
 	}
 	return b.String()
 }
+
+// ownHeadings is how many projects a review treats at length.
+var ownHeadings = map[string]int{"year": 6, "quarter": 5, "month": 4}
 
 // withoutOpenItems drops a report's open-items section: what was open on one
 // day is noise months later, and the later reports say what became of it.
@@ -269,9 +336,10 @@ Rules:
 - ` + languageRule(cfg) + ` Section headings too.
 - Level-2 sections, in this order, leaving out any that would be empty:
   1. an overview of the period in three to five sentences: where the effort went and what changed between its start and its end;
-  2. achievements, grouped by project under level-3 headings, most significant project first. State milestones and outcomes with the month they happened; merge day-level detail into them. This is not a changelog.
-  3. the numbers: restate the activity figures given below as a short list or table. Use only those figures.
-  4. what is still open at the end of the period, judged from the latest reports only.
+  2. achievements, grouped by project under level-3 headings, most significant project first. State milestones and outcomes with the month they happened; merge day-level detail into them. This is not a changelog: two to four bullets per project, each something that still matters at the end of the period. At most ` + fmt.Sprint(ownHeadings[p.Kind]) + ` projects get a heading of their own, chosen by what came out of them, not by how many days they took. Put the others under one last heading, one line each, and leave out those that came to nothing worth remembering.
+  3. the numbers: restate the activity figures given below as one table in the order given, with the total of active days above it. The hours are estimates from when prompts and commits happened; say so in the column heading. Use only those figures. Put a dash where a figure is not given, never a zero, and add the note on what is on record in one plain sentence if there is one.
+  4. what carries over into the next period, judged from the latest reports only: at most five unfinished pieces of project work or decisions that someone planning the next period needs. Leave out trouble with a computer or a tool, one-off questions and small chores, and anything a later report or a release shows as done. Leave the section out when nothing qualifies.
+- Word the section headings the same every time. In Chinese they are exactly 概述, 主要成果, 数据, 留到之后的事, with 其他项目 for the last group of achievements; in English, Overview, Achievements, Numbers, Carried over, and Other projects; in another language, the plain translation of those.
 - Write it as the user's own review. Never say "you", "the user", "the AI" or "the reports".
 - Never invent work, numbers, dates or outcomes. Where the reports are thin, the review is short.
 
