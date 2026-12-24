@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -416,12 +417,34 @@ func applyUpdate(cfg Config) (map[string]any, error) {
 		}
 	}
 	_ = os.RemoveAll(work)
+	pruneBackups(filepath.Dir(backup), filepath.Base(in.Target))
 	postInstall(in, finalBin)
 
 	state := loadState()
 	state.Update = UpdateInfo{Current: rel.Version, Latest: rel.Version, Channel: updateChannel(cfg), CheckedAt: time.Now()}
 	_ = writeJSON(statePath(), state)
 	return map[string]any{"ok": true, "updated": true, "from": Version, "version": rel.Version, "kept": backup}, nil
+}
+
+// keptBackups is how many replaced versions stay on disk; an app is 30 MB.
+const keptBackups = 2
+
+// pruneBackups removes all but the newest replaced versions of target. Only
+// names this updater writes, <target>-<version>, are touched.
+func pruneBackups(dir, target string) {
+	entries, _ := os.ReadDir(dir)
+	var versions []string
+	for _, e := range entries {
+		if v, ok := strings.CutPrefix(e.Name(), target+"-"); ok {
+			if parts, _ := versionParts(v); len(parts) == 3 {
+				versions = append(versions, v)
+			}
+		}
+	}
+	sort.Slice(versions, func(i, j int) bool { return newerThan(versions[i], versions[j]) })
+	for _, v := range versions[min(keptBackups, len(versions)):] {
+		_ = os.RemoveAll(filepath.Join(dir, target+"-"+v))
+	}
 }
 
 // startUpdate runs the update in a process of its own. The server cannot do

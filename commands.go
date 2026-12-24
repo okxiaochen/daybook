@@ -330,7 +330,7 @@ func commands() []*Cmd {
 		{
 			Path:    []string{"update", "install"},
 			Summary: "Download the newest version, verify it and install it in place.",
-			Discussion: "The download must carry a signature made with the Daybook release key, or nothing is installed. The version being replaced is kept under the data folder's backup directory. " +
+			Discussion: "The download must carry a signature made with the Daybook release key, or nothing is installed. The version being replaced is kept under the data folder's backup directory, along with the one before it. " +
 				"Reports, settings and collected records are not touched. Remote collectors are replaced automatically on the next pull.",
 			Run: func(c *Ctx) (any, string, error) {
 				res, err := applyUpdate(loadConfig())
@@ -378,6 +378,7 @@ func commands() []*Cmd {
 	all = append(all, projectFixCommands()...)
 	all = append(all, historyCommand())
 	all = append(all, proposeCommands()...)
+	all = append(all, sourceCommands()...)
 	return all
 }
 

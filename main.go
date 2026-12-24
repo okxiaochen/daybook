@@ -161,6 +161,9 @@ func parse(cmd *Cmd, argv []string) (*Ctx, error) {
 		ctx.opts[name] = append(ctx.opts[name], val)
 	}
 	ctx.JSON = ctx.Has("json")
+	if ctx.Has("help") {
+		return ctx, nil // asking how a command is used needs no arguments
+	}
 	required := 0
 	for _, a := range cmd.Args {
 		if !a.Optional {
@@ -174,6 +177,17 @@ func parse(cmd *Cmd, argv []string) (*Ctx, error) {
 		return nil, usageErr(hint+" (quote text that contains spaces)", "%s got an unexpected argument %q.", cmd.name(), ctx.Args[len(cmd.Args)])
 	}
 	return ctx, nil
+}
+
+// helpGroup lists the commands that start with word, such as `source`.
+func helpGroup(cmds []*Cmd, word string) string {
+	var b strings.Builder
+	for _, c := range cmds {
+		if c.Path[0] == word {
+			fmt.Fprintf(&b, "%s\n    %s\n", c.usage(), c.Summary)
+		}
+	}
+	return b.String()
 }
 
 func findCmd(cmds []*Cmd, argv []string) (*Cmd, []string) {
@@ -307,6 +321,10 @@ func run(argv []string) int {
 	}
 	cmd, rest := findCmd(cmds, argv)
 	if cmd == nil {
+		if group := helpGroup(cmds, argv[0]); group != "" && (len(argv) == 1 || argv[1] == "--help") {
+			fmt.Print(group)
+			return 0
+		}
 		return report(usageErr("run `daybook --help` or `daybook schema`", "unknown command %q.", argv[0]))
 	}
 	ctx, err := parse(cmd, rest)

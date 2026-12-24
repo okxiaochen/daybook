@@ -291,7 +291,11 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 		}
 	}
 	for _, k := range kinds {
-		section(k + " (from a source command)")
+		if k == releaseKind {
+			section(k)
+		} else {
+			section(k + " (from a source command)")
+		}
 		for _, r := range records {
 			var items []Extra
 			for _, x := range r.Extras {
@@ -305,7 +309,11 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 				items = items[:maxExtras]
 			}
 			for _, x := range items {
-				fmt.Fprintf(&b, "- %s%s\n", x.Text, hostTag(r.Host))
+				project := ""
+				if x.Project != "" {
+					project = "[" + x.Project + "] "
+				}
+				fmt.Fprintf(&b, "- %s%s%s\n", project, x.Text, hostTag(r.Host))
 			}
 			if skipped > 0 {
 				fmt.Fprintf(&b, "- (%d more left out)\n", skipped)
@@ -411,9 +419,12 @@ Rules:
   3. meetings and calendar events;
   4. open items. Put the line ` + openMarker + ` by itself directly above this section's heading, and write each item as one top-level bullet that makes sense on its own.
 - Use level-2 headings (##) for sections and level-3 (###) for projects.
+- Word the section headings the same every day. In Chinese they are exactly 摘要, 完成的工作, 会议与日程, 未完成事项; in English, Summary, Work done, Meetings, Open items; in another language, the plain translation of those.
 - Write it as the user's own report. Never address the reader as "you" and never mention "the user", "the AI", "the log" or "the session".
 - The coding sessions list instructions the user gave an AI assistant. Infer what was worked on and what was achieved; do not replay the prompts one by one, and do not quote them.
 - Evidence that work was done: commits, completed tasks, and "files the assistant created or changed". Describe that work as done. Uncommitted file changes are still real work.
+- A version tag proves that version was released; say under its project which versions were released that day, as a range when there are more than three (v1.0.0 to v1.0.8). What was done outweighs what was said: a prompt such as "do not release yet" holds only for that moment, so never report something as not done, not released or pending when a later commit, tag or prompt shows otherwise.
+- Say what changed for the project, not which or how many files were edited.
 - Say what happened, never what is missing. Do not write that there are no commits, no code, no record or no conclusion, and do not speculate about what was not done.
 - A project heading is the folder a session ran in. When the topic plainly has nothing to do with that project (general questions, research, chat), put it under one final group instead, in one or two bullets at most. Name that group with the word for "miscellaneous" in the report's language, never the English word unless the report is in English.
 - Completed tasks belong under the project they relate to; those that fit none go in that final group.

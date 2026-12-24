@@ -173,7 +173,18 @@ func (c Config) applyNames(records []Bundle) []Bundle {
 				cs = append(cs, cm)
 			}
 		}
-		r.Sessions, r.Commits = ss, cs
+		var xs []Extra
+		for _, x := range r.Extras {
+			if x.Project != "" {
+				name, ok := c.projectName(x.Project)
+				if !ok {
+					continue
+				}
+				x.Project = name
+			}
+			xs = append(xs, x)
+		}
+		r.Sessions, r.Commits, r.Extras = ss, cs, xs
 	}
 	return records
 }

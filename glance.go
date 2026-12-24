@@ -37,7 +37,7 @@ func liveRecords(cfg Config, date string) []Bundle {
 	for _, s := range local.Sessions {
 		dirs = append(dirs, sessionDir(s))
 	}
-	local.Commits, _ = collectGit(cfg, dirs, from, to)
+	local.Commits, _, _ = collectGit(cfg, dirs, from, to)
 
 	bundles := []Bundle{local}
 	for _, r := range readRecords(date, cfg.Host) {

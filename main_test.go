@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -225,6 +226,73 @@ exit 1
 		if got.ID != want[i].ID || got.Kind != want[i].Kind || got.Text != want[i].Text || !got.Time.Equal(want[i].Time) {
 			t.Errorf("extra %d = %+v, want %+v", i, got, want[i])
 		}
+	}
+}
+
+func TestHelpNeedsNoArguments(t *testing.T) {
+	sandbox(t)
+	for _, c := range commands() {
+		if ctx, err := parse(c, []string{"--help"}); err != nil || !ctx.Has("help") {
+			t.Errorf("%s --help: %v", c.name(), err)
+		}
+	}
+	if g := helpGroup(commands(), "source"); strings.Count(g, "daybook source ") < 4 || helpGroup(commands(), "nonsense") != "" {
+		t.Errorf("group help:\n%s", g)
+	}
+}
+
+func TestSourceCommands(t *testing.T) {
+	_ = saveConfig(sandbox(t))
+	script := func(name, body string) string {
+		path := filepath.Join(t.TempDir(), name)
+		_ = os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755)
+		return path
+	}
+	good := script("good", `printf '{"id":"1","t":"%s","kind":"Tickets","project":"web","text":"T-1 closed"}\n' "$DAYBOOK_FROM"`)
+	bad := script("bad", `echo '{"id":"1","kind":"Tickets","text":"no time"}'; echo hello`)
+	run := func(name string, args ...string) (string, error) {
+		t.Helper()
+		for _, c := range sourceCommands() {
+			if c.Path[1] == name {
+				_, text, err := c.Run(&Ctx{Args: args})
+				return text, err
+			}
+		}
+		t.Fatalf("no command source %s", name)
+		return "", nil
+	}
+	if text, err := run("test", bad); err != nil || !strings.Contains(text, "id, t, kind and text are all needed") || !strings.Contains(text, "not a JSON object") {
+		t.Errorf("a trial says what is wrong with each line: %v\n%s", err, text)
+	}
+	for _, line := range []string{bad, "exit 3", good + " a,b", ""} {
+		if _, err := run("add", line); err == nil {
+			t.Errorf("%q must not be added", line)
+		}
+	}
+	if got := loadConfig().SourceCmds; len(got) != 0 {
+		t.Fatalf("nothing should be saved yet: %v", got)
+	}
+	// The page's assistant may run any daybook command, so none of them may
+	// run something it chose.
+	marker := filepath.Join(t.TempDir(), "ran")
+	t.Setenv("DAYBOOK_CHAT", "1")
+	for _, name := range []string{"add", "test", "rm"} {
+		if _, err := run(name, "touch "+marker); err == nil || !strings.Contains(err.Error(), "propose") {
+			t.Errorf("source %s in the chat: %v", name, err)
+		}
+	}
+	if fileExists(marker) {
+		t.Fatal("the chat ran a command of its own choice")
+	}
+	t.Setenv("DAYBOOK_CHAT", "")
+	if text, err := run("add", good); err != nil || !strings.Contains(text, "[web] T-1 closed") {
+		t.Fatalf("add: %v\n%s", err, text)
+	}
+	if text, _ := run("list"); !strings.Contains(text, good) || !strings.Contains(text, "claude") {
+		t.Errorf("list:\n%s", text)
+	}
+	if _, err := run("rm", good); err != nil || len(loadConfig().SourceCmds) != 0 {
+		t.Errorf("rm: %v, left %v", err, loadConfig().SourceCmds)
 	}
 }
 
@@ -977,6 +1045,21 @@ func TestBetasReachOnlyTheBetaChannel(t *testing.T) {
 	}
 }
 
+func TestOldBackupsAreRemoved(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"Daybook.app-0.1.9", "Daybook.app-0.1.10", "Daybook.app-0.1.23-beta.1", "Daybook.app-0.1.2", "Daybook.app-mine", "daybook-0.1.1", "config-0.1.18.json"} {
+		_ = os.MkdirAll(filepath.Join(dir, n), 0o755)
+	}
+	pruneBackups(dir, "Daybook.app")
+	left, _ := filepath.Glob(filepath.Join(dir, "*"))
+	for i := range left {
+		left[i] = filepath.Base(left[i])
+	}
+	if got := strings.Join(left, " "); got != "Daybook.app-0.1.10 Daybook.app-0.1.23-beta.1 Daybook.app-mine config-0.1.18.json daybook-0.1.1" {
+		t.Errorf("left: %s", got)
+	}
+}
+
 func TestSwapDirRestoresOnFailure(t *testing.T) {
 	root := t.TempDir()
 	old, backup := filepath.Join(root, "App"), filepath.Join(root, "backup", "App-old")
@@ -1394,7 +1477,32 @@ func TestCommitAuthors(t *testing.T) {
 	cfg.Authors = []string{"xiao@client.us"}
 	cfg.ScanRoots = []string{}
 	day := time.Now().Truncate(24*time.Hour).AddDate(0, 0, -1)
-	got, _ := collectGit(cfg, []string{repo}, day, day.AddDate(0, 0, 3))
+	tag := func(name, email, version string, args ...string) {
+		git([]string{"GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + email}, append([]string{"tag", version}, args...)...)
+	}
+	tag("xiao", "xiao@work.co", "v1.2.0", "-a", "-m", "mine, on a colleague's commit")
+	tag("Bob", "bob@work.co", "v9.9.9", "-a", "-m", "his, on my commit", "HEAD~1")
+	tag("xiao", "xiao@work.co", "v1.1.0", "HEAD~1")
+	got, tags, _ := collectGit(cfg, []string{repo}, day, day.AddDate(0, 0, 3))
+	var names []string
+	for _, x := range tags {
+		names = append(names, strings.Fields(x.Text)[0])
+	}
+	sort.Strings(names)
+	if strings.Join(names, " ") != "v1.1.0 v1.2.0" || tags[0].Project != "work" {
+		t.Errorf("want my two version tags, not Bob's: %+v", tags)
+	}
+	records := []Bundle{{Host: cfg.Host, Extras: append(tags, Extra{ID: "d", Kind: "Docs", Text: "a document"})}}
+	if text := renderMaterial("2026-12-19", records, cfg.Host, 0, 0); !strings.Contains(text, "## "+releaseKind+"\n- [work] v1.") {
+		t.Errorf("tags are missing from the material:\n%s", text)
+	}
+	if _, late, _ := collectGit(cfg, []string{repo}, day.AddDate(0, 0, -9), day.AddDate(0, 0, -3)); len(late) != 0 {
+		t.Errorf("tags outside the period: %+v", late)
+	}
+	cfg.ProjectNames = map[string]string{"work": "-"}
+	if left := cfg.applyNames(records)[0].Extras; len(left) != 1 || left[0].ID != "d" {
+		t.Errorf("a hidden project's tags must be left out: %+v", left)
+	}
 	var subjects []string
 	for _, c := range got {
 		subjects = append(subjects, c.Subject)

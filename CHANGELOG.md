@@ -8,11 +8,25 @@ the release notes and does not publish a version without one.
 
 ### 中文
 - 可以选择接收开发版：在设置页的“版本”里选“开发版”，就能更早试用新功能。默认仍是正式版，不选就不会收到。
+- 日报会读取你打的 git 版本标签，发布过的版本不会再漏掉，也不会再写成“未发版”。
+- 日报各部分的标题固定下来，不再每天换说法。
+- 新命令 `daybook source list / add / test / rm`：查看和管理日报的来源，可以先试跑自己的脚本再启用。输出格式写在 `daybook source add --help` 里，AI 不用翻代码就会用。每条内容可以加 `project`，会跟随项目改名和隐藏。
+- 修复：带必填参数的命令加 `--help` 会报错。现在能看到用法，只输入 `daybook source` 这样的组名也会列出组里的命令。
+- 更新时只保留最近两个旧版本，不再一直占用磁盘。
 - 发布说明会写清楚每一版改了什么，中英双语。
+- Daybook 现在使用 MIT 许可证。
+- 更新后，最近几天打过版本标签的日报会重写一次；手动改过的只在末尾追加。
 
 ### English
 - Beta versions: pick Beta under Settings → Version to try new features earlier. The default stays Stable, and betas are never offered there.
+- Reports read the git version tags you make, so a release is no longer missed or reported as "not released".
+- The sections of a report have the same headings every day.
+- New commands `daybook source list / add / test / rm` show and manage where a report's material comes from, and try a script of yours before it is used. The format is in `daybook source add --help`, so an agent can write one without reading the code. An item can carry a `project`, and then follows its renaming and hiding.
+- Fixed: `--help` failed on every command with a required argument. A group name alone, such as `daybook source`, now lists its commands.
+- An update keeps the last two replaced versions instead of all of them.
 - Release notes say what changed in each version, in Chinese and English.
+- Daybook is now under the MIT license.
+- After the update, reports of the last few days that have version tags are rewritten once; reports you edited are only appended to.
 
 ## 0.1.22 — 2026-12-22
 

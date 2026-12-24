@@ -503,42 +503,16 @@ func collectExtras(cfg Config, from, to time.Time) ([]Extra, SourceStatus) {
 	if len(cfg.SourceCmds) == 0 {
 		return nil, SourceStatus{State: "skipped", Detail: "no source commands configured"}
 	}
-	env := append(modelEnv(cfg),
-		"DAYBOOK_FROM="+from.Format(time.RFC3339),
-		"DAYBOOK_TO="+to.Format(time.RFC3339))
 	var out []Extra
 	failed := ""
 	for _, line := range cfg.SourceCmds {
-		raw, err := runToolIn(5*time.Minute, nil, homeDir(), env, "sh", "-c", line)
+		items, _, err := runSource(cfg, line, from, to)
 		if err != nil && failed == "" {
 			failed = cmdName(line) + ": " + err.Error()
 		}
-		for _, text := range strings.Split(string(raw), "\n") {
-			var rec struct {
-				ID   string `json:"id"`
-				T    string `json:"t"`
-				Kind string `json:"kind"`
-				Text string `json:"text"`
-			}
-			if json.Unmarshal([]byte(text), &rec) != nil || rec.ID == "" || rec.T == "" || rec.Kind == "" || rec.Text == "" {
-				continue
-			}
-			t, err := time.Parse(time.RFC3339, rec.T)
-			if err != nil {
-				t, err = time.ParseInLocation(dateFmt, rec.T, time.Local)
-			}
-			if err != nil || t.Before(from) || !t.Before(to) {
-				continue
-			}
-			out = append(out, Extra{ID: rec.ID, Time: t, Kind: rec.Kind, Text: cut(rec.Text, 300)})
-		}
+		out = append(out, items...)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].Time.Equal(out[j].Time) {
-			return out[i].Time.Before(out[j].Time)
-		}
-		return out[i].ID < out[j].ID
-	})
+	sortExtras(out)
 	st := SourceStatus{State: "ok", Count: len(out)}
 	if failed != "" {
 		st.State, st.Detail = "error", failed
@@ -624,18 +598,20 @@ func repoOfFiles(s Session) (repoInfo, bool) {
 	return info[best], true
 }
 
-func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, SourceStatus) {
+// collectGit reads the user's own commits and version tags in [from, to).
+func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, []Extra, SourceStatus) {
 	if cfg.disabled("git") {
-		return nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
+		return nil, nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
 	}
 	if _, err := exec.LookPath("git"); err != nil {
-		return nil, SourceStatus{State: "skipped", Detail: "git is not installed"}
+		return nil, nil, SourceStatus{State: "skipped", Detail: "git is not installed"}
 	}
 	ensureScanRoots(&cfg)
 	me := whoAmI(cfg)
 	seen := map[string]bool{}
 	hashes := map[string]bool{}
 	var out []Commit
+	var tags []Extra
 	all := append(append([]string{}, dirs...), cfg.Repos...)
 	all = append(all, scannedRepos(cfg, from)...)
 	for _, d := range all {
@@ -657,6 +633,7 @@ func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, Source
 			continue
 		}
 		mine := me.with(r.Root)
+		tags = append(tags, versionTags(r, mine, from, to)...)
 		for _, line := range strings.Split(string(log), "\n") {
 			p := strings.SplitN(line, "\x1f", 5)
 			if len(p) != 5 || hashes[p[0]] || !mine.is(p[2], p[3]) {
@@ -672,7 +649,33 @@ func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, Source
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Time.Before(out[j].Time) })
-	return out, SourceStatus{State: "ok", Count: len(out)}
+	sort.SliceStable(tags, func(i, j int) bool { return tags[i].Time.Before(tags[j].Time) })
+	return out, tags, SourceStatus{State: "ok", Count: len(out)}
+}
+
+// versionTags lists the tags the user made in [from, to). Nothing else says
+// for certain that a version went out: prompts only say what was planned. A
+// tag without an author of its own counts by the commit it is on.
+func versionTags(r repoInfo, mine identity, from, to time.Time) []Extra {
+	raw, err := runTool(30*time.Second, nil, "git", "-C", r.Root, "for-each-ref", "refs/tags",
+		"--format=%(refname:short)%1f%(objectname)%1f%(creatordate:iso-strict)%1f%(taggername)%(authorname)%1f%(taggeremail)%(authoremail)")
+	if err != nil {
+		return nil
+	}
+	var out []Extra
+	for _, line := range strings.Split(string(raw), "\n") {
+		p := strings.Split(line, "\x1f")
+		if len(p) != 5 || !mine.is(p[3], strings.Trim(p[4], "<>")) {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, p[2])
+		if err != nil || t.Before(from) || !t.Before(to) {
+			continue
+		}
+		out = append(out, Extra{ID: "tag:" + p[0] + "@" + p[1][:min(12, len(p[1]))], Time: t, Kind: releaseKind, Project: r.Project,
+			Text: cut(p[0], 100) + " at " + clock(t)})
+	}
+	return out
 }
 
 // identity is who counts as the user in git history: any of their names
@@ -962,7 +965,9 @@ func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	for _, s := range b.Sessions {
 		dirs = append(dirs, sessionDir(s))
 	}
-	b.Commits, st = collectGit(cfg, dirs, from, to)
+	var tags []Extra
+	b.Commits, tags, st = collectGit(cfg, dirs, from, to)
+	b.Extras = append(b.Extras, tags...)
 	b.Sources["git"] = st
 
 	fromDay, toDay := from.Format(dateFmt), to.Format(dateFmt)

@@ -60,7 +60,7 @@ and set it up."* Everything below is for the agent.
 Daybook checks GitHub for a newer release once a day and says so on the page
 and in the menu bar; installing is one click, or `daybook update install`.
 The download must carry a signature from the Daybook release key, the version
-being replaced is kept in `~/.daybook/backup`, and reports and settings are
+being replaced is kept in `~/.daybook/backup` (the last two are), and reports and settings are
 not touched. Remote collectors are upgraded on the next pull.
 `daybook config set update_check off` stops the checking.
 
@@ -138,14 +138,14 @@ assistant replies, tool output or file contents.
   `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
   '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
 - Leave a folder out entirely: `daybook config add exclude ~/personal`
-- Add material from other tools with a command of your own:
-  `daybook config add source_cmds "<command>"`. Each command runs on every
-  collection under `sh -c` with the period in `DAYBOOK_FROM` and `DAYBOOK_TO`
-  (RFC 3339) and prints one JSON object per line:
-  `{"id": "...", "t": "...", "kind": "...", "text": "..."}`, where `t` is RFC
-  3339 or `YYYY-MM-DD` and `kind` is the group the item is shown under. What it
+- Add material from other tools (merge requests, tickets, documents) with a
+  script of your own that prints one JSON object per line:
+  `{"id": "...", "t": "...", "kind": "...", "project": "...", "text": "..."}`.
+  `daybook source add --help` has the whole format, `daybook source test
+  <script>` shows what a report would get from it, `daybook source add
+  <script>` turns it on, and `daybook source list` shows every source. What it
   prints is sent to the model as part of the day's material. The page's
-  assistant cannot change this setting; it proposes it for your click.
+  assistant cannot add one; it proposes it for your click.
 - Use another AI command line or a wrapper — anything that reads the prompt on
   stdin and prints only the answer: `daybook config set summarizer_cmd "<cmd>"`,
   then `daybook doctor --model` to prove it works. It runs under `sh -c`, so it
@@ -179,3 +179,7 @@ place, so keep a copy somewhere safe.
 
 `DAYBOOK_HOME` moves the data folder, which is how to try things without
 touching a real installation.
+
+## License
+
+[MIT](LICENSE)

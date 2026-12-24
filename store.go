@@ -59,14 +59,19 @@ type Run struct {
 	Title   string    `json:"title"` // the task it was given, cut like a prompt
 }
 
-// Extra is one item a source command printed: material from a tool Daybook
-// does not read by itself.
+// Extra is one item of a kind that needs no handling of its own: what a source
+// command printed, from a tool Daybook does not read by itself, or a version
+// tag. An item with a project is renamed and hidden along with it.
 type Extra struct {
-	ID   string    `json:"id"`
-	Time time.Time `json:"t"`
-	Kind string    `json:"kind"`
-	Text string    `json:"text"`
+	ID      string    `json:"id"`
+	Time    time.Time `json:"t"`
+	Kind    string    `json:"kind"`
+	Project string    `json:"project,omitempty"`
+	Text    string    `json:"text"`
 }
+
+// releaseKind is the kind of the version tags collectGit finds.
+const releaseKind = "Releases (version tags created)"
 
 type Commit struct {
 	Project string    `json:"project"`

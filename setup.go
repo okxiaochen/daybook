@@ -50,6 +50,9 @@ Every command is non-interactive and takes ` + "`--json`" + `.
   recommended value) and ` + "`help`" + ` (why). Keep them unless the user asks otherwise; in particular the
   daily report uses a small model on purpose (it runs every day) and reviews use a stronger one.
   ` + "`daybook config reset <key>`" + ` restores a recommendation.
+- Where the material comes from: ` + "`daybook source list`" + `. To add another tool (merge requests, tickets, documents), read
+  ` + "`daybook source add --help`" + ` for the format, write a small script, try it with ` + "`daybook source test <script>`" + `,
+  then ` + "`daybook source add <script>`" + `.
 - New version: ` + "`daybook update check`" + `, then ` + "`daybook update install`" + ` (verifies the signature, keeps the old version as a backup).
 - Something not working: ` + "`daybook doctor --json`" + ` lists each problem with the
   command that fixes it. Settings: ` + "`daybook config list --json`" + `.
@@ -333,7 +336,7 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 	}
 
 	if len(cfg.SourceCmds) == 0 {
-		add("source commands", "off", "none configured", `daybook config add source_cmds "<command>"`)
+		add("source commands", "off", "none configured", `daybook source add "<command>"`)
 	} else {
 		add("source commands", "ok", fmt.Sprintf("%d configured", len(cfg.SourceCmds)), "")
 	}

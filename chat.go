@@ -145,6 +145,7 @@ Rules:
 - Where the time went, per project, over any period: ` + "`daybook stats --from <date> --to <date>`" + ` (default: this quarter). The page shows the same under Projects → Analysis.
 - Every report, roadmap and review keeps a change log with each version: ` + "`daybook history <date|project:<name>|review:<period>>`" + ` lists who changed it and when; ` + "`--show <version>`" + ` prints one, ` + "`--restore <version>`" + ` brings it back. Your own edits are logged as the assistant.
 - Daybook finds repositories through the coding sessions; to read commits from one it never saw, ` + "`daybook config add repos <path>`" + `. To leave a folder out entirely, ` + "`daybook config add exclude <path>`" + `.
+- Where the material comes from: ` + "`daybook source list`" + `. Another tool (merge requests, tickets, documents) is added with a script of the user's: ` + "`daybook source add --help`" + ` has the format; adding it or trying a new one is proposed, as below.
 - A project is a git repository (all its worktrees count as one). A wrong name: ` + "`daybook project rename <name> <new>`" + ` (an existing name merges); tests or scratch repos: ` + "`daybook project hide <name>`" + ` (` + "`--undo`" + ` brings it back).
 - To find when something happened, or what was done about it: ` + "`daybook search <words>`" + ` lists the days whose report mentions them, then ` + "`daybook show <date>`" + `.
 - Building a report takes up to a minute per day; say so before building several days.
