@@ -16,6 +16,9 @@ import (
 //go:embed web/index.html
 var indexHTML []byte
 
+//go:embed web/touch-icon.png
+var touchIconPNG []byte
+
 //go:embed web/favicon.png
 var faviconPNG []byte
 
@@ -25,6 +28,13 @@ var faviconPNG []byte
 // which a cross-site form or simple request cannot set.
 func guard(port int, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Fetched by the system for the home screen, not by the page.
+		if r.Method == http.MethodGet && r.URL.Path == touchIconPath {
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Cache-Control", "max-age=86400")
+			_, _ = w.Write(touchIconPNG)
+			return
+		}
 		host, _, err := net.SplitHostPort(r.Host)
 		if err != nil {
 			host = r.Host

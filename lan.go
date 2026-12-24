@@ -123,14 +123,6 @@ func lanAllowed(w http.ResponseWriter, r *http.Request) bool {
 	ok := func(v string) bool {
 		return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(cfg.AccessToken)) == 1
 	}
-	if c, err := r.Cookie(tokenCookie); err == nil && ok(c.Value) {
-		// Each page load starts the 400 days again, so a device in use
-		// never has to bring the code back.
-		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
-			setAccessCookie(w, cfg.AccessToken)
-		}
-		return true
-	}
 	if r.Method == http.MethodGet && ok(r.URL.Query().Get("code")) {
 		setAccessCookie(w, cfg.AccessToken)
 		// Drop the code from the address bar and history.
@@ -140,6 +132,14 @@ func lanAllowed(w http.ResponseWriter, r *http.Request) bool {
 		u.RawQuery = q.Encode()
 		http.Redirect(w, r, u.String(), http.StatusFound)
 		return false
+	}
+	if c, err := r.Cookie(tokenCookie); err == nil && ok(c.Value) {
+		// Each page load starts the 400 days again, so a device in use
+		// never has to bring the code back.
+		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
+			setAccessCookie(w, cfg.AccessToken)
+		}
+		return true
 	}
 	return false
 }
@@ -188,6 +188,9 @@ func restartServer() bool {
 }
 
 func lanRoutes(mux *http.ServeMux, port int) {
+	mux.HandleFunc("GET /manifest.webmanifest", func(w http.ResponseWriter, r *http.Request) {
+		sendJSON(w, 200, webManifest(loadConfig(), r))
+	})
 	mux.HandleFunc("GET /api/lan", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()
 		res := map[string]any{"listen": cfg.Listen, "port": port, "addresses": []string{}}
@@ -241,7 +244,39 @@ func lanRoutes(mux *http.ServeMux, port int) {
 	})
 }
 
-const lockedPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Daybook</title><body style="font:15px -apple-system,system-ui,sans-serif;max-width:460px;margin:80px auto;padding:0 20px;color:#333">
-<h2>Daybook</h2><p>This page needs the access link. On the computer Daybook runs on, open Settings → Network access and open the link shown there on this device.</p>
-<p style="color:#888">需要访问链接。请在运行 Daybook 的电脑上打开 设置 → 局域网访问，把那里的链接在这台设备上打开。</p></body>`
+// webManifest lets a phone or tablet keep the page on its home screen. Opened
+// from there it runs apart from the browser and does not have its cookies, so
+// the address it starts with brings the code. Only a device that is already
+// let in can read this, and a renewed code shuts the icon out like the rest.
+func webManifest(cfg Config, r *http.Request) map[string]any {
+	start := "/"
+	if !fromLoopback(r) && cfg.AccessToken != "" {
+		start = "/?code=" + cfg.AccessToken
+	}
+	return map[string]any{
+		"id": "/", "name": "Daybook", "short_name": "Daybook", "start_url": start, "scope": "/", "display": "standalone",
+		"icons": []map[string]string{{"src": touchIconPath, "sizes": "180x180", "type": "image/png"}},
+	}
+}
+
+const touchIconPath = "/apple-touch-icon.png"
+
+// lockedPage takes the link too: an icon on the home screen has no address
+// bar to open it in.
+const lockedPage = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daybook</title><style>
+:root{color-scheme:light dark}
+body{font:16px/1.6 -apple-system,system-ui,sans-serif;max-width:460px;margin:80px auto;padding:0 20px}
+form{display:flex;gap:8px;margin:24px 0}input{flex:1;min-width:0;font:inherit;padding:8px 10px}button{font:inherit;padding:8px 14px}
+.zh{opacity:.7}#bad{color:#c0392b}</style>
+<h2>Daybook</h2><p>This page needs the access link. On the computer Daybook runs on, open Settings → Network access and copy the link shown there, then open it on this device or paste it here.</p>
+<p class="zh">需要访问链接。请在运行 Daybook 的电脑上打开 设置 → 局域网访问，复制那里的链接，在这台设备上打开，或粘贴到这里。</p>
+<form action="/" method="get"><input name="code" aria-label="Access link" placeholder="http://…/?code=…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button>Open · 打开</button></form>
+<p id="bad" hidden>That link was not accepted; the code may have been renewed. 这个链接无效，访问码可能已经重置。</p>
+<script>
+document.querySelector('form').onsubmit = e => {
+  const box = e.target.elements.code, m = box.value.match(/code=([^&#\s]+)/);
+  box.value = m ? m[1] : box.value.trim();
+};
+document.getElementById('bad').hidden = !new URLSearchParams(location.search).has('code');
+</script>`

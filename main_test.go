@@ -1391,6 +1391,28 @@ func TestLANAccess(t *testing.T) {
 	if strings.Contains(get("192.168.1.5:7788", "192.168.1.9:1", "/api/lan", cookie).Body.String(), "secret-code") {
 		t.Fatal("the code is never shown to another device")
 	}
+	// An icon on the home screen has its own cookies: it starts with the code.
+	const other = "192.168.1.9:1"
+	if get("192.168.1.5:7788", other, "/manifest.webmanifest", nil).Code != 401 {
+		t.Fatal("the manifest carries the code, so it is not for everyone")
+	}
+	var m struct {
+		Start string `json:"start_url"`
+	}
+	_ = json.Unmarshal(get("192.168.1.5:7788", other, "/manifest.webmanifest", cookie).Body.Bytes(), &m)
+	first := get("192.168.1.5:7788", other, m.Start, nil)
+	if first.Code != 302 || first.Header().Get("Location") != "/" || len(first.Result().Cookies()) != 1 {
+		t.Fatalf("the icon does not get in by %q: %d", m.Start, first.Code)
+	}
+	if later := get("192.168.1.5:7788", other, m.Start, cookie); later.Code != 302 || later.Header().Get("Location") != "/" {
+		t.Fatalf("with the cookie the code is dropped from the address as well: %d", later.Code)
+	}
+	if strings.Contains(get("localhost:7788", "127.0.0.1:1", "/manifest.webmanifest", nil).Body.String(), "secret-code") {
+		t.Fatal("this computer needs no code")
+	}
+	if rec := get("192.168.1.5:7788", other, touchIconPath, nil); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatal("the icon is fetched without the cookie")
+	}
 }
 
 func TestStreamSteps(t *testing.T) {

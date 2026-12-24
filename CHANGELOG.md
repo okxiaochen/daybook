@@ -4,6 +4,16 @@ What changed for the people who use Daybook, newest first. Each version has a
 section in Chinese and in English; `scripts/release.sh` puts it at the top of
 the release notes and does not publish a version without one.
 
+## 0.1.24 — unreleased
+
+### 中文
+- 修复：在 iPad 或 iPhone 上把 Daybook 添加到主屏幕后打不开。请删掉旧图标，重新添加一次。
+- 没有访问权限时看到的页面，现在可以直接粘贴访问链接。
+
+### English
+- Fixed: Daybook did not open from the home screen of an iPad or iPhone. Remove the old icon and add it again.
+- The page shown to a device without access now takes a pasted access link.
+
 ## 0.1.23 — 2026-12-24
 
 ### 中文
