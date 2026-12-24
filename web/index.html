@@ -612,7 +612,7 @@ const EN = {
   '图片已复制，可以直接粘贴。': 'Image copied; paste it anywhere.', '这封信太长，放不进一张图片。': 'The letter is too long for one picture.',
   '这里不能直接复制。请点“保存图片”，或者长按图片。': 'Copying is not possible here. Use Save image, or press and hold the picture.',
   '图片里有信的全文，发出去之前看一眼。': 'The picture holds the whole letter; read it once before you send it.',
-  '自己会写的工作日志': 'A work journal that writes itself',
+  '自己会写的工作日志': 'A work journal that writes itself', '长按图片可以保存或拷贝。': 'Press and hold the picture to save or copy it.',
   '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
   '一封写给你的信，讲讲你这一年。写好后只存在这台电脑上。': 'A letter to you about your year. It is kept on this computer only.',
   '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
@@ -738,12 +738,20 @@ function leaving() {
   return true;
 }
 
+// A page left open keeps running the code it was loaded with: the app on a
+// home screen has no reload button, and would stay on an old version for days
+// after an update. It reloads itself, unless something typed would be lost.
+function staleAfter(version) {
+  if (!state.version || version === state.version || state.editing || chatState.busy) return false;
+  return ![...document.querySelectorAll('textarea, input:not([type]), input[type=text]')].some(e => e.value && e.id !== 'search');
+}
 async function loadDays() {
   const d = await api('GET', '/api/days');
   state.days = d.days; state.today = d.today;
   const want = d.uiLanguage === 'zh' || d.uiLanguage === 'en' ? d.uiLanguage : ((navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
   if (want !== LANG) { LANG = want; }
   applyStaticText();
+  if (staleAfter(d.version)) return location.reload();
   $('#host').textContent = d.host + ' · ' + d.version;
   state.version = d.version;
   state.host = d.host;
@@ -1225,6 +1233,7 @@ async function homeAdd(kind) {
 }
 // A home page left open is brought up to date when it is looked at again.
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) api('GET', '/api/days').then(d => { if (staleAfter(d.version)) location.reload(); }).catch(() => {});
   if (!document.hidden && state.page === 'home' && Date.now() - state.homeAt > 5 * 60e3) loadHome().catch(() => {});
 });
 
@@ -1597,10 +1606,12 @@ function shareLetter() {
     if (state.share) URL.revokeObjectURL(state.share.url);
     state.share = { blob, url: URL.createObjectURL(blob) };
     const name = `daybook-${state.summary.period.name}.png`;
+    // A page opened over plain http from another device may not use the clipboard.
+    const canCopy = !!(navigator.clipboard && window.ClipboardItem);
     $('#hist').innerHTML = `<div class="hist-card share-card"><div class="hist-head"><b>${L('分享这封信')}</b>
-        <button class="btn small primary" data-share="copy">${L('复制图片')}</button><a class="btn small" download="${esc(name)}" href="${state.share.url}">${L('保存图片')}</a>
+        ${canCopy ? `<button class="btn small primary" data-share="copy">${L('复制图片')}</button>` : ''}<a class="btn small" download="${esc(name)}" href="${state.share.url}">${L('保存图片')}</a>
         <button class="btn small" data-hist="close">${L('关闭')}</button></div>
-      <p class="help">${L('图片里有信的全文，发出去之前看一眼。')}</p>
+      <p class="help">${L('图片里有信的全文，发出去之前看一眼。')}${canCopy ? '' : ' ' + L('长按图片可以保存或拷贝。')}</p>
       <div class="share-view"><img src="${state.share.url}" alt="${esc(name)}"></div></div>`;
     $('#hist').hidden = false;
   }, e => toast(L('失败：') + e.message));
@@ -2009,6 +2020,31 @@ $('#view').addEventListener('change', async e => {
 });
 $('#menu-btn').onclick = () => document.body.classList.add('drawer');
 $('#scrim').onclick = () => document.body.classList.remove('drawer');
+// On a touch screen the drawer also follows the thumb: a swipe to the right
+// opens it, one to the left closes it. From anywhere, since iOS keeps the very
+// edge for going back, but not where the swipe scrolls something sideways.
+const drawerMode = matchMedia('(max-width: 900px)');
+const scrollsSideways = el => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+  }
+  return false;
+};
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  swipe = null;
+  if (!drawerMode.matches || e.touches.length !== 1 || !$('#hist').hidden) return;
+  if (e.target.closest('input, textarea, select, #chat') || scrollsSideways(e.target)) return;
+  swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() };
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, quick = Date.now() - swipe.at < 700;
+  swipe = null;
+  if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || String(getSelection())) return;
+  document.body.classList.toggle('drawer', dx > 0);
+}, { passive: true });
+document.addEventListener('touchcancel', () => { swipe = null; });
 $('#nav-home').onclick = openHome;
 $('#nav-status').onclick = openStatus;
 $('#nav-config').onclick = openConfig;

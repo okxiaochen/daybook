@@ -9,11 +9,15 @@ the release notes and does not publish a version without one.
 ### 中文
 - “写给这一年”可以分享了：点“分享”，整封信会变成一张图片并复制好，可以直接粘贴，也可以保存。图片上带有 Daybook 的名字、图标和仓库地址。
 - 这封信改回最简单的写法：把一年的记录交给 AI，只请它像朋友一样写一封信，不再规定该看什么、怎么写。读起来自然得多。
+- 平板和手机上，向右滑可以拉出侧边栏，向左滑收起。
+- 修复：一直开着的页面（比如添加到主屏幕的 Daybook）在更新后还停在旧版本，看不到新功能。现在会自己刷新。
 - 你输入的内容里如果有访问令牌或密钥（比如 GitHub token），收集时会换成 `[secret]`，不再存下来，也不会发给 AI。
 
 ### English
 - The letter about a year can be shared: Share turns the whole letter into a picture and copies it, ready to paste or save. It carries Daybook's name, icon and repository address.
 - The letter is asked for in the simplest way again: the model gets the year's records and is asked to write as a friend would, without being told what to notice or how to say it. It reads far more naturally.
+- On tablets and phones, a swipe to the right brings the sidebar out, and one to the left puts it away.
+- Fixed: a page left open, such as Daybook on a home screen, stayed on the old version after an update and did not show new features. It reloads itself now.
 - Access tokens and keys in what you typed (a GitHub token, say) are replaced by `[secret]` when collected: they are no longer stored or sent to a model.
 
 ## 0.1.25 — 2026-12-24
