@@ -104,8 +104,14 @@ var (
 
 // cleanPrompt reduces a user turn to the text the user typed, or "" when the
 // turn was produced by the harness.
+// secretRe matches access tokens and keys in their well-known shapes. People
+// paste them into a prompt; they have no business in a record, a report, or
+// what a model is sent.
+var secretRe = regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)`)
+
 func cleanPrompt(s string, limit int) string {
 	s = strings.TrimSpace(reminderRe.ReplaceAllString(s, ""))
+	s = secretRe.ReplaceAllString(s, "[secret]")
 	for _, p := range machinePrefixes {
 		if strings.HasPrefix(s, p) {
 			return ""

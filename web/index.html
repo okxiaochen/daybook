@@ -58,6 +58,10 @@
   .hist-list .who { font-weight: 600; }
   .hist-list .who-ai, .hist-list .who-assistant { color: var(--accent); }
   .hist-view { flex: 1; overflow-y: auto; padding: 12px 18px; }
+  .share-card { width: min(520px, calc(100vw - 40px)); height: min(860px, calc(100vh - 60px)); }
+  .share-card .help { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .share-view { flex: 1; overflow-y: auto; padding: 16px; background: var(--panel); }
+  .share-view img { display: block; width: 100%; border-radius: 8px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
   .hist-link { font-size: 12px; color: var(--dim); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; }
   #brief p { margin: 6px 0; color: var(--text); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   #brief .brief-p { display: flex; justify-content: space-between; padding: 2px 0; }
@@ -72,7 +76,7 @@
   #nav-home.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .letter { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0 18px; margin: 0 0 30px; }
   .letter .text { max-width: 38em; font-size: 16.5px; line-height: 2; }
-  .letter .text p { margin: 0 0 1.1em; }
+  .letter .text p { margin: 0 0 1.1em; white-space: pre-line; }
   .letter .bar { margin: 6px 0 0; }
   .moments { list-style: none; margin: 18px 0 20px; padding: 0; font-size: 14px; }
   .moments li { display: grid; grid-template-columns: 3.2em 1fr; gap: 12px; padding: 7px 0; }
@@ -604,8 +608,13 @@ const EN = {
   '{0}，上周同期 {1}': '{0}; {1} by this day last week',
   '其中会议 {0}': 'meetings {0}', '上周 {0}': 'last week {0}',
   '本周还没有统计到活动。': 'No activity yet this week.', '另有 {0} 个项目': '{0} more projects',
+  '分享': 'Share', '分享这封信': 'Share this letter', '复制图片': 'Copy image', '保存图片': 'Save image',
+  '图片已复制，可以直接粘贴。': 'Image copied; paste it anywhere.', '这封信太长，放不进一张图片。': 'The letter is too long for one picture.',
+  '这里不能直接复制。请点“保存图片”，或者长按图片。': 'Copying is not possible here. Use Save image, or press and hold the picture.',
+  '图片里有信的全文，发出去之前看一眼。': 'The picture holds the whole letter; read it once before you send it.',
+  '自己会写的工作日志': 'A work journal that writes itself',
   '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
-  '一封短信，说说这一年你变了什么。写好后只存在这台电脑上。': 'A short letter about what changed in you this year. It is kept on this computer only.',
+  '一封写给你的信，讲讲你这一年。写好后只存在这台电脑上。': 'A letter to you about your year. It is kept on this computer only.',
   '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
   '会按这一年的记录重新写，旧的留在修改记录里。': 'It is written again from the year\'s records; the current one stays in its history.',
   '有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。': 'Is there something no record has that belongs in it? A sentence or two is enough, or leave it empty.',
@@ -1495,7 +1504,7 @@ function letterBlock(s) {
   const l = state.letter;
   if (!l || (!l.exists && !s.reports)) return '';
   let body;
-  const ask = again => `<p class="help">${again ? L('会按这一年的记录重新写，旧的留在修改记录里。') : L('一封短信，说说这一年你变了什么。写好后只存在这台电脑上。')}</p>
+  const ask = again => `<p class="help">${again ? L('会按这一年的记录重新写，旧的留在修改记录里。') : L('一封写给你的信，讲讲你这一年。写好后只存在这台电脑上。')}</p>
       <label class="help" for="letter-note">${L('有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。')}</label>
       <textarea class="editor note" id="letter-note" maxlength="4000" placeholder="${L('比如：这一年最难的一件事，一个决定，或者一个人。')}">${esc(l.note || '')}</textarea>
       <div class="bar"><button class="btn primary" data-act="letter-write">${again ? L('重写') : L('写一封')}</button>${again ? `<button class="btn" data-act="letter-cancel">${L('取消')}</button>` : ''}</div>`;
@@ -1508,12 +1517,98 @@ function letterBlock(s) {
     const order = [...l.moments].sort((a, b) => (a.kind === 'totals' ? -1 : b.kind === 'totals' ? 1 : a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     body = `<div class="text">${l.letter.trim().split(/\n\s*\n/).map(t => `<p>${esc(t.trim())}</p>`).join('')}</div>
       <ul class="moments">${order.map(momentRow).join('')}</ul>
-      <div class="bar"><button class="btn" data-act="letter-edit">${L('编辑')}</button><button class="btn" data-act="letter-rewrite">${L('重写')}</button><button class="hist-link" data-act="history" data-doc="letter:${esc(s.period.name)}">${L('修改记录')}</button></div>`;
+      <div class="bar"><button class="btn" data-act="letter-edit">${L('编辑')}</button><button class="btn" data-act="letter-rewrite">${L('重写')}</button><button class="btn" data-act="letter-share">${L('分享')}</button><button class="hist-link" data-act="history" data-doc="letter:${esc(s.period.name)}">${L('修改记录')}</button></div>`;
   } else {
     body = ask(false);
   }
   return `<section class="letter"><h2 class="sec">${L('写给这一年')}</h2>${body}</section>${s.exists ? `<h2 class="sec">${L('年度总结')}</h2>` : ''}`;
 }
+// The letter as a picture: the page is not public, so a picture is what can
+// be passed on. It carries Daybook's name, icon and address.
+const SHARE_REPO = 'github.com/okxiaochen/daybook';
+function wrapLines(ctx, text, width) {
+  const closers = '，。！？；：、）》」』”’…,.!?;:)]}%', openers = '（《「『“‘([{';
+  const lines = [];
+  let line = '';
+  for (const tok of text.match(/[A-Za-z0-9][A-Za-z0-9'’._\/:@#+-]*|\s+|[\s\S]/gu) || []) {
+    if (/^\s+$/.test(tok)) { if (line) line += ' '; continue; }
+    // A word wider than the line is broken; other words stay whole.
+    for (const part of ctx.measureText(tok).width > width ? [...tok] : [tok]) {
+      // A closing mark never starts a line: it hangs at the end of this one.
+      if (!line || closers.includes(part) || ctx.measureText(line + part).width <= width) { line += part; continue; }
+      let carry = '';
+      while (line && openers.includes(line.slice(-1))) { carry = line.slice(-1) + carry; line = line.slice(0, -1); }
+      lines.push(line.trimEnd());
+      line = carry + part;
+    }
+  }
+  if (line.trim()) lines.push(line.trimEnd());
+  return lines;
+}
+async function letterImage() {
+  const year = state.summary.period.name, css = getComputedStyle(document.documentElement);
+  const color = n => css.getPropertyValue(n).trim();
+  const W = 1080, pad = 96, size = 38, lead = 70, gap = 36;
+  const serif = '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif';
+  const sans = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Noto Sans CJK SC", sans-serif';
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  ctx.font = `${size}px ${serif}`;
+  // A blank line parts paragraphs; a single break, as in a signature, only ends the line.
+  const paras = state.letter.letter.trim().split(/\n\s*\n/).map(t => t.split('\n').flatMap(l => wrapLines(ctx, l.trim(), W - 2 * pad))).filter(p => p.length);
+  const head = 250, foot = 250;
+  const H = pad + head + paras.reduce((n, p) => n + p.length * lead + gap, -gap) + foot + pad;
+  if (H > 15000) throw new Error(L('这封信太长，放不进一张图片。'));
+  canvas.width = W; canvas.height = H;
+  const icon = await new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = '/apple-touch-icon.png'; });
+  ctx.fillStyle = color('--bg'); ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+  let y = pad + 34;
+  ctx.fillStyle = color('--accent'); ctx.font = `600 30px ${sans}`; ctx.fillText(L('写给这一年'), pad, y);
+  ctx.fillStyle = color('--text'); ctx.font = `700 124px ${serif}`; ctx.fillText(year, pad - 4, y + 140);
+  y = pad + head;
+  ctx.font = `${size}px ${serif}`;
+  for (const p of paras) {
+    for (const line of p) { ctx.fillText(line, pad, y + size); y += lead; }
+    y += gap;
+  }
+  y += 70 - gap;
+  ctx.fillStyle = color('--line'); ctx.fillRect(pad, y, W - 2 * pad, 2);
+  y += 56;
+  const box = 100;
+  if (icon) {
+    ctx.save(); ctx.beginPath(); ctx.roundRect(pad, y, box, box, 23); ctx.clip(); ctx.drawImage(icon, pad, y, box, box); ctx.restore();
+  }
+  const x = pad + (icon ? box + 30 : 0);
+  ctx.fillStyle = color('--text'); ctx.font = `700 40px ${sans}`; ctx.fillText('Daybook', x, y + 42);
+  const name = ctx.measureText('Daybook').width;
+  ctx.fillStyle = color('--dim'); ctx.font = `28px ${sans}`; ctx.fillText(L('自己会写的工作日志'), x + name + 22, y + 42);
+  ctx.fillStyle = color('--accent'); ctx.font = `30px ${sans}`; ctx.fillText(SHARE_REPO, x, y + 88);
+  return new Promise((done, fail) => canvas.toBlob(b => b ? done(b) : fail(new Error('no image')), 'image/png'));
+}
+function copyImage(blob) {
+  // Asked for before the picture is ready: Safari only allows it right at the click.
+  try { return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); } catch (e) { return Promise.reject(e); }
+}
+function shareLetter() {
+  const made = letterImage();
+  const copied = copyImage(made);
+  copied.then(() => toast(L('图片已复制，可以直接粘贴。')), () => {});
+  made.then(blob => {
+    if (state.share) URL.revokeObjectURL(state.share.url);
+    state.share = { blob, url: URL.createObjectURL(blob) };
+    const name = `daybook-${state.summary.period.name}.png`;
+    $('#hist').innerHTML = `<div class="hist-card share-card"><div class="hist-head"><b>${L('分享这封信')}</b>
+        <button class="btn small primary" data-share="copy">${L('复制图片')}</button><a class="btn small" download="${esc(name)}" href="${state.share.url}">${L('保存图片')}</a>
+        <button class="btn small" data-hist="close">${L('关闭')}</button></div>
+      <p class="help">${L('图片里有信的全文，发出去之前看一眼。')}</p>
+      <div class="share-view"><img src="${state.share.url}" alt="${esc(name)}"></div></div>`;
+    $('#hist').hidden = false;
+  }, e => toast(L('失败：') + e.message));
+}
+$('#hist').addEventListener('click', e => {
+  if (!e.target.closest('[data-share=copy]')) return;
+  copyImage(state.share.blob).then(() => toast(L('图片已复制，可以直接粘贴。')), () => toast(L('这里不能直接复制。请点“保存图片”，或者长按图片。')));
+});
 async function writeLetter() {
   const name = state.summary.period.name, force = state.letter.exists, note = $('#letter-note').value;
   state.letter.note = note;
@@ -1642,6 +1737,7 @@ $('#view').addEventListener('click', async e => {
     case 'rebuild': return build(true);
     case 'letter-write': return writeLetter();
     case 'letter-rewrite': state.letterAsk = true; return renderSummary();
+    case 'letter-share': return shareLetter();
     case 'letter-edit': state.letterEdit = true; return renderSummary();
     case 'letter-cancel': state.letterEdit = state.letterAsk = false; return renderSummary();
     case 'letter-save':

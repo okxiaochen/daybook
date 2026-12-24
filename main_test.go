@@ -45,6 +45,8 @@ func TestCleanPrompt(t *testing.T) {
 		"This session is being continued from a previous conversation that ran out": "",
 		internalMarker + " Write a personal daily work report":                      "",
 		"好的 发布吧": "好的 发布吧",
+		"use github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz and ghp_abcdefghijklmnopqrstuvwxyz0123 here": "use [secret] and [secret] here",
+		"sk-short is no key": "sk-short is no key",
 	}
 	for in, want := range cases {
 		if got := cleanPrompt(in, 300); got != want {
@@ -1840,6 +1842,9 @@ func TestYearLetter(t *testing.T) {
 			t.Errorf("the prompt lacks %q", want)
 		}
 	}
+	if strings.Contains(string(p), "what changed") || len(strings.SplitN(string(p), "You have read my whole year.", 2)[1]) > 400 {
+		t.Error("the letter is told how to be written again; it is asked for in a few plain sentences")
+	}
 	if strings.Contains(string(p), "hush") || strings.Contains(string(p), "app: worked on for") {
 		t.Error("a hidden project is in the prompt, or a short one is a chapter")
 	}
@@ -2307,32 +2312,8 @@ func TestOnlyMergedPullRequestsCountAsMerges(t *testing.T) {
 	}
 }
 
-func TestYearHabitsAndLetterModel(t *testing.T) {
+func TestLetterModel(t *testing.T) {
 	cfg := sandbox(t)
-	year, _ := parseYear("2026")
-	fill := func(date, id, project, text string, hour, n int) {
-		from, _, _ := dayWindow(date)
-		s := Session{ID: id, Project: project}
-		for i := 0; i < n; i++ {
-			s.Prompts = append(s.Prompts, Prompt{Time: from.Add(time.Duration(hour)*time.Hour + time.Duration(i)*time.Second), Text: text})
-		}
-		_ = writeRecord(Bundle{Host: cfg.Host, Date: date, Sessions: []Session{s}})
-	}
-	fill("2026-02-02", "a", "p", "fix it", 10, 60)
-	fill("2026-05-02", "b", "p", "too few to say anything", 10, 5)
-	fill("2026-11-02", "c", "p", "我觉得别人看不懂，发布吧", 23, 70)
-	fill("2026-11-03", "d", "hidden", "我觉得", 23, 70)
-	cfg.ProjectNames = map[string]string{"hidden": "-"}
-	got := yearHabits(cfg, year)
-	for _, want := range []string{"Q1, of 60 lines typed: 0 between", "; 0 say what they", "Q4, of 70 lines typed: 70 between", "; 70 say what they", "; 70 mention users", "; 70 ask to commit"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q in:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "Q2") || strings.Contains(got, "commits:") {
-		t.Errorf("a quarter with too little is counted:\n%s", got)
-	}
-
 	cfg.ReviewCmd = defaultReviewCmd
 	if c := letterCmd(cfg); !strings.Contains(c, "--model opus") {
 		t.Errorf("the default: %q", c)
