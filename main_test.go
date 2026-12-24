@@ -1412,7 +1412,7 @@ func TestStreamSteps(t *testing.T) {
 		t.Fatalf("%+v", steps)
 	}
 	// A whole run through a fake tool: steps arrive live, the answer is the result line.
-	cfg := defaultConfig()
+	cfg := sandbox(t)
 	script := filepath.Join(t.TempDir(), "fake.sh")
 	body := "#!/bin/sh\ncat >/dev/null\n"
 	for _, l := range lines {

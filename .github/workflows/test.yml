@@ -5,12 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push replaces a run still waiting for a machine.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  go:
+  test:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -27,10 +33,7 @@ jobs:
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o /dev/null .
       - name: Shell scripts parse
         run: sh -n install.sh && sh -n scripts/release.sh
-
-  menubar:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift build
+      - name: The menu bar app builds
+        if: always()
+        run: swift build
         working-directory: menubar
