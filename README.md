@@ -64,6 +64,13 @@ being replaced is kept in `~/.daybook/backup`, and reports and settings are
 not touched. Remote collectors are upgraded on the next pull.
 `daybook config set update_check off` stops the checking.
 
+New features are tried in beta versions first. To receive them, pick Beta
+under Settings → Version, or run `daybook config set update_channel beta`.
+Betas use the same reports and settings, and the finished version is offered
+when it comes out. Going back to stable does not downgrade by itself: the next
+stable version is offered, or run the install command again to get the current
+one now.
+
 Add a remote machine (Linux or Mac) from the hub:
 
 ```sh
@@ -163,7 +170,9 @@ make install  # install on this machine
 To publish: `scripts/release.sh 0.2.0` builds and signs the app and the
 archives into `build/release/0.2.0`; add `--publish` to tag and create the
 GitHub release. Publishing needs a section for the version in `CHANGELOG.md`,
-in Chinese and English, which opens the release notes. The signing key is `~/.config/daybook/release-key`, made once
+in Chinese and English, which opens the release notes. `0.2.0-beta.1` publishes
+a beta from the section for `0.2.0`; only machines on the beta channel see it.
+The signing key is `~/.config/daybook/release-key`, made once
 with `swift scripts/sign-release.swift keygen`; its public half is pinned in
 `update.go`. Losing it means installed copies can no longer be updated in
 place, so keep a copy somewhere safe.

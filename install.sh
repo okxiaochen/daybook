@@ -11,6 +11,7 @@
 #
 # Options (after `sh -s --` when piping):
 #   --cli       command-line tool only, no menu bar app
+#   --beta      the newest version including betas, and keep receiving betas
 #   --no-init   copy the files without running `daybook init`
 #
 # Linux machines are not installed this way: run `daybook remote add user@host`
@@ -21,10 +22,12 @@ repo=${DAYBOOK_REPO:-okxiaochen/daybook}
 bin="$HOME/.local/bin"
 lib="$HOME/.local/libexec/daybook"
 cli=0
+beta=0
 init=1
 for a in "$@"; do
   case "$a" in
     --cli) cli=1 ;;
+    --beta) beta=1 ;;
     --no-init) init=0 ;;
     *) echo "install.sh: unknown option $a" >&2; exit 2 ;;
   esac
@@ -77,7 +80,10 @@ if [ -f "$here/daybook" ] && [ -f "$here/daybook-linux-amd64" ]; then
   # Run from inside an unpacked archive.
   install_cli "$here"
 else
-  tag=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" |
+  # "latest" leaves betas out; the list has them, newest first.
+  feed="releases/latest"
+  [ "$beta" = 1 ] && feed="releases?per_page=1"
+  tag=$(curl -fsSL "https://api.github.com/repos/$repo/$feed" |
     sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
   [ -n "$tag" ] || { echo "Could not find the newest release of $repo." >&2; exit 1; }
   version=${tag#v}
@@ -113,6 +119,7 @@ on_path
 echo "Installed Daybook $("$bin/daybook" --version)"
 if [ "$init" = 1 ]; then
   "$bin/daybook" init
+  [ "$beta" = 1 ] && "$bin/daybook" config set update_channel beta
   [ "$cli" = 0 ] && [ -d /Applications/Daybook.app ] && [ -n "$tmp" ] && open /Applications/Daybook.app
   echo "Next: daybook doctor   (lists anything that still needs attention, with the fix)"
 fi

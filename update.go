@@ -21,6 +21,11 @@ import (
 // command-line tool as a tarball, and a detached Ed25519 signature for each.
 // The public key is pinned here, so an archive the release key did not sign
 // is refused even if the download itself was replaced.
+//
+// There are two channels. Betas are published as GitHub prereleases, which
+// "latest release" leaves out, so only a machine set to the beta channel ever
+// hears of them. That machine is offered stable releases too, and so moves on
+// to the final version when it comes out.
 
 // trustedKeys are base64 raw Ed25519 public keys. More than one allows a key
 // to be rotated: ship a build trusting both, then drop the old one. The
@@ -47,30 +52,51 @@ type UpdateInfo struct {
 	Current   string    `json:"current"`
 	Latest    string    `json:"latest,omitempty"`
 	Available bool      `json:"available"`
+	Channel   string    `json:"channel,omitempty"` // the channel that was asked; empty is stable
 	Notes     string    `json:"notes,omitempty"`
 	URL       string    `json:"url,omitempty"`
 	CheckedAt time.Time `json:"checkedAt"`
 	Error     string    `json:"error,omitempty"`
 }
 
-// versionParts turns "v0.12.3-dev" into [0 12 3] and whether it is a
-// development build.
-func versionParts(v string) ([]int, bool) {
+const (
+	stableChannel = "stable"
+	betaChannel   = "beta"
+)
+
+// updateChannel is the channel in use; anything unknown counts as stable.
+func updateChannel(cfg Config) string {
+	if cfg.UpdateChannel == betaChannel {
+		return betaChannel
+	}
+	return stableChannel
+}
+
+// finalRank is the rank of a release proper, above every beta of its number.
+const finalRank = 1 << 30
+
+// versionParts turns "v0.12.3-beta.2" into [0 12 3] and a rank among the
+// builds of that number: a development build is 0, a beta its own number, the
+// release itself finalRank.
+func versionParts(v string) ([]int, int) {
 	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
 	core, pre, _ := strings.Cut(v, "-")
 	var out []int
 	for _, p := range strings.Split(core, ".") {
 		n, err := strconv.Atoi(p)
 		if err != nil {
-			return nil, false
+			return nil, 0
 		}
 		out = append(out, n)
 	}
-	return out, pre != ""
+	rank := finalRank
+	if pre != "" {
+		rank = 0
+		_, _ = fmt.Sscanf(pre, "beta.%d", &rank)
+	}
+	return out, rank
 }
 
-// newerThan reports whether candidate should replace current. A development
-// build is older than the release of the same number.
 // projectURL is the project's home page, where releases and the source are.
 func projectURL(cfg Config) string {
 	repo := strings.TrimSpace(cfg.UpdateRepo)
@@ -80,9 +106,11 @@ func projectURL(cfg Config) string {
 	return "https://github.com/" + repo
 }
 
+// newerThan reports whether candidate should replace current. Within one
+// number, development builds come first, then the betas, then the release.
 func newerThan(candidate, current string) bool {
-	a, aPre := versionParts(candidate)
-	b, bPre := versionParts(current)
+	a, aRank := versionParts(candidate)
+	b, bRank := versionParts(current)
 	if a == nil || b == nil {
 		return false
 	}
@@ -98,7 +126,7 @@ func newerThan(candidate, current string) bool {
 			return x > y
 		}
 	}
-	return bPre && !aPre
+	return aRank > bRank
 }
 
 func feedURL(cfg Config) string {
@@ -108,6 +136,9 @@ func feedURL(cfg Config) string {
 	repo := cfg.UpdateRepo
 	if repo == "" {
 		repo = defaultUpdateRepo
+	}
+	if updateChannel(cfg) == betaChannel {
+		return "https://api.github.com/repos/" + repo + "/releases?per_page=30"
 	}
 	return "https://api.github.com/repos/" + repo + "/releases/latest"
 }
@@ -132,21 +163,41 @@ func httpGet(url string, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }
 
+// latestRelease reads the newest release of the channel in use. The feed is
+// one release, or a list of them in no order to rely on.
 func latestRelease(cfg Config) (Release, error) {
 	raw, err := httpGet(feedURL(cfg), 4<<20)
 	if err != nil {
 		return Release{}, err
 	}
-	var doc struct {
-		Tag    string `json:"tag_name"`
-		Body   string `json:"body"`
-		URL    string `json:"html_url"`
-		Assets []struct {
+	type release struct {
+		Tag        string `json:"tag_name"`
+		Body       string `json:"body"`
+		URL        string `json:"html_url"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
+		Assets     []struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
 	}
-	if err := json.Unmarshal(raw, &doc); err != nil || doc.Tag == "" {
+	var all []release
+	if err := json.Unmarshal(raw, &all); err != nil {
+		all = make([]release, 1)
+		if err := json.Unmarshal(raw, &all[0]); err != nil {
+			all = nil
+		}
+	}
+	var doc release
+	for _, r := range all {
+		if r.Draft || (r.Prerelease && updateChannel(cfg) != betaChannel) {
+			continue
+		}
+		if parts, _ := versionParts(r.Tag); parts != nil && (doc.Tag == "" || newerThan(r.Tag, doc.Tag)) {
+			doc = r
+		}
+	}
+	if doc.Tag == "" {
 		return Release{}, fmt.Errorf("the release feed is not what was expected")
 	}
 	r := Release{Version: strings.TrimPrefix(doc.Tag, "v"), Notes: strings.TrimSpace(doc.Body), URL: doc.URL, assets: map[string]string{}}
@@ -158,7 +209,7 @@ func latestRelease(cfg Config) (Release, error) {
 
 // checkUpdate asks the feed and records the answer.
 func checkUpdate(cfg Config) UpdateInfo {
-	info := UpdateInfo{Current: Version, CheckedAt: time.Now()}
+	info := UpdateInfo{Current: Version, Channel: updateChannel(cfg), CheckedAt: time.Now()}
 	rel, err := latestRelease(cfg)
 	if err != nil {
 		info.Error = err.Error()
@@ -172,10 +223,23 @@ func checkUpdate(cfg Config) UpdateInfo {
 	return info
 }
 
+// lastCheck is the recorded check, or nothing when it was made for the other
+// channel: a beta must not be offered after going back to stable.
+func lastCheck(cfg Config) UpdateInfo {
+	info := loadState().Update
+	if info.Channel == "" {
+		info.Channel = stableChannel
+	}
+	if info.Channel != updateChannel(cfg) {
+		return UpdateInfo{Channel: updateChannel(cfg)}
+	}
+	return info
+}
+
 // cachedUpdate returns the last check, refreshing it when it is older than
 // six hours and automatic checks are on.
 func cachedUpdate(cfg Config) UpdateInfo {
-	info := loadState().Update
+	info := lastCheck(cfg)
 	if cfg.UpdateCheck != "off" && time.Since(info.CheckedAt) > 6*time.Hour {
 		info = checkUpdate(cfg)
 	}
@@ -355,7 +419,7 @@ func applyUpdate(cfg Config) (map[string]any, error) {
 	postInstall(in, finalBin)
 
 	state := loadState()
-	state.Update = UpdateInfo{Current: rel.Version, Latest: rel.Version, CheckedAt: time.Now()}
+	state.Update = UpdateInfo{Current: rel.Version, Latest: rel.Version, Channel: updateChannel(cfg), CheckedAt: time.Now()}
 	_ = writeJSON(statePath(), state)
 	return map[string]any{"ok": true, "updated": true, "from": Version, "version": rel.Version, "kept": backup}, nil
 }

@@ -4,8 +4,13 @@
 #   scripts/release.sh 0.2.0            build and sign into build/release/0.2.0
 #   scripts/release.sh 0.2.0 --publish  also tag v0.2.0, push it, and create
 #                                       the GitHub release with the files
+#   scripts/release.sh 0.2.0-beta.1 --publish
+#                                       the same as a beta: a GitHub prerelease,
+#                                       offered only to update_channel beta
 #
 # The version needs a section in CHANGELOG.md, which opens the release notes.
+# A beta uses the section of the version it leads to, headed "unreleased"
+# until the final release puts the date there.
 #
 # Needs the signing key made by `swift scripts/sign-release.swift keygen`
 # (~/.config/daybook/release-key), and for --publish a clean, pushed tree and
@@ -15,19 +20,23 @@ set -eu
 
 version=${1:-}
 publish=${2:-}
-case "$version" in
-  [0-9]*.[0-9]*.[0-9]*) ;;
-  *) echo "usage: scripts/release.sh <major.minor.patch> [--publish]" >&2; exit 2 ;;
-esac
+# Strict, because a beta mistaken for a release would reach everyone.
+if ! printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?'; then
+  echo "usage: scripts/release.sh <major.minor.patch>[-beta.<n>] [--publish]" >&2; exit 2
+fi
+final=${version%%-*}
 
 cd "$(dirname "$0")/.."
 out="build/release/$version"
 
 # The changelog section of this version, without its heading.
-changes=$(awk -v v="$version" '/^## /{on=($2==v); next} /^Earlier versions are/{on=0} on' CHANGELOG.md)
+changes=$(awk -v v="$final" '/^## /{on=($2==v); next} /^Earlier versions are/{on=0} on' CHANGELOG.md)
 
 if [ "$publish" = "--publish" ]; then
-  [ -n "$(printf %s "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has no section for $version; write it first." >&2; exit 1; }
+  [ -n "$(printf %s "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has no section for $final; write it first." >&2; exit 1; }
+  if [ "$version" = "$final" ] && grep -Eq "^## $final .*unreleased" CHANGELOG.md; then
+    echo "CHANGELOG.md still calls $final unreleased; put the date there." >&2; exit 1
+  fi
   [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
   if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
     echo "Tag v$version already exists." >&2; exit 1
@@ -52,8 +61,11 @@ if [ "$publish" != "--publish" ]; then
   exit 0
 fi
 
+# Pull requests are listed since the last stable version, betas or not.
+since=$(git tag -l 'v*' --sort=-v:refname | grep -v '[-]' | head -1)
+if [ "$version" = "$final" ]; then kind="--latest"; else kind="--prerelease --latest=false"; fi
 git tag -a "v$version" -m "Daybook $version"
 git push origin "v$version"
 # shellcheck disable=SC2086
-gh release create "v$version" $files install.sh --title "Daybook $version" --notes "$changes" --generate-notes
-echo "Published v$version."
+gh release create "v$version" $files install.sh --title "Daybook $version" --notes "$changes" --generate-notes --notes-start-tag "$since" $kind
+echo "Published v$version ($kind)."

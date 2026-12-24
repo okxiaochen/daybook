@@ -4,6 +4,16 @@ What changed for the people who use Daybook, newest first. Each version has a
 section in Chinese and in English; `scripts/release.sh` puts it at the top of
 the release notes and does not publish a version without one.
 
+## 0.1.23 — unreleased
+
+### 中文
+- 可以选择接收开发版：在设置页的“版本”里选“开发版”，就能更早试用新功能。默认仍是正式版，不选就不会收到。
+- 发布说明会写清楚每一版改了什么，中英双语。
+
+### English
+- Beta versions: pick Beta under Settings → Version to try new features earlier. The default stays Stable, and betas are never offered there.
+- Release notes say what changed in each version, in Chinese and English.
+
 ## 0.1.22 — 2026-12-22
 
 ### 中文

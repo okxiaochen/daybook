@@ -665,7 +665,7 @@ func TestChatPassesContextAndResumes(t *testing.T) {
 func TestChatCannotChangeWhatDaybookExecutes(t *testing.T) {
 	cfg := sandbox(t)
 	t.Setenv("DAYBOOK_CHAT", "1")
-	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "source_cmds", "update_repo"} {
+	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "source_cmds", "update_repo", "update_channel"} {
 		if err := configSet(&cfg, key, "some-other-command", "set"); err == nil {
 			t.Errorf("%s must not be settable from the chat box", key)
 		}
@@ -836,8 +836,11 @@ func TestConfigListCarriesRecommendations(t *testing.T) {
 }
 
 func TestNewerThan(t *testing.T) {
-	yes := [][2]string{{"0.2.0", "0.1.9"}, {"v1.0.0", "0.14.2"}, {"0.1.0", "0.1.0-dev"}, {"0.10.0", "0.9.0"}, {"0.1.1", "0.1"}}
-	no := [][2]string{{"0.1.0", "0.1.0"}, {"0.1.0-dev", "0.1.0"}, {"0.1.9", "0.2.0"}, {"garbage", "0.1.0"}, {"0.1.0", "abc123"}}
+	yes := [][2]string{{"0.2.0", "0.1.9"}, {"v1.0.0", "0.14.2"}, {"0.1.0", "0.1.0-dev"}, {"0.10.0", "0.9.0"}, {"0.1.1", "0.1"},
+		{"0.1.23-beta.1", "0.1.22"}, {"0.1.23-beta.2", "0.1.23-beta.1"}, {"0.1.23-beta.10", "0.1.23-beta.9"}, {"0.1.23", "0.1.23-beta.10"},
+		{"0.1.23-beta.1", "0.1.23-dev"}, {"0.1.23-beta.2", "0.1.23-beta.1-4-gabc1234"}}
+	no := [][2]string{{"0.1.0", "0.1.0"}, {"0.1.0-dev", "0.1.0"}, {"0.1.9", "0.2.0"}, {"garbage", "0.1.0"}, {"0.1.0", "abc123"},
+		{"0.1.23-beta.1", "0.1.23-beta.1"}, {"0.1.23-beta.9", "0.1.23-beta.10"}, {"0.1.23-beta.3", "0.1.23"}, {"0.1.22", "0.1.23-beta.1"}}
 	for _, c := range yes {
 		if !newerThan(c[0], c[1]) {
 			t.Errorf("%s should replace %s", c[0], c[1])
@@ -934,6 +937,43 @@ func TestUpdateRefusesAnUnsignedOrOlderRelease(t *testing.T) {
 	res, err := applyUpdate(cfg)
 	if err != nil || res["updated"] != false {
 		t.Errorf("an older release is not installed: %+v, %v", res, err)
+	}
+}
+
+// A beta reaches only a machine that asked for betas, and that machine goes on
+// to the finished version.
+func TestBetasReachOnlyTheBetaChannel(t *testing.T) {
+	cfg := sandbox(t)
+	if cfg.UpdateChannel != stableChannel || !strings.HasSuffix(feedURL(cfg), "/releases/latest") {
+		t.Fatalf("stable is the default and asks for the latest release: %q, %s", cfg.UpdateChannel, feedURL(cfg))
+	}
+	beta := cfg
+	if err := configSet(&beta, "update_channel", "beta", "set"); err != nil || strings.Contains(feedURL(beta), "/latest") {
+		t.Fatalf("beta reads the list of releases: %v, %s", err, feedURL(beta))
+	}
+	if err := configSet(&cfg, "update_channel", "nightly", "set"); err == nil {
+		t.Error("an unknown channel is refused")
+	}
+
+	list := `[{"tag_name":"v99.0.0-beta.2","prerelease":true},{"tag_name":"v99.0.0-beta.10","prerelease":true},
+		{"tag_name":"v99.1.0","draft":true},{"tag_name":"nightly","prerelease":true},{"tag_name":"v98.0.0"}]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, list) }))
+	defer srv.Close()
+	t.Setenv("DAYBOOK_UPDATE_FEED", srv.URL)
+	if info := checkUpdate(cfg); info.Latest != "98.0.0" {
+		t.Errorf("stable was offered %q", info.Latest)
+	}
+	// Changing the channel asks again instead of using the other one's answer.
+	if info := cachedUpdate(beta); info.Latest != "99.0.0-beta.10" || !info.Available {
+		t.Errorf("beta was offered %+v", info)
+	}
+	cfg.UpdateCheck = "off"
+	if info := cachedUpdate(cfg); info.Available || info.Latest != "" {
+		t.Errorf("back on stable, the beta found earlier is still offered: %+v", info)
+	}
+	list = strings.Replace(list, `[`, `[{"tag_name":"v99.0.0"},`, 1)
+	if info := checkUpdate(beta); info.Latest != "99.0.0" {
+		t.Errorf("the finished version follows its betas, got %q", info.Latest)
 	}
 }
 

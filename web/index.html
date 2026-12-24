@@ -428,6 +428,10 @@ const EN = {
   '正在下载并安装，完成后页面会自动刷新…': 'Downloading and installing; the page reloads when it is done…',
   '更新没有完成，详情见 ~/.daybook/logs/update.log': 'The update did not finish; see ~/.daybook/logs/update.log',
   '上次检查：{0}': 'Last checked: {0}',
+  '正式版': 'Stable', '开发版': 'Beta', '接收哪种版本': 'Which versions to receive',
+  '只接收正式版。': 'Only finished versions.',
+  '开发版会更早收到新功能，但可能有问题。日报和设置与正式版共用；正式版发布后会照常提示更新。': 'Betas bring new features earlier but may have bugs. They use the same reports and settings, and finished versions are offered as they come out.',
+  '这台电脑装的还是开发版 {0}，有更新的正式版时会提示更新。': 'This computer still runs the beta {0}; the next newer stable version will be offered.',
   '忽略': 'Ignore', '恢复': 'Turn back on', '已忽略，不再检查': 'Ignored; not checked or collected',
   '不用这个来源：不再采集，也不再提示': 'Not using this source: stop collecting it and stop flagging it',
   '项目主页': 'Project page', '更新记录': 'Release notes',
@@ -1736,7 +1740,8 @@ async function openConfig() {
   const [c, ins, th, lan] = await Promise.all([api('GET', '/api/config'), api('GET', '/api/instructions'), api('GET', '/api/themes'), api('GET', '/api/lan')]);
   const u = state.update || { available: false };
   const ui = (c.settings.find(k => k.key === 'ui_language') || {}).value || 'auto';
-  c.settings = c.settings.filter(k => k.key !== 'ui_language' && k.key !== 'appearance' && k.key !== 'listen');
+  const channel = (c.settings.find(k => k.key === 'update_channel') || {}).value || 'stable';
+  c.settings = c.settings.filter(k => k.key !== 'ui_language' && k.key !== 'appearance' && k.key !== 'listen' && k.key !== 'update_channel');
   const onThisMac = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   $('#view').innerHTML = `<header class="day"><h1>${L('设置')}</h1></header>
     <h2 class="sec">${L('版本')}</h2>
@@ -1747,6 +1752,12 @@ async function openConfig() {
       <a class="btn" href="${esc(state.projectURL)}/releases" target="_blank" rel="noopener">${L('更新记录')}</a>
       <button class="btn" data-act="feedback">${L('反馈问题或建议')}</button>
       ${u.available ? `<button class="btn primary" data-act="update-install">${L('更新到 {0}', esc(u.latest))}</button>` : ''}</div>
+    <div class="bar" style="margin-top:10px"><select id="update-channel" aria-label="${L('接收哪种版本')}">
+      <option value="stable" ${channel !== 'beta' ? 'selected' : ''}>${L('正式版')}</option>
+      <option value="beta" ${channel === 'beta' ? 'selected' : ''}>${L('开发版')}</option>
+    </select></div>
+    <p class="help">${channel === 'beta' ? L('开发版会更早收到新功能，但可能有问题。日报和设置与正式版共用；正式版发布后会照常提示更新。')
+      : /-beta\./.test(state.version) ? L('这台电脑装的还是开发版 {0}，有更新的正式版时会提示更新。', esc(state.version)) : L('只接收正式版。')}</p>
     ${u.available && u.notes ? `<div class="md notes">${markdown(u.notes)}</div>` : ''}
     <h2 class="sec">${L('界面语言')}</h2>
     <select id="ui-language">
@@ -1795,6 +1806,11 @@ $('#view').addEventListener('change', async e => {
       openConfig();
     } catch (err) { toast(L('失败：') + err.message); }
     return;
+  }
+  if (e.target.id === 'update-channel') {
+    try { await api('PUT', '/api/config', { key: 'update_channel', value: e.target.value }); await loadUpdate(true); }
+    catch (err) { toast(L('失败：') + err.message); }
+    return openConfig();
   }
   if (e.target.id === 'appearance') {
     try { await api('PUT', '/api/config', { key: 'appearance', value: e.target.value }); applyAppearance(e.target.value); openConfig(); }

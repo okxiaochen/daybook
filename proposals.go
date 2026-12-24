@@ -110,7 +110,7 @@ func proposeCommands() []*Cmd {
 		{
 			Path:    []string{"propose", "setting"},
 			Summary: "Ask the user to approve a change to a setting the chat box may not change itself.",
-			Discussion: "For summarizer_cmd, review_cmd, chat_cmd, chat_models_cmd and update_repo. The change shows up in the chat box as a card " +
+			Discussion: "For summarizer_cmd, review_cmd, chat_cmd, chat_models_cmd, update_repo and update_channel. The change shows up in the chat box as a card " +
 				"with the old and new value; it takes effect only when the user clicks Apply. Say in your reply that it is waiting for them.",
 			Args: []Arg{{Name: "key", Summary: "Setting name."}, {Name: "value", Summary: "New value."}},
 			Opts: []Opt{

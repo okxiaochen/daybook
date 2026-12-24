@@ -49,6 +49,7 @@ type Config struct {
 	Theme         string   `json:"theme" help:"theme of the web page; list them with daybook theme, switch with daybook theme use <id>"`
 	ShellEnv      string   `json:"shell_env" help:"on runs the AI commands with the environment of your login shell, so a token, API key, proxy or PATH set in ~/.zshrc works the same as in a terminal (read at run time, kept in memory, never saved); off uses only the environment Daybook was started with"`
 	UpdateCheck   string   `json:"update_check" help:"on looks for a new version a few times a day and shows it on the page and in the menu bar; off never asks. Installing is always a click or a command, never automatic"`
+	UpdateChannel string   `json:"update_channel" help:"stable offers finished versions only; beta also offers test versions, which come earlier and may have bugs, on the same reports and settings"`
 	UpdateRepo    string   `json:"update_repo" help:"GitHub repository releases are read from"`
 	Repos         []string `json:"repos" help:"extra git repositories to read commits from, besides those found through Claude Code sessions"`
 	ScanRoots     []string `json:"scan_roots" help:"folders searched for git repositories, so your own commits made outside Claude Code (in an editor or a terminal) are found too; filled in on first use with the folders in your home that hold repositories; empty turns the search off"`
@@ -142,6 +143,7 @@ func defaultConfig() Config {
 		ChatEfforts:   []string{"low", "medium", "high", "xhigh", "max"},
 		Exclude:       defaultExclude(),
 		UpdateCheck:   "on",
+		UpdateChannel: stableChannel,
 		ShellEnv:      "on",
 		Appearance:    "auto",
 		Theme:         defaultTheme,
@@ -401,7 +403,7 @@ func setConfigValue(cfg *Config, key, value, op string) error {
 // protectedSetting names the settings that decide what code Daybook runs or
 // installs. The chat assistant may not change them.
 func protectedSetting(key string) bool {
-	return key == "summarizer_cmd" || key == "review_cmd" || key == "chat_cmd" || key == "chat_models_cmd" || key == "source_cmds" || key == "update_repo" || key == "listen"
+	return key == "summarizer_cmd" || key == "review_cmd" || key == "chat_cmd" || key == "chat_models_cmd" || key == "source_cmds" || key == "update_repo" || key == "update_channel" || key == "listen"
 }
 
 // configReset puts one setting back to its recommended value.
@@ -428,6 +430,10 @@ func validateSetting(key, value string) error {
 	case "update_check", "shell_env", "run_on_login":
 		if value != "on" && value != "off" {
 			return usageErr("", "%s is on or off, not %q.", key, value)
+		}
+	case "update_channel":
+		if value != stableChannel && value != betaChannel {
+			return usageErr("", "update_channel is stable or beta, not %q.", value)
 		}
 	case "theme":
 		if _, ok := findTheme(value); !ok {

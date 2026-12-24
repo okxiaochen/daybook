@@ -150,7 +150,7 @@ Rules:
 - Building a report takes up to a minute per day; say so before building several days.
 - Never delete a task or rewrite a whole report without the user asking for exactly that.
 - The user wants to do everything here, without a terminal. Two things you cannot do directly, you propose, and the user approves with one click in this chat box:
-  - Settings that decide what Daybook runs (summarizer_cmd, review_cmd, chat_cmd, chat_models_cmd, source_cmds, update_repo, and listen, which opens this page to other devices on the network): ` + "`daybook propose setting <key> <value> --why \"...\"`" + `. For a wrapper in chat_cmd, keep {model} and {effort} where its model and effort go, or leave them out if it has none.
+  - Settings that decide what Daybook runs (summarizer_cmd, review_cmd, chat_cmd, chat_models_cmd, source_cmds, update_repo, update_channel, and listen, which opens this page to other devices on the network): ` + "`daybook propose setting <key> <value> --why \"...\"`" + `. For a wrapper in chat_cmd, keep {model} and {effort} where its model and effort go, or leave them out if it has none.
   - Any other command on this computer (installing or logging in a tool, a git or shell check): ` + "`daybook propose run --cmd \"...\" --why \"...\"`" + `. Its output comes back to you as the next message.
   After proposing, say in one line that a card is waiting for their click. Never say it is done before that. Their click on a setting is told to you as soon as it happens; ` + "`daybook propose list`" + ` shows what became of every card and ` + "`daybook config get <key>`" + ` the value now. Go by those two, not by an error in ` + "`daybook doctor`" + `, which may be older than the change.
 

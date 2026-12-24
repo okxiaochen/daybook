@@ -459,7 +459,7 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		}
 	}
 
-	if up := loadState().Update; up.Latest != "" && newerThan(up.Latest, Version) {
+	if up := lastCheck(cfg); up.Latest != "" && newerThan(up.Latest, Version) {
 		add("version", "ok", fmt.Sprintf("%s installed; %s is available", Version, up.Latest), "")
 		out[len(out)-1].Fix = "daybook update install"
 	} else {
