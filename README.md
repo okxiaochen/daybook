@@ -1,7 +1,7 @@
 # Daybook
 
 A work journal that writes itself. It collects what you did on every machine —
-Claude Code and Codex sessions, git commits, Lark calendar, tasks finished in Cadence —
+Claude Code, Codex and Cursor sessions, git commits, Lark calendar, tasks finished in Cadence —
 and writes one Markdown report per day. To-dos you dictate go to Cadence.
 
 One Go binary, no dependencies. A Mac is the **hub**: it collects, writes the
@@ -109,6 +109,7 @@ last week, and the latest reports. It calls no model.
 Under Reviews, a month, a quarter or a year is written up when you ask for it.
 A year can also have a letter: a short, personal one, made only of things that
 happened, with the moments behind it (`daybook summary letter 2026 --write`).
+What matters most may be on no record; `--note` adds it in your own words.
 
 ## Chat on the page
 

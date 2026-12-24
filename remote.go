@@ -241,6 +241,57 @@ type SyncResult struct {
 	TodosImported int                     `json:"todosImported"`
 }
 
+// keepRecorded adds to a day collected again what its earlier record has and
+// the sources no longer do: tools delete old sessions, and repositories get
+// removed. A commit missing from a repository that is still there was amended
+// or dropped, and stays out.
+func keepRecorded(cfg Config, day Bundle) Bundle {
+	var old Bundle
+	raw, err := os.ReadFile(recordPath(day.Date, day.Host))
+	if err != nil || json.Unmarshal(raw, &old) != nil {
+		return day
+	}
+	at := map[string]int{}
+	for i, s := range day.Sessions {
+		at[s.ID] = i
+	}
+	for _, s := range old.Sessions {
+		if i, ok := at[s.ID]; ok {
+			if len(s.Prompts) > len(day.Sessions[i].Prompts) {
+				day.Sessions[i] = s
+			}
+		} else if !underAny(s.Cwd, cfg.Exclude) {
+			day.Sessions = append(day.Sessions, s)
+		}
+	}
+	sort.SliceStable(day.Sessions, func(i, j int) bool {
+		a, b := day.Sessions[i].Prompts, day.Sessions[j].Prompts
+		return len(a) > 0 && len(b) > 0 && a[0].Time.Before(b[0].Time)
+	})
+	runs := map[string]bool{}
+	for _, r := range day.Runs {
+		runs[r.ID] = true
+	}
+	for _, r := range old.Runs {
+		if !runs[r.ID] {
+			day.Runs = append(day.Runs, r)
+		}
+	}
+	if day.Host == cfg.Host {
+		hashes := map[string]bool{}
+		for _, c := range day.Commits {
+			hashes[c.Hash] = true
+		}
+		for _, c := range old.Commits {
+			if !hashes[c.Hash] && c.Repo != "" && !fileExists(c.Repo) && !underAny(c.Repo, cfg.Exclude) {
+				day.Commits = append(day.Commits, c)
+			}
+		}
+		sort.SliceStable(day.Commits, func(i, j int) bool { return day.Commits[i].Time.Before(day.Commits[j].Time) })
+	}
+	return day
+}
+
 // syncDates collects the given days from this machine and, on a hub, from
 // every remote, and stores one record per machine per day. A remote that
 // cannot be reached keeps its earlier records and is tried again next run.
@@ -252,7 +303,7 @@ func syncDates(cfg Config, dates []string) SyncResult {
 
 	store := func(b Bundle) {
 		for _, d := range dates {
-			day := splitDay(b, d)
+			day := keepRecorded(cfg, splitDay(b, d))
 			if !day.empty() || fileExists(recordPath(d, b.Host)) {
 				_ = writeRecord(day)
 			}

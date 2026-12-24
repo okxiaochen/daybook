@@ -351,6 +351,7 @@
   h2.sec { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--dim); margin: 30px 0 10px; font-weight: 600; }
   .md.roadmap h2 { font-size: 15px; margin: 16px 0 4px; }
   textarea.editor.short { min-height: 280px; }
+  textarea.editor.note { min-height: 96px; margin-top: 8px; }
   .draft-note { color: var(--warn); margin: 0 0 8px; }
   .proj-paths { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
   .proj-paths div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -606,7 +607,9 @@ const EN = {
   '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
   '一封短信，只写这一年真实发生过的事。只存在这台电脑上。': 'A short letter made only of things that happened this year. It stays on this computer.',
   '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
-  '重写会换掉现在这封，旧的留在修改记录里。继续？': 'This replaces the letter; the current one stays in its history. Continue?',
+  '会按这一年的记录重新写，旧的留在修改记录里。': 'It is written again from the year\'s records; the current one stays in its history.',
+  '有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。': 'Is there something no record has that belongs in it? A sentence or two is enough, or leave it empty.',
+  '比如：这一年最难的一件事，一个决定，或者一个人。': 'For example: the hardest thing this year, a decision, or a person.', '到 {0}': 'until {0}',
   '有记录的日子': 'Days on record', '{0} 天 · {1} 次提交': '{0} days · {1} commits', '今年的第一次提交': 'First commit of the year',
   '{0} 的第一次提交': 'First commit of {0}', '提交最多的一天': 'Most commits in a day', '{0} 次提交 · {1}': '{0} commits · {1}', '发布 {0} 个版本': '{0} versions released',
   '夜最深的一次提交': 'Deepest in the night', '最长的连续记录': 'Longest run', '{0} 天，到 {1}': '{0} days, until {1}', '年度总结': 'Review of the year',
@@ -1470,7 +1473,7 @@ async function openSummary(name) {
   clearNav();
   try { state.summary = await api('GET', '/api/summary/' + encodeURIComponent(name)); }
   catch (e) { toast(L('失败：') + e.message); return; }
-  state.letter = null; state.letterEdit = false;
+  state.letter = null; state.letterEdit = state.letterAsk = false;
   if (state.summary.period.kind === 'year') try { state.letter = await api('GET', '/api/letter/' + encodeURIComponent(state.summary.period.name)); } catch (_) {}
   renderSide(); renderSummary();
 }
@@ -1480,6 +1483,7 @@ function momentRow(m) {
   const what = {
     totals: () => `${L('有记录的日子')}: ${L('{0} 天 · {1} 次提交', m.days, m.commits)}`,
     start: () => `${L('今年的第一次提交')} · ${esc(m.project)}${subject}`,
+    chapter: () => `${esc(m.project)}: ${L('{0} 天 · {1} 次提交', m.days, m.commits)} · ${L('到 {0}', m.until.slice(5))}`,
     first: () => `${L('{0} 的第一次提交', esc(m.project))}${subject}`,
     busiest: () => `${L('提交最多的一天')}: ${L('{0} 次提交 · {1}', m.commits, esc((m.projects || []).join(', ')))}${m.versions ? ' · ' + L('发布 {0} 个版本', m.versions.length) : ''}`,
     late: () => `${L('夜最深的一次提交')} · ${esc(m.clock)} · ${esc(m.project)}${subject}`,
@@ -1491,7 +1495,13 @@ function letterBlock(s) {
   const l = state.letter;
   if (!l || (!l.exists && !s.reports)) return '';
   let body;
-  if (state.letterEdit) {
+  const ask = again => `<p class="help">${again ? L('会按这一年的记录重新写，旧的留在修改记录里。') : L('一封短信，只写这一年真实发生过的事。只存在这台电脑上。')}</p>
+      <label class="help" for="letter-note">${L('有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。')}</label>
+      <textarea class="editor note" id="letter-note" maxlength="4000" placeholder="${L('比如：这一年最难的一件事，一个决定，或者一个人。')}">${esc(l.note || '')}</textarea>
+      <div class="bar"><button class="btn primary" data-act="letter-write">${again ? L('重写') : L('写一封')}</button>${again ? `<button class="btn" data-act="letter-cancel">${L('取消')}</button>` : ''}</div>`;
+  if (state.letterAsk) {
+    body = ask(true);
+  } else if (state.letterEdit) {
     body = `<textarea class="editor short" id="letter-editor">${esc(l.letter)}</textarea>
       <div class="bar"><button class="btn primary" data-act="letter-save">${L('保存')}</button><button class="btn" data-act="letter-cancel">${L('取消')}</button></div>`;
   } else if (l.exists) {
@@ -1500,23 +1510,27 @@ function letterBlock(s) {
       <ul class="moments">${order.map(momentRow).join('')}</ul>
       <div class="bar"><button class="btn" data-act="letter-edit">${L('编辑')}</button><button class="btn" data-act="letter-rewrite">${L('重写')}</button><button class="hist-link" data-act="history" data-doc="letter:${esc(s.period.name)}">${L('修改记录')}</button></div>`;
   } else {
-    body = `<p class="help">${L('一封短信，只写这一年真实发生过的事。只存在这台电脑上。')}</p>
-      <div class="bar"><button class="btn" data-act="letter-write">${L('写一封')}</button></div>`;
+    body = ask(false);
   }
   return `<section class="letter"><h2 class="sec">${L('写给这一年')}</h2>${body}</section>${s.exists ? `<h2 class="sec">${L('年度总结')}</h2>` : ''}`;
 }
-async function writeLetter(force) {
-  if (force && !confirm(L('重写会换掉现在这封，旧的留在修改记录里。继续？'))) return;
-  const name = state.summary.period.name;
+async function writeLetter() {
+  const name = state.summary.period.name, force = state.letter.exists, note = $('#letter-note').value;
+  state.letter.note = note;
   document.querySelectorAll('#view .btn').forEach(b => b.disabled = true);
   toast(L('正在写，大约需要一分钟…'));
-  try { await api('POST', `/api/letter/${encodeURIComponent(name)}/build`, { force }); toast(L('写好了')); }
-  catch (e) { toast(L('失败：') + e.message); }
+  try { await api('POST', `/api/letter/${encodeURIComponent(name)}/build`, { force, note }); toast(L('写好了')); }
+  catch (e) {
+    toast(L('失败：') + e.message);
+    document.querySelectorAll('#view .btn').forEach(b => b.disabled = false);
+    return;
+  }
+  state.editing = false;
   if (state.page === 'summary' && state.summary.period.name === name) await openSummary(name);
 }
 function renderSummary() {
   const s = state.summary, p = s.period, v = $('#view');
-  state.editing = state.summaryEdit || state.letterEdit;
+  state.editing = state.summaryEdit || state.letterEdit || state.letterAsk;
   let body;
   if (state.summaryEdit) {
     body = `<div class="bar"><button class="btn primary" data-act="summary-save">${L('保存')}</button><button class="btn" data-act="summary-cancel">${L('取消')}</button></div>
@@ -1534,6 +1548,7 @@ function renderSummary() {
   v.innerHTML = `<header class="day"><h1>${esc(p.name)}</h1><span class="meta">${L('{0} → {1} · 这段时间有 {2} 篇日报', p.from, p.to, s.reports)}</span>${s.exists ? `<button class="hist-link" data-act="history" data-doc="review:${esc(p.name)}">${L('修改记录')}</button>` : ''}</header>${state.summaryEdit ? '' : letterBlock(s)}${state.letterEdit ? '' : body}`;
   if (state.summaryEdit) $('#summary-editor').focus();
   if (state.letterEdit) $('#letter-editor').focus();
+  if (state.letterAsk) $('#letter-note').focus();
 }
 async function buildSummary(force) {
   if (force && !confirm(L('重新生成会丢掉现有内容（包括手动修改）。继续？'))) return;
@@ -1625,10 +1640,10 @@ $('#view').addEventListener('click', async e => {
       return;
     case 'build': return build(false);
     case 'rebuild': return build(true);
-    case 'letter-write': return writeLetter(false);
-    case 'letter-rewrite': return writeLetter(true);
+    case 'letter-write': return writeLetter();
+    case 'letter-rewrite': state.letterAsk = true; return renderSummary();
     case 'letter-edit': state.letterEdit = true; return renderSummary();
-    case 'letter-cancel': state.letterEdit = false; return renderSummary();
+    case 'letter-cancel': state.letterEdit = state.letterAsk = false; return renderSummary();
     case 'letter-save':
       try {
         const text = $('#letter-editor').value;

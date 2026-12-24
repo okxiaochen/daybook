@@ -9,10 +9,20 @@ the release notes and does not publish a version without one.
 ### 中文
 - 修复：在 iPad 或 iPhone 上把 Daybook 添加到主屏幕后打不开。请删掉旧图标，重新添加一次。
 - 没有访问权限时看到的页面，现在可以直接粘贴访问链接。
+- 新来源：Cursor 里你输入的内容也会写进日报。更新后，最近 7 天里用过 Cursor 的日报会重写一次，你改过的只在末尾追加。不想要的话，在“来源”页里忽略它。
+- Claude Code 会清掉旧会话；现在 Daybook 会改读它的输入历史，旧日子也能补上。用 `daybook build --from … --to …` 重新生成。
+- 合并 PR 现在算一次提交。
+- 修复：重新收集旧日子时，已经存下、但原始会话已被删掉的内容会丢失。现在会保留。
+- “写给这一年”会写完整的一年：花时间最多的工作排在前面，不再只挑零碎的趣事，还会引用一两句你自己说过的话。写之前还可以补一两句记录里没有的事，信会围绕它来写。命令行：`--note`。
 
 ### English
 - Fixed: Daybook did not open from the home screen of an iPad or iPhone. Remove the old icon and add it again.
 - The page shown to a device without access now takes a pasted access link.
+- New source: what you type in Cursor goes into the reports. After the update, reports of the last 7 days with Cursor chats are written once more; ones you edited are only added to. Ignore it on the Sources page if you do not want it.
+- Claude Code deletes old sessions; Daybook now falls back to its input history, so past days can be filled in with `daybook build --from … --to …`.
+- Merging a pull request counts as a commit.
+- Fixed: collecting a past day again lost what had been recorded from sessions deleted since. It is kept now.
+- The letter about a year covers the whole of it: the work that took the most days comes first, instead of only curiosities, and it gives you a sentence or two of your own back. Before it is written you can add a sentence or two that no record has, and the letter is built around that. On the command line: `--note`.
 
 ## 0.1.23 — 2026-12-24
 

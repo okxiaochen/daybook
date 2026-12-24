@@ -284,7 +284,7 @@ type Check struct {
 }
 
 // optionalSources maps check names to the sources disabled_sources takes.
-var optionalSources = map[string]string{"claude sessions": "claude", "codex sessions": "codex", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
+var optionalSources = map[string]string{"claude sessions": "claude", "codex sessions": "codex", "cursor chats": "cursor", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
 
 func doctor(cfg Config, checkRemotes bool) []Check {
 	var out []Check
@@ -333,6 +333,18 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		add("codex sessions", "ok", fmt.Sprintf("%d session files in %s", files, strings.Join(readHomes, ", ")), "")
 	default:
 		add("codex sessions", "off", "nothing at "+strings.Join(roots, ", "), "daybook config add codex_homes <path>")
+	}
+
+	_, noSqlite := exec.LookPath("sqlite3")
+	switch {
+	case cfg.disabled("cursor"):
+		add("cursor chats", "off", "disabled in config", "daybook config rm disabled_sources cursor")
+	case !fileExists(cursorDB()):
+		add("cursor chats", "off", "nothing at "+cursorDB(), "")
+	case noSqlite != nil:
+		add("cursor chats", "off", "sqlite3 is not installed", "install sqlite3")
+	default:
+		add("cursor chats", "ok", "read from "+cursorDB(), "")
 	}
 
 	if len(cfg.SourceCmds) == 0 {

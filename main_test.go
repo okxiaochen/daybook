@@ -1824,10 +1824,39 @@ func TestYearLetter(t *testing.T) {
 	if p, _ := os.ReadFile(seen); !strings.Contains(string(p), "very first commit of app") || !strings.Contains(string(p), "发布了第一版") || strings.Contains(string(p), "secret") {
 		t.Errorf("the prompt:\n%s", p)
 	}
+	for d := 1; d <= chapterDays; d++ {
+		add(fmt.Sprintf("2026-02-%02d", d), Commit{Project: "long", Hash: fmt.Sprint("l", d), Time: at(fmt.Sprintf("2026-02-%02d 10:00", d)), Subject: "sort the paperwork"},
+			Commit{Project: "secret", Hash: fmt.Sprint("s", d), Time: at(fmt.Sprintf("2026-02-%02d 11:00", d)), Subject: "hush"})
+	}
+	if err := saveLetterNote("2026", " My father was ill in spring. "); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := buildLetter(cfg, year, true); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := os.ReadFile(seen)
+	for _, want := range []string{"long: worked on for 10 days, 10 commits, between 2026-02-01 and 2026-02-10", "02-03 10:00 commit, long: sort the paperwork", "My father was ill in spring."} {
+		if !strings.Contains(string(p), want) {
+			t.Errorf("the prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(string(p), "hush") || strings.Contains(string(p), "app: worked on for") {
+		t.Error("a hidden project is in the prompt, or a short one is a chapter")
+	}
+	_ = writeRecord(Bundle{Host: cfg.Host, Date: "2026-06-01", Sessions: []Session{{ID: "s", Project: "app", Prompts: []Prompt{{Time: at("2026-06-01 08:00"), Text: "why does it still blink"}}}, {ID: "h", Project: "secret", Prompts: []Prompt{{Time: at("2026-06-01 09:00"), Text: "psst"}}}}})
+	if log := yearLog(cfg, year, 90000); !strings.Contains(log, "06-01 08:00 typed, app: why does it still blink") || strings.Contains(log, "psst") {
+		t.Errorf("the log: %q", log)
+	}
+	if log := yearLog(cfg, year, 200); len([]rune(log)) > 260 || !strings.Contains(log, "02-0") {
+		t.Errorf("a long log is thinned over the whole year: %q", log)
+	}
+	if err := saveLetterNote("2026", ""); err != nil || letterNote("2026") != "" || saveLetterNote("2026", "") != nil {
+		t.Errorf("an empty note removes it: %v", err)
+	}
 	if _, err := buildLetter(cfg, year, false); err == nil {
 		t.Error("a letter is not replaced without force")
 	}
-	if path, err := docPath(cfg, "letter:2026"); err != nil || len(readHistory(path)) != 1 {
+	if path, err := docPath(cfg, "letter:2026"); err != nil || len(readHistory(path)) != 1 { // the same text again is no new version
 		t.Errorf("its history: %v %v", path, err)
 	}
 	if _, err := parseYear("2026-Q4"); err == nil {
@@ -2153,5 +2182,127 @@ func TestApplyStartsTheAssistant(t *testing.T) {
 	}
 	if len(msgs) != 4 || msgs[0].Kind != "clicked" || msgs[1].Kind != "ai" || msgs[2].Kind != "clicked" || msgs[3].Kind != "ai" {
 		t.Fatalf("messages: %+v", msgs)
+	}
+}
+
+func TestTypedHistoryFillsInDeletedSessions(t *testing.T) {
+	cfg := sandbox(t)
+	home := os.Getenv("HOME")
+	repo := filepath.Join(home, "Code", "group", "app")
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("%s", out)
+	}
+	cfg.ScanRoots = []string{filepath.Join(home, "Code")}
+	old := "/Users/me/Code/app" // where it was before it moved
+	from := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	line := func(id, project, text string, min int) string {
+		return fmt.Sprintf(`{"display":%q,"pastedContents":{},"timestamp":%d,"project":%q,"sessionId":%q}`, text, from.Add(time.Duration(min)*time.Minute).UnixMilli(), project, id)
+	}
+	_ = writeFile(filepath.Join(cfg.ClaudeDir, "projects", "p", "alive.jsonl"), []byte(`{"type":"user","timestamp":"2026-04-01T01:00:00.000Z","cwd":"/Users/me/else","message":{"content":"still here"}}`+"\n"))
+	_ = writeFile(filepath.Join(cfg.ClaudeDir, "history.jsonl"), []byte(strings.Join([]string{
+		line("alive", "/Users/me/else", "still here", 60), line("before-resume", "/Users/me/else", "still here", 60),
+		line("gone", old, "fix the login", 70), line("gone", old, "/model opus", 71), line("gone", old, "! ls", 72), line("gone", old, "/Users/me/a.txt is wrong", 73),
+		line("gone", old, "another day", -5), "garbage"}, "\n")))
+	got, _ := collectClaude(cfg, from, from.AddDate(0, 0, 1))
+	if len(got) != 2 || got[0].ID != "alive" || got[1].ID != "gone" {
+		t.Fatalf("sessions: %+v", got)
+	}
+	if s := got[1]; len(s.Prompts) != 2 || s.Prompts[1].Text != "/Users/me/a.txt is wrong" || s.Project != "app" || s.Loose || !strings.HasSuffix(s.Repo, "group/app") {
+		t.Errorf("the deleted session: %+v", s)
+	}
+}
+
+func TestCollectCursor(t *testing.T) {
+	if _, err := exec.LookPath("sqlite3"); err != nil {
+		t.Skip("no sqlite3")
+	}
+	cfg := sandbox(t)
+	from := time.Date(2026, 1, 28, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 0, 1)
+	if _, st := collectCursor(cfg, from, to); st.State != "skipped" {
+		t.Errorf("without Cursor: %+v", st)
+	}
+	run := func(db string, sql ...string) {
+		_ = os.MkdirAll(filepath.Dir(db), 0o755)
+		if out, err := exec.Command("sqlite3", db, strings.Join(sql, ";")).CombinedOutput(); err != nil {
+			t.Fatalf("%s", out)
+		}
+	}
+	bubble := func(chat, id string, kind int, at, text string) string {
+		return fmt.Sprintf(`insert into cursorDiskKV values('bubbleId:%s:%s','{"type":%d,"createdAt":%s,"text":"%s","workspaceUris":[]}')`, chat, id, kind, at, text)
+	}
+	run(cursorDB(), "create table cursorDiskKV(key text unique, value blob)", "create table composerHeaders(composerId text, isSubagent integer, value text)",
+		bubble("c1", "a", 1, `"2026-01-28T10:00:00.000Z"`, "sort the letters"), bubble("c1", "b", 2, `"2026-01-28T10:01:00.000Z"`, "done"),
+		bubble("c1", "c", 1, `"2026-01-29T00:00:00.000Z"`, "the next day"), bubble("c1", "d", 1, "null", "no time"),
+		bubble("sub", "e", 1, `"2026-01-28T11:00:00.000Z"`, "from an agent"), bubble("c2", "f", 1, `"2026-01-28T12:00:00.000Z"`, "nowhere"),
+		"insert into cursorDiskKV values('bubbleId:c3:x','not json')", `insert into composerHeaders values('sub',1,'{}')`)
+	ws := filepath.Join(cursorUserDir(), "workspaceStorage", "w1")
+	run(filepath.Join(ws, "state.vscdb"), "create table ItemTable(key text, value blob)", `insert into ItemTable values('composer.composerData','{"allComposers":[{"composerId":"c1"}]}')`)
+	_ = writeFile(filepath.Join(ws, "workspace.json"), []byte(`{"workspace":"file:///Users/me/my%20app/my.code-workspace"}`))
+	_ = os.Chtimes(cursorDB(), to, to)
+	got, st := collectCursor(cfg, from, to)
+	if st.State != "ok" || len(got) != 2 {
+		t.Fatalf("%+v %+v", st, got)
+	}
+	if s := got[0]; s.Tool != "cursor" || s.Cwd != "/Users/me/my app" || s.Project != "my app" || len(s.Prompts) != 1 || s.Prompts[0].Text != "sort the letters" {
+		t.Errorf("chat: %+v", s)
+	}
+	if s := got[1]; s.Cwd != "" || !s.Loose {
+		t.Errorf("a chat without a folder: %+v", s)
+	}
+	cfg.Disabled = append(cfg.Disabled, "cursor")
+	if got, _ := collectCursor(cfg, from, to); len(got) != 0 {
+		t.Error("it is read although it is switched off")
+	}
+}
+
+func TestCollectingAgainKeepsWhatIsGone(t *testing.T) {
+	cfg := sandbox(t)
+	day := "2026-01-05"
+	from, _, _ := dayWindow(day)
+	at := func(h int) time.Time { return from.Add(time.Duration(h) * time.Hour) }
+	repo := t.TempDir()
+	_ = writeRecord(Bundle{Host: cfg.Host, Date: day,
+		Sessions: []Session{{ID: "deleted", Cwd: "/x", Prompts: []Prompt{{Time: at(9), Text: "a"}}}, {ID: "thinner", Cwd: "/x", Prompts: []Prompt{{Time: at(10), Text: "a"}, {Time: at(11), Text: "b"}}}, {ID: "hidden", Cwd: "/secret/x", Prompts: []Prompt{{Time: at(9), Text: "s"}}}},
+		Runs:     []Run{{ID: "r", Time: at(9)}},
+		Commits:  []Commit{{Hash: "amended", Repo: repo, Time: at(9)}, {Hash: "removed", Repo: "/no/such/repo", Time: at(9)}}})
+	cfg.Exclude = []string{"/secret"}
+	got := keepRecorded(cfg, Bundle{Host: cfg.Host, Date: day, Sessions: []Session{{ID: "thinner", Prompts: []Prompt{{Time: at(10), Text: "a"}}}, {ID: "new", Prompts: []Prompt{{Time: at(8), Text: "n"}}}}, Commits: []Commit{{Hash: "now", Repo: repo, Time: at(10)}}})
+	var ids []string
+	for _, s := range got.Sessions {
+		ids = append(ids, fmt.Sprint(s.ID, len(s.Prompts)))
+	}
+	if strings.Join(ids, " ") != "new1 deleted1 thinner2" || len(got.Runs) != 1 || len(got.Commits) != 2 || got.Commits[0].Hash != "removed" {
+		t.Errorf("%v %+v %+v", ids, got.Runs, got.Commits)
+	}
+}
+
+func TestOnlyMergedPullRequestsCountAsMerges(t *testing.T) {
+	cfg := sandbox(t)
+	repo := filepath.Join(os.Getenv("HOME"), "app")
+	git := func(args ...string) {
+		if out, err := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=me", "-c", "user.email=me@x"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	_ = os.MkdirAll(repo, 0o755)
+	git("init", "-q", "-b", "main")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	for _, m := range []string{"Merge pull request #7 from a/b", "Merge branch 'main' into dev"} {
+		git("checkout", "-q", "-b", "side")
+		git("commit", "-q", "--allow-empty", "-m", "side work")
+		git("checkout", "-q", "main")
+		git("merge", "-q", "--no-ff", "-m", m, "side")
+		git("branch", "-q", "-D", "side")
+	}
+	cfg.Authors, cfg.ScanRoots = []string{"me@x"}, []string{}
+	now := time.Now()
+	commits, _, _ := collectGit(cfg, []string{repo}, now.Add(-time.Hour), now.Add(time.Hour))
+	n := map[string]int{}
+	for _, c := range commits {
+		n[c.Subject]++
+	}
+	if len(commits) != 4 || n["Merge pull request #7 from a/b"] != 1 {
+		t.Errorf("commits: %v", n)
 	}
 }

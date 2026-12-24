@@ -76,6 +76,7 @@ func runSource(cfg Config, line string, from, to time.Time) (items []Extra, unus
 var builtinSources = [][2]string{
 	{"claude", "Claude Code sessions"},
 	{"codex", "Codex sessions"},
+	{"cursor", "Cursor chats"},
 	{"git", "commits and version tags"},
 	{"lark", "Lark calendar"},
 	{"cadence", "tasks finished in Cadence"},

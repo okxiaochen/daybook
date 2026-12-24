@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -276,9 +277,15 @@ func prepareSession(cfg Config, s Session) (Session, bool) {
 	if len(s.Prompts) == 0 || s.Cwd == homeDir() || underAny(s.Cwd, cfg.Exclude) || inTempDir(s.Cwd) {
 		return s, false
 	}
+	if s.Cwd == "" {
+		s.Loose = true
+		return s, true
+	}
 	s.Project = repoOf(s.Cwd).Project
 	if repoOf(s.Cwd).Root == "" {
 		if r, ok := repoOfFiles(s); ok {
+			s.Project, s.Repo = r.Project, r.Root
+		} else if r, ok := movedRepo(cfg, s.Cwd); ok {
 			s.Project, s.Repo = r.Project, r.Root
 		} else {
 			s.Loose = true
@@ -308,6 +315,70 @@ func prepareRun(cfg Config, r Run, cwd string) (Run, bool) {
 	return r, true
 }
 
+var slashRe = regexp.MustCompile(`^/[a-zA-Z][\w:.-]*(\s|$)`)
+
+// typedHistory reads the prompts of sessions whose own file is gone. Claude
+// Code deletes a session's file after a month by default, but keeps a line for
+// everything typed at its prompt.
+func typedHistory(cfg Config, files []string, have []Session, from, to time.Time) []Session {
+	f, err := os.Open(filepath.Join(claudeDir(cfg), "history.jsonl"))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	kept := map[string]bool{}
+	for _, p := range files {
+		kept[strings.TrimSuffix(filepath.Base(p), ".jsonl")] = true
+	}
+	// A resumed session can carry earlier prompts over into a new file.
+	typed := map[string][]time.Time{}
+	for _, s := range have {
+		for _, p := range s.Prompts {
+			typed[p.Text] = append(typed[p.Text], p.Time)
+		}
+	}
+	sessions := map[string]*Session{}
+	var order []string
+	r := bufio.NewReaderSize(f, 256*1024)
+	for {
+		line, err := r.ReadBytes('\n')
+		var rec struct {
+			Display   string `json:"display"`
+			Timestamp int64  `json:"timestamp"`
+			Project   string `json:"project"`
+			SessionID string `json:"sessionId"`
+		}
+		if len(line) > 0 && json.Unmarshal(line, &rec) == nil && !kept[rec.SessionID] {
+			t := time.UnixMilli(rec.Timestamp)
+			text := cleanPrompt(rec.Display, cfg.PromptChars)
+			known := slices.ContainsFunc(typed[text], func(o time.Time) bool { return o.Sub(t).Abs() < 10*time.Second })
+			if !t.Before(from) && t.Before(to) && text != "" && !known && !slashRe.MatchString(text) && !strings.HasPrefix(text, "!") {
+				id := rec.SessionID
+				if id == "" { // written by an old version
+					id = "typed:" + t.Format(dateFmt) + ":" + rec.Project
+				}
+				s := sessions[id]
+				if s == nil {
+					s = &Session{ID: id, Cwd: rec.Project}
+					sessions[id] = s
+					order = append(order, id)
+				}
+				s.Prompts = append(s.Prompts, Prompt{Time: t, Text: text})
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	var out []Session
+	for _, id := range order {
+		if s, keep := prepareSession(cfg, *sessions[id]); keep {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func collectClaude(cfg Config, from, to time.Time) ([]Session, SourceStatus) {
 	if cfg.disabled("claude") {
 		return nil, SourceStatus{State: "skipped", Detail: "disabled in config"}
@@ -331,6 +402,7 @@ func collectClaude(cfg Config, from, to time.Time) ([]Session, SourceStatus) {
 		}
 		out = append(out, s)
 	}
+	out = append(out, typedHistory(cfg, files, out, from, to)...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Prompts[0].Time.Before(out[j].Prompts[0].Time) })
 	return out, SourceStatus{State: "ok", Count: len(out)}
 }
@@ -568,6 +640,38 @@ func repoOf(dir string) repoInfo {
 	return info
 }
 
+// movedRepo finds where the repository in a folder that is gone went: the only
+// one of that name under the folders Daybook searches.
+func movedRepo(cfg Config, dir string) (repoInfo, bool) {
+	if fileExists(dir) {
+		return repoInfo{}, false
+	}
+	movedMu.Lock()
+	defer movedMu.Unlock()
+	if r, ok := movedCache[dir]; ok {
+		return r, r.Root != ""
+	}
+	var found []string
+	for _, root := range cfg.ScanRoots {
+		for _, r := range findRepos(expandPath(root), cfg.Exclude) {
+			if filepath.Base(r) == filepath.Base(dir) && !contains(found, r) {
+				found = append(found, r)
+			}
+		}
+	}
+	info := repoInfo{}
+	if len(found) == 1 {
+		info = repoOf(found[0])
+	}
+	movedCache[dir] = info
+	return info, info.Root != ""
+}
+
+var (
+	movedMu    sync.Mutex
+	movedCache = map[string]repoInfo{}
+)
+
 // repoOfFiles finds the repository most of a session's edited files are in.
 // A session started from a parent folder (~/Code, say) and working inside one
 // project is filed under that project rather than under the folder's name.
@@ -624,10 +728,10 @@ func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, []Extr
 			continue
 		}
 		seen[r.Common] = true
-		args := []string{"-C", r.Root, "log", "--all", "--no-merges",
+		args := []string{"-C", r.Root, "log", "--all",
 			// --since compares the committer date; widen it a day and filter on the author date below.
 			"--since=" + from.AddDate(0, 0, -1).Format(time.RFC3339),
-			"--pretty=format:%H%x1f%aI%x1f%an%x1f%ae%x1f%s"}
+			"--pretty=format:%H%x1f%aI%x1f%an%x1f%ae%x1f%P%x1f%s"}
 		log, err := runTool(30*time.Second, nil, "git", args...)
 		if err != nil {
 			continue
@@ -635,11 +739,16 @@ func collectGit(cfg Config, dirs []string, from, to time.Time) ([]Commit, []Extr
 		mine := me.with(r.Root)
 		tags = append(tags, versionTags(r, mine, from, to)...)
 		for _, line := range strings.Split(string(log), "\n") {
-			p := strings.SplitN(line, "\x1f", 5)
-			if len(p) != 5 || hashes[p[0]] || !mine.is(p[2], p[3]) {
+			p := strings.SplitN(line, "\x1f", 6)
+			if len(p) != 6 || hashes[p[0]] || !mine.is(p[2], p[3]) {
 				continue
 			}
-			p = []string{p[0], p[1], p[4]}
+			// Bringing a branch up to date is no work of its own; taking in
+			// a pull request is a decision, and often the day's release.
+			if strings.Contains(p[4], " ") && !strings.HasPrefix(p[5], "Merge pull request ") {
+				continue
+			}
+			p = []string{p[0], p[1], p[5]}
 			t, err := time.Parse(time.RFC3339, p[1])
 			if err != nil || t.Before(from) || !t.Before(to) {
 				continue
@@ -958,6 +1067,9 @@ func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	b.Sources["codex"] = st
 	b.Sessions = append(b.Sessions, codex...)
 	b.Runs = runs
+	cursor, st := collectCursor(cfg, from, to)
+	b.Sources["cursor"] = st
+	b.Sessions = append(b.Sessions, cursor...)
 	sort.Slice(b.Sessions, func(i, j int) bool { return b.Sessions[i].Prompts[0].Time.Before(b.Sessions[j].Prompts[0].Time) })
 	b.Extras, st = collectExtras(cfg, from, to)
 	b.Sources["extra"] = st
