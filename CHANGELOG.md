@@ -4,6 +4,16 @@ What changed for the people who use Daybook, newest first. Each version has a
 section in Chinese and in English; `scripts/release.sh` puts it at the top of
 the release notes and does not publish a version without one.
 
+## 0.1.25 — 2026-12-24
+
+### 中文
+- “写给这一年”重写了：不再罗列做过的事，而是说出这一年你身上变了什么、擅长什么、有什么老毛病，以及明年可以试的一件事。每个判断都有你自己的话或记录作证。
+- 这封信默认改用 Claude Opus 来写；用不了时会退回写总结的模型。你自己设置过 `review_cmd` 的话，仍用你的。
+
+### English
+- The letter about a year is rethought: instead of listing what you did, it says what changed in you, what you are good at, what keeps getting in your way, and one thing to try next year, each with your own words or records as proof.
+- It is written by Claude Opus by default, and by the model for reviews where that is not available. A `review_cmd` of your own is still used.
+
 ## 0.1.24 — 2026-12-24
 
 ### 中文

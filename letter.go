@@ -312,52 +312,138 @@ func yearLog(cfg Config, p Period, limit int) string {
 	return b.String()
 }
 
-func letterPrompt(cfg Config, p Period, moments []Moment, material, log, note string) string {
+// A change in how someone talks and when they work is what they cannot see
+// from inside the year. These are counted, so that the letter can rest on it.
+var habitWords = []struct {
+	name string
+	re   *regexp.Regexp
+}{
+	{"say what they themselves think or feel (我觉得, I think)", regexp.MustCompile(`(?i)觉得|感觉|\bi (think|feel)\b`)},
+	{"mention users or other people using it", regexp.MustCompile(`(?i)用户|别人|其他人|\busers?\b|other people`)},
+	{"ask to commit, publish or release", regexp.MustCompile(`(?i)发布|发版|提交|推送|\b(publish|release|commit|push|ship)\b`)},
+	{"thank or praise", regexp.MustCompile(`(?i)谢谢|很好|非常好|厉害|太好|喜欢|\b(thanks|thank you|great|love)\b`)},
+	{"ask a question", regexp.MustCompile(`[?？]|吗|为什么`)},
+}
+
+// yearHabits compares the quarters: how the user talked, and when they worked.
+func yearHabits(cfg Config, p Period) string {
+	type quarter struct {
+		typed, night, commits, weekend int
+		words                          []int
+	}
+	var qs [4]quarter
+	seen := map[string]bool{}
+	for _, date := range listDays() {
+		if date < p.From || date > p.To {
+			continue
+		}
+		for _, b := range cfg.applyNames(readRecords(date, cfg.Host)) {
+			for _, c := range b.Commits {
+				if seen[c.Hash] || underAny(c.Repo, cfg.Exclude) {
+					continue
+				}
+				seen[c.Hash] = true
+				t := c.Time.In(time.Local)
+				q := &qs[(t.Month()-1)/3]
+				q.commits++
+				if d := t.Weekday(); d == time.Saturday || d == time.Sunday {
+					q.weekend++
+				}
+			}
+			for _, x := range b.Sessions {
+				if underAny(x.Cwd, cfg.Exclude) {
+					continue
+				}
+				for _, l := range x.Prompts {
+					t := l.Time.In(time.Local)
+					q := &qs[(t.Month()-1)/3]
+					if q.words == nil {
+						q.words = make([]int, len(habitWords))
+					}
+					q.typed++
+					if h := t.Hour(); h >= 21 || h < 4 {
+						q.night++
+					}
+					for i, w := range habitWords {
+						if w.re.MatchString(l.Text) {
+							q.words[i]++
+						}
+					}
+				}
+			}
+		}
+	}
+	var out strings.Builder
+	for i, q := range qs {
+		if q.typed >= 50 { // fewer say nothing about a habit
+			fmt.Fprintf(&out, "- Q%d, of %d lines typed: %d between 21:00 and 04:00", i+1, q.typed, q.night)
+			for k, w := range habitWords {
+				fmt.Fprintf(&out, "; %d %s", q.words[k], w.name)
+			}
+			out.WriteString(".\n")
+		}
+		if q.commits >= 50 {
+			fmt.Fprintf(&out, "- Q%d, of %d commits: %d on a weekend.\n", i+1, q.commits, q.weekend)
+		}
+	}
+	return out.String()
+}
+
+func letterPrompt(cfg Config, p Period, moments []Moment, habits, material, log, note string) string {
 	var facts strings.Builder
 	for _, m := range moments {
 		facts.WriteString("- " + m.sentence() + "\n")
 	}
 	when := "The year is over."
 	if today := time.Now().Format(dateFmt); today <= p.To {
-		when = "Today is " + today + "; the year is not over yet, so do not close it."
+		when = "Today is " + today + "; the year is nearly but not quite over."
 	}
 	own := ""
 	if note != "" {
 		own = `
-What the user told you themselves. This matters more than anything on record: build the letter around it, in your own words, and let the records stand beside it. Feelings and reasons may come only from here, or from the user's own typed words:
+What the user told you themselves. It matters more than anything on record; build the letter around it:
 """
 ` + note + `
 """
 `
 	}
-	return internalMarker + ` Write a letter to the user about their year ` + p.Name + `, from what is on record below. ` + when + `
+	return internalMarker + ` Write a letter to the user about their year ` + p.Name + `. ` + when + ` You have read everything on record below. Now tell them what you see.
 
-It should make them see their own year whole, and recognise themselves in it: what the days really went into, where the year turned, what they kept coming back to. It should sound like a friend who was there and remembers, talking quietly across a table.
+The reader lived this year. A list of what they did is worthless to them: they know. The letter is worth reading only if it tells them something true about themselves that they had not put into words. So do not report; say what you think, warmly and straight, like a close friend who watched the whole year and is not afraid to have an opinion.
 
-How to get there:
-- First find the shape of the year. The facts name its chapters: the projects that took the most days, when each began and when it was last touched. The letter follows that shape from the first month to now, and gives a chapter room in proportion to its days. The longest stretch of work comes first in importance, however ordinary it looks; a letter that skips it to tell curiosities has failed. Curiosities are seasoning, two or three at most.
-- Tell ordinary work by what it was for and by how it went, not by its features: letters that had to reach someone, paperwork a machine learned to sort, a website that kept changing under you, the same small thing mended three times in one afternoon. The log shows that; look in it for repetition, for a thing put in and taken out within the hour, for what was returned to week after week.
-- Where the year turns, say plainly what stopped and what came next, with the dates on record, and stop there. Look for the reason in the "typed" lines of the whole year: people mention a job left or begun, a move, an illness or a journey months later and in passing, in a CV or a plan. If the user wrote it down with its date, it is the hinge of the year: put it in the month it happened, in one plain sentence, without the company's name. If nothing says why, leave the gap open. Never explain, soften or congratulate. Work that must have gone on and is not on record can be named as missing from here.
-- Leave air. A paragraph stays with one thing and gives it two or three details, not seven; what does not fit is left out rather than listed. Vary the sentences: some very short. It should read aloud well.
-- Once or twice, give the reader a short sentence of their own back, exactly as they typed it, in quotation marks: one where they can hear themselves, a doubt, a stubborn question, a joke. Only from "typed" lines, only words that are clearly theirs and not pasted, and never an ordinary instruction. Say what it was about, so that the sentence makes sense.
-- Let things far apart in the year answer each other once: something from January beside something from December.
+Before writing, work out for yourself (do not write this part down):
+1. What is the one thing that really changed in this person between January and now? Not which project: how they work, what they care about, who they do it for. Compare the quarters below and read the "typed" lines side by side.
+2. What are they unusually good at, or stubborn about, that shows again and again in unrelated projects?
+3. What did it cost, or what do they keep doing that does not serve them? Things started in a burst and left, the same complaint coming back, what they put off.
+4. What is the question this year leaves them with?
+
+Then write:
+- Open with the change, as a claim, in the first two sentences. No date, no scene-setting.
+- Make the reader believe it: the before and the after, each with one concrete moment or their own words. If they changed or lost a job, moved or were ill, and wrote that down themselves, that is the hinge; say it plainly and say what you see on either side of it.
+- Then what they are good at, said outright, with the proof from at least two different places. Real recognition, the kind that could only be about them.
+- Then the uncomfortable one, honest and kind, also with proof.
+- End with what you would want them to take into next year: one specific suggestion or question that follows from this letter and that they could act on. Then one last short sentence.
 
 Rules:
-- ` + languageRule(cfg) + ` Address the reader directly (你 in Chinese).
-- 600 to 900 characters in Chinese, 350 to 550 words in other languages; five to eight short paragraphs of plain prose. No title, headings, lists, tables, emoji, backticks or signature.
-- Everyday words. Say what a project is the way you would to someone who does not program; a project's own name only where it helps. No library names, protocols, acronyms or version numbers. Dates only for the days that matter. At most five other numbers, each one chosen because it says something.
-- Leave out every sentence that could be written to anybody ("you worked hard", "thank you for not giving up", "the best is yet to come"). Do not praise, judge, sum up or explain what something means. No sentence of the kind "it was not X but Y". Let what happened speak.
-- Do not glorify long hours. A late night gets half a sentence in passing, or nothing.
-- Never speak about the letter, these rules, or what you chose to mention.
-- You know only what is written below. Never add a feeling, thought, motive, conversation or scene, neither the reader's nor your own, unless the user said it. Something personal in the log, such as a plan or a worry, may be mentioned the way it stands there, without drawing anything from it. Do not say that something was a job, a dismissal, a holiday or spare time, or connect it with an employer, unless the user did. Never call something the first, the last or the only one unless a fact below does.
-- A stretch with nothing on record means only that nothing was recorded.
-- Names of clients, colleagues, companies and people, the content of legal cases, and security problems stay out; the work itself does not. "Legal paperwork" is fine.
-- End on something particular that is still open or still going on, in a sentence or two, without a moral.
+- ` + languageRule(cfg) + ` Address the reader directly (你 in Chinese); you may say "I think" (我觉得).
+- 700 to 1100 characters in Chinese, 450 to 700 words in other languages; six to nine short paragraphs of plain prose, no headings, lists, emoji, backticks or signature.
+- Every claim about them needs something on record behind it, and the letter shows it. Interpreting is your job; inventing is not: no made-up events, scenes, conversations or reasons. When you read something into the facts, let it sound like your reading ("我猜", "看起来"), once or twice, not in every sentence.
+- One idea per paragraph, with one or two details. Leave out every project and fact that does not serve an idea; most of the year will not be mentioned, and that is right.
+- Quote two to four short sentences of theirs, exactly, from "typed" lines that are clearly their own words and not pasted. Choose the ones where a person can be heard, and use each to show something.
+- Numbers only where the number itself is the surprise, three at most, said the way one would say it aloud ("五百句话里，只有六句").
+- No sentence that would fit anybody ("you worked hard", "never gave up", "the best is yet to come"), no coaching tone, no "it was not X but Y", no glorifying of late nights.
+- Everyday words: no library names, protocols, acronyms or version numbers. Projects by what they are, with the name only where it helps.
+- Leave out names of clients, employers, colleagues and people, legal case content, security problems, and anything about immigration, taxes, money troubles or health unless the user's own note brings it up.
+- Never speak about the letter, the records or these rules; say "you", not "the log shows".
 
-The tone, from a letter to somebody else about other things:
-"整个春天你都在修那张排班表。三月九号改好了，十号又改，到四月，提交里已经有七条写着「排班」。它要管三十个人的早班和晚班，所以每次出错都有人等着。五月二十号之后，你没再动过它。
-六月你给厨房的灯写了个开关，提交信息是「应该可以了」。第二天又有一条：「这次真的可以了」。"
+The voice, from a letter to somebody else about other things:
+"今年你最大的变化，是开始敢把东西给别人看了。
+春天你写了三十几篇，全锁在一个叫「先放着」的文件夹里。朋友问起，你说「还不行，等我改完」。八月你把第一篇发出去，凌晨改了两个错字，然后又发了第二篇。
+我觉得你一直低估了一件事：你很会听人说话。你最好的几篇，开头都是别人的一句抱怨。
+但你也总在快写完的时候去开新的一篇。十一篇停在最后一段。那一段往往是你得说出自己怎么想的地方。"
 ` + own + `
+How the year shifted, counted from the records:
+` + habits + `
 Facts, computed from the records (local time):
 ` + facts.String() + `
 What the year was about:
@@ -367,6 +453,26 @@ The log. "commit" is a commit message; "typed" is what the user typed to a codin
 }
 
 var headingLine = regexp.MustCompile(`(?m)^#{1,6} .*\n*`)
+
+// letterCmd is the model for the letter. Seeing what changed in a person takes
+// the strongest one, and it runs a few times a year; a command the user chose
+// for reviews themselves is respected.
+func letterCmd(cfg Config) string {
+	if cfg.ReviewCmd == defaultReviewCmd {
+		return strings.Replace(defaultReviewCmd, "--model sonnet", "--model opus", 1)
+	}
+	return cfg.ReviewCmd
+}
+
+func writeAsLetter(cfg Config, prompt string) (string, error) {
+	strong := cfg
+	strong.ReviewCmd = letterCmd(cfg)
+	text, err := review(strong, prompt)
+	if err != nil && strong.ReviewCmd != cfg.ReviewCmd {
+		return review(cfg, prompt) // not every plan has the stronger model
+	}
+	return text, err
+}
 
 // buildLetter writes a year's letter. An existing one is kept unless force. The
 // user's own note, if there is one, is what it is built around.
@@ -381,7 +487,7 @@ func buildLetter(cfg Config, p Period, force bool) (map[string]any, error) {
 	if n == 0 || len(moments) == 0 {
 		return nil, fail("daybook build --from "+p.From+" --to "+p.To, "there is not enough on record for %s to write about.", p.Name)
 	}
-	text, err := review(cfg, letterPrompt(cfg, p, moments, material, yearLog(cfg, p, 140000), letterNote(p.Name)))
+	text, err := writeAsLetter(cfg, letterPrompt(cfg, p, moments, yearHabits(cfg, p), material, yearLog(cfg, p, 140000), letterNote(p.Name)))
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +507,7 @@ func buildLetter(cfg Config, p Period, force bool) (map[string]any, error) {
 func letterCommand() *Cmd {
 	return &Cmd{
 		Path:    []string{"summary", "letter"},
-		Summary: "Print or write the letter about a year: short, personal, made only of things that happened.",
+		Summary: "Print or write the letter about a year: what changed in you, what you are good at, and what to take along, with the proof.",
 		Discussion: "Besides the review, which is for looking things up. With no option the letter is printed. --write has the model write it, one call, " +
 			"from moments computed from the records (first commits, the busiest day, the longest run) and the year's reviews; build the quarters first for the best result. " +
 			"It stays on this machine. `daybook history letter:<year>` lists its versions.",

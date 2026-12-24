@@ -605,7 +605,7 @@ const EN = {
   '其中会议 {0}': 'meetings {0}', '上周 {0}': 'last week {0}',
   '本周还没有统计到活动。': 'No activity yet this week.', '另有 {0} 个项目': '{0} more projects',
   '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
-  '一封短信，只写这一年真实发生过的事。只存在这台电脑上。': 'A short letter made only of things that happened this year. It stays on this computer.',
+  '一封短信，说说这一年你变了什么。写好后只存在这台电脑上。': 'A short letter about what changed in you this year. It is kept on this computer only.',
   '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
   '会按这一年的记录重新写，旧的留在修改记录里。': 'It is written again from the year\'s records; the current one stays in its history.',
   '有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。': 'Is there something no record has that belongs in it? A sentence or two is enough, or leave it empty.',
@@ -1495,7 +1495,7 @@ function letterBlock(s) {
   const l = state.letter;
   if (!l || (!l.exists && !s.reports)) return '';
   let body;
-  const ask = again => `<p class="help">${again ? L('会按这一年的记录重新写，旧的留在修改记录里。') : L('一封短信，只写这一年真实发生过的事。只存在这台电脑上。')}</p>
+  const ask = again => `<p class="help">${again ? L('会按这一年的记录重新写，旧的留在修改记录里。') : L('一封短信，说说这一年你变了什么。写好后只存在这台电脑上。')}</p>
       <label class="help" for="letter-note">${L('有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。')}</label>
       <textarea class="editor note" id="letter-note" maxlength="4000" placeholder="${L('比如：这一年最难的一件事，一个决定，或者一个人。')}">${esc(l.note || '')}</textarea>
       <div class="bar"><button class="btn primary" data-act="letter-write">${again ? L('重写') : L('写一封')}</button>${again ? `<button class="btn" data-act="letter-cancel">${L('取消')}</button>` : ''}</div>`;

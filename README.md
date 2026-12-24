@@ -107,8 +107,8 @@ what the last report left open, today so far, this week against the same days
 last week, and the latest reports. It calls no model.
 
 Under Reviews, a month, a quarter or a year is written up when you ask for it.
-A year can also have a letter: a short, personal one, made only of things that
-happened, with the moments behind it (`daybook summary letter 2026 --write`).
+A year can also have a letter: a short, personal one about what changed in you
+and what to take along, with the moments behind it (`daybook summary letter 2026 --write`).
 What matters most may be on no record; `--note` adds it in your own words.
 
 ## Chat on the page
