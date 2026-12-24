@@ -615,7 +615,7 @@ const EN = {
   '自己会写的工作日志': 'A work journal that writes itself', '长按图片可以保存或拷贝。': 'Press and hold the picture to save or copy it.',
   '写给这一年': 'A letter about this year', '写一封': 'Write it', '重写': 'Write again',
   '一封写给你的信，讲讲你这一年。写好后只存在这台电脑上。': 'A letter to you about your year. It is kept on this computer only.',
-  '正在写，大约需要一分钟…': 'Writing; this takes about a minute…', '写好了': 'Done',
+  '正在写。好好写一封要几分钟，可以先去做别的，写好后会出现在这里。': 'Writing. A good letter takes a few minutes; do something else meanwhile, it will appear here.', '写好了': 'Done',
   '会按这一年的记录重新写，旧的留在修改记录里。': 'It is written again from the year\'s records; the current one stays in its history.',
   '有什么是记录里没有、但你想写进去的？一两句就好，也可以不写。': 'Is there something no record has that belongs in it? A sentence or two is enough, or leave it empty.',
   '比如：这一年最难的一件事，一个决定，或者一个人。': 'For example: the hardest thing this year, a decision, or a person.', '到 {0}': 'until {0}',
@@ -1624,11 +1624,12 @@ async function writeLetter() {
   const name = state.summary.period.name, force = state.letter.exists, note = $('#letter-note').value;
   state.letter.note = note;
   document.querySelectorAll('#view .btn').forEach(b => b.disabled = true);
-  toast(L('正在写，大约需要一分钟…'));
+  $('#view .letter .bar').insertAdjacentHTML('afterend', `<p class="help" id="letter-wait">${L('正在写。好好写一封要几分钟，可以先去做别的，写好后会出现在这里。')}</p>`);
   try { await api('POST', `/api/letter/${encodeURIComponent(name)}/build`, { force, note }); toast(L('写好了')); }
   catch (e) {
     toast(L('失败：') + e.message);
     document.querySelectorAll('#view .btn').forEach(b => b.disabled = false);
+    $('#letter-wait')?.remove();
     return;
   }
   state.editing = false;

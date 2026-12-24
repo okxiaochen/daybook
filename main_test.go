@@ -1842,7 +1842,7 @@ func TestYearLetter(t *testing.T) {
 			t.Errorf("the prompt lacks %q", want)
 		}
 	}
-	if strings.Contains(string(p), "what changed") || len(strings.SplitN(string(p), "You have read my whole year.", 2)[1]) > 400 {
+	if strings.Contains(string(p), "what changed") || len(strings.SplitN(string(p), "You have read my whole year.", 2)[1]) > 800 {
 		t.Error("the letter is told how to be written again; it is asked for in a few plain sentences")
 	}
 	if strings.Contains(string(p), "hush") || strings.Contains(string(p), "app: worked on for") {
@@ -2315,19 +2315,22 @@ func TestOnlyMergedPullRequestsCountAsMerges(t *testing.T) {
 func TestLetterModel(t *testing.T) {
 	cfg := sandbox(t)
 	cfg.ReviewCmd = defaultReviewCmd
-	if c := letterCmd(cfg); !strings.Contains(c, "--model opus") {
+	if c := letterCmds(cfg); len(c) != 3 || !strings.Contains(c[0], "--model fable --effort high") || !strings.Contains(c[1], "--model opus --effort high") || c[2] != defaultReviewCmd {
 		t.Errorf("the default: %q", c)
 	}
 	cfg.ReviewCmd = "my-model --x"
-	if letterCmd(cfg) != "my-model --x" {
+	if c := letterCmds(cfg); len(c) != 1 || c[0] != "my-model --x" {
 		t.Error("the user's own command is replaced")
 	}
-	// Where the stronger model is refused, the usual one writes it.
+	// Where a stronger model is refused, the next one writes it.
 	bin := t.TempDir()
-	_ = os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ncat >/dev/null\ncase \"$*\" in *opus*) echo no >&2; exit 1;; esac\necho from sonnet\n"), 0o755)
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	cfg.ReviewCmd = defaultReviewCmd
-	if out, err := writeAsLetter(cfg, "hi"); err != nil || !strings.Contains(out, "from sonnet") {
-		t.Errorf("fallback: %q %v", out, err)
+	for refused, want := range map[string]string{"*fable*": "from --model opus", "*fable*|*opus*": "from --model sonnet", "*": "no"} {
+		_ = os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ncat >/dev/null\ncase \"$*\" in "+refused+") echo no >&2; exit 1;; esac\necho \"from $2 $3\"\n"), 0o755)
+		out, err := writeAsLetter(cfg, "hi")
+		if (want == "no") != (err != nil) || (err == nil && !strings.Contains(out, want)) {
+			t.Errorf("with %s refused: %q %v", refused, out, err)
+		}
 	}
 }

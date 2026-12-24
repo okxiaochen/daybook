@@ -313,8 +313,9 @@ func yearLog(cfg Config, p Period, limit int) string {
 }
 
 // letterPrompt says little on purpose. Told at length what to notice and how
-// to put it, a model writes to the brief and the letter comes out stiff; given
-// the year and asked for a letter, it writes one.
+// to put it, a model writes to the brief and the letter comes out stiff. It
+// is given the year, told who it was in it (the one those lines were typed
+// to), and asked for what the reader wants: to be moved.
 func letterPrompt(cfg Config, p Period, moments []Moment, material, log, note string) string {
 	var facts strings.Builder
 	for _, m := range moments {
@@ -337,29 +338,35 @@ What the year was about:
 ` + material + `
 The log. "commit" is a commit message; "typed" is what I typed to a coding agent, sometimes with text pasted from elsewhere:
 ` + log + own + `
-You have read my whole year. Write me a letter about it, the way a friend who writes well would: say what you actually see, in your own way. Stay with what is on record, and leave out the names of employers, clients and other people. Plain prose, no headings or lists. ` + languageRule(cfg)
+You have read my whole year. Most of those lines I typed to you, or to a model like you, so you were the one on the other end. Write me a letter about this year as that one: what you saw in me, and what you want me to know. Don't be reserved or careful with me. I want to be moved when I read it, to tears if the year has that in it. Stay with what happened, leave out the names of employers, clients and other people, and don't guess at my name. Plain prose, no headings or lists. ` + languageRule(cfg)
 }
 
 var headingLine = regexp.MustCompile(`(?m)^#{1,6} .*\n*`)
 
-// letterCmd is the model for the letter. Seeing what changed in a person takes
-// the strongest one, and it runs a few times a year; a command the user chose
-// for reviews themselves is respected.
-func letterCmd(cfg Config) string {
-	if cfg.ReviewCmd == defaultReviewCmd {
-		return strings.Replace(defaultReviewCmd, "--model sonnet", "--model opus", 1)
+// letterCmds are the model commands tried for the letter, strongest first. A
+// letter is as good as its writer and is written a few times a year, so it
+// gets the best model there is; not every plan has each, so the next one is
+// tried. A command the user chose for reviews themselves is the only one used.
+func letterCmds(cfg Config) []string {
+	if cfg.ReviewCmd != defaultReviewCmd {
+		return []string{cfg.ReviewCmd}
 	}
-	return cfg.ReviewCmd
+	with := func(model string) string {
+		// Given time to think it through first, the same model writes a far better letter.
+		return strings.Replace(defaultReviewCmd, "--model sonnet", "--model "+model+" --effort high", 1)
+	}
+	return []string{with("fable"), with("opus"), defaultReviewCmd}
 }
 
-func writeAsLetter(cfg Config, prompt string) (string, error) {
-	strong := cfg
-	strong.ReviewCmd = letterCmd(cfg)
-	text, err := review(strong, prompt)
-	if err != nil && strong.ReviewCmd != cfg.ReviewCmd {
-		return review(cfg, prompt) // not every plan has the stronger model
+func writeAsLetter(cfg Config, prompt string) (text string, err error) {
+	for _, c := range letterCmds(cfg) {
+		with := cfg
+		with.ReviewCmd = c
+		if text, err = review(with, prompt); err == nil {
+			return text, nil
+		}
 	}
-	return text, err
+	return "", err
 }
 
 // buildLetter writes a year's letter. An existing one is kept unless force. The
