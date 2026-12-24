@@ -5,6 +5,8 @@
 #   scripts/release.sh 0.2.0 --publish  also tag v0.2.0, push it, and create
 #                                       the GitHub release with the files
 #
+# The version needs a section in CHANGELOG.md, which opens the release notes.
+#
 # Needs the signing key made by `swift scripts/sign-release.swift keygen`
 # (~/.config/daybook/release-key), and for --publish a clean, pushed tree and
 # a logged-in `gh`. Installed copies find the release through GitHub's
@@ -21,7 +23,11 @@ esac
 cd "$(dirname "$0")/.."
 out="build/release/$version"
 
+# The changelog section of this version, without its heading.
+changes=$(awk -v v="$version" '/^## /{on=($2==v); next} /^Earlier versions are/{on=0} on' CHANGELOG.md)
+
 if [ "$publish" = "--publish" ]; then
+  [ -n "$(printf %s "$changes" | tr -d '[:space:]')" ] || { echo "CHANGELOG.md has no section for $version; write it first." >&2; exit 1; }
   [ -z "$(git status --porcelain)" ] || { echo "Commit or stash your changes first." >&2; exit 1; }
   if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
     echo "Tag v$version already exists." >&2; exit 1
@@ -49,5 +55,5 @@ fi
 git tag -a "v$version" -m "Daybook $version"
 git push origin "v$version"
 # shellcheck disable=SC2086
-gh release create "v$version" $files install.sh --title "Daybook $version" --generate-notes
+gh release create "v$version" $files install.sh --title "Daybook $version" --notes "$changes" --generate-notes
 echo "Published v$version."
