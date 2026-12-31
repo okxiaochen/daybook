@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -268,6 +269,25 @@ func (c Config) oldNames(name string) []string {
 	return out
 }
 
+// bracketedHeading is a heading with a few words in brackets at its end:
+// "个人主页（my-site）", "my-site (personal site)".
+var bracketedHeading = regexp.MustCompile(`^(.+?)\s*[（(]([^（()）]+)[)）]$`)
+
+// headingIs reports whether a report's heading names the project. The
+// heading is a model's text: asked for the name alone, it sometimes explains
+// the project next to it, in brackets, and the name is then either part.
+// "name @host" is the same project on another machine. The page reads a
+// heading the same way (headingProject in web/index.html).
+func headingIs(heading, name string) bool {
+	heading, _, _ = strings.Cut(heading, " @")
+	heading = strings.TrimSpace(heading)
+	if strings.EqualFold(heading, name) {
+		return true
+	}
+	m := bracketedHeading.FindStringSubmatch(heading)
+	return m != nil && (strings.EqualFold(strings.TrimSpace(m[1]), name) || strings.EqualFold(strings.TrimSpace(m[2]), name))
+}
+
 // projectLines returns what a report says under a project's headings.
 func projectLines(report string, names ...string) []string {
 	lines := []string{}
@@ -275,11 +295,9 @@ func projectLines(report string, names ...string) []string {
 	for _, line := range strings.Split(report, "\n") {
 		if strings.HasPrefix(line, "#") {
 			heading := strings.TrimSpace(strings.TrimLeft(line, "#"))
-			// "name @host" is the same project on another machine.
-			heading, _, _ = strings.Cut(heading, " @")
 			inside = false
 			for _, name := range names {
-				if strings.HasPrefix(line, "### ") && strings.EqualFold(strings.TrimSpace(heading), name) {
+				if strings.HasPrefix(line, "### ") && headingIs(heading, name) {
 					inside = true
 				}
 			}

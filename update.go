@@ -334,10 +334,25 @@ func swapDir(old, fresh, backup string) error {
 var postInstall = func(in install, bin string) {
 	_, _ = runTool(2*time.Minute, nil, bin, "init", "--json")
 	if in.Kind == "app" {
-		_, _ = runTool(10*time.Second, nil, "pkill", "-f", filepath.Join(in.Target, "Contents", "MacOS", "Daybook"))
-		time.Sleep(500 * time.Millisecond)
-		_, _ = runTool(20*time.Second, nil, "open", in.Target)
+		reopenApp(in.Target)
 	}
+}
+
+// lsregister is the tool that tells Launch Services about an application.
+const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+// reopenApp brings the menu bar app back as the version just put in place.
+// The new bundle sits at the old one's path, and macOS goes by what it
+// remembers of that path: left alone, Spotlight and other lists of apps can
+// show the blank placeholder icon for it. So the bundle is given a new
+// modification time and registered again before it is opened.
+func reopenApp(target string) {
+	now := time.Now()
+	_ = os.Chtimes(target, now, now)
+	_, _ = runTool(20*time.Second, nil, lsregister, "-f", target)
+	_, _ = runTool(10*time.Second, nil, "pkill", "-f", filepath.Join(target, "Contents", "MacOS", "Daybook"))
+	time.Sleep(500 * time.Millisecond)
+	_, _ = runTool(20*time.Second, nil, "open", target)
 }
 
 // applyUpdate downloads, verifies and installs the newest release, and starts
@@ -379,9 +394,7 @@ func installUpdate(cfg Config) (map[string]any, func(), error) {
 // becomes the new version in place.
 var restartApart = func(in install, bin string) {
 	if in.Kind == "app" {
-		_, _ = runTool(10*time.Second, nil, "pkill", "-f", filepath.Join(in.Target, "Contents", "MacOS", "Daybook"))
-		time.Sleep(500 * time.Millisecond)
-		_, _ = runTool(20*time.Second, nil, "open", in.Target)
+		reopenApp(in.Target)
 	}
 	if !pusherInstalled() {
 		_, _ = runTool(2*time.Minute, nil, bin, "init", "--json")

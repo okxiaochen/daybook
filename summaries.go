@@ -246,6 +246,7 @@ var ownHeadings = map[string]int{"year": 6, "quarter": 5, "month": 4}
 // withoutOpenItems drops a report's open-items section: what was open on one
 // day is noise months later, and the later reports say what became of it.
 func withoutOpenItems(report string) string {
+	report = tidyMarker(report)
 	if i := strings.Index(report, openMarker); i >= 0 {
 		rest := report[i+len(openMarker):]
 		// Cut from the marker to the next section after the one it labels.

@@ -176,6 +176,9 @@ type State struct {
 	// CaughtUp is when the last `daybook run` that finished without a failure
 	// started: every report time up to then is taken care of.
 	CaughtUp time.Time `json:"caughtUp"`
+	// Closed is the last day a run brought up to date after the day was over:
+	// what came in after its last report time is in its report.
+	Closed string `json:"closed,omitempty"`
 	// LastBuildError is the most recent failure to write a report, kept so
 	// doctor can show a problem that happened during an unattended run.
 	LastBuildError string `json:"lastBuildError,omitempty"`

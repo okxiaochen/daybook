@@ -882,6 +882,34 @@ func pusherInstalled() bool {
 	return fileExists(filepath.Join(dir, labelPush+".plist"))
 }
 
+// serveInstalled reports whether something keeps the page's server running
+// here.
+func serveInstalled() bool {
+	if runtime.GOOS != "darwin" {
+		dir, _ := systemdDir()
+		return fileExists(filepath.Join(dir, unitServe))
+	}
+	dir, _ := launchDir()
+	return fileExists(filepath.Join(dir, labelServe+".plist"))
+}
+
+// restartKept starts again what is kept running on a machine that sends to a
+// hub, so that after an update it is the new version that runs: the sender,
+// and the page's server where there is one. A machine that was a hub before
+// it joined keeps its page, and an update used to leave that page on the old
+// version until the next login. It returns what could not be restarted.
+func restartKept(cfg Config) (warnings []string) {
+	if err := installPusher(); err != nil {
+		warnings = append(warnings, "sending not restarted: "+err.Error())
+	}
+	if serveInstalled() {
+		if err := installSchedule(cfg, labelServe); err != nil {
+			warnings = append(warnings, "the page's server not restarted: "+err.Error())
+		}
+	}
+	return warnings
+}
+
 // pusherLoaded reports whether the sender that is set up is also running
 // under launchd. Where that cannot be asked (not a Mac, or a sandbox whose
 // launch folder is not the real one) it is taken to be.

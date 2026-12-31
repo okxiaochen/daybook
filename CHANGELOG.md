@@ -79,6 +79,14 @@ the release notes and does not publish a version without one.
 - Fly 上的 hub 可以加大磁盘：`DAYBOOK_DISK_GB=10 deploy/fly.sh <名字>`，第一次部署或以后任何一次都行。数据原地不动，Daybook 自己的文件上限（`attachments_max_mb`）跟着调到同样大小。范围 1 到 500 GB；只能加大，不能再缩小；Fly 按容量收费，不管用没用。脚本会打印每月多少钱。
 - Fly 上的 hub 可以用自己的域名：`DAYBOOK_DOMAIN=daybook.example.com deploy/fly.sh <名字>`。脚本向 Fly 申请这个域名的证书，让 hub 用它发链接，并打印要在域名服务商那里加的 DNS 记录。要在创建通行密钥之前做：通行密钥是跟着域名走的。以后再部署不用重复写，hub 会保持原来的地址。
 - 修复：已经加入 hub 的电脑再运行一次 `daybook join`（比如换成新的地址）时，后台的发送进程可能没能重新启动，launchd 报 `Bootstrap failed: 5: Input/output error`，之后这台电脑就不再往 hub 发东西。现在会等旧的进程退出再启动新的，被拒绝了会再试。安装和更新时重启页面服务也是同样的做法。`daybook doctor` 和菜单栏现在能看出“发送进程装了但没在运行”，并告诉你怎么恢复。
+- 修复：更新之后，Daybook 在“聚焦搜索”等应用列表里可能变成一个白底蓝格子的空白图标。更新是在原位置换掉应用的，macOS 还按它记得的旧样子显示。现在更新完会重新登记应用，图标不会丢。
+- 修复：加入了 hub 的电脑更新之后，本机页面的服务还停在旧版本，要到下次登录才换。现在和发送进程一起重启。
+- 英文界面里带年份的日期改成月在前：`12/20/2026, 02:05`，短的写成 `Dec 20`。中文界面不变（`2026/12/20 02:05`）。某一天的名字仍然是 `2026-12-20`。
+- 一天过完后会自动补写一次日报：过了零点 20 分钟左右，Daybook 把前一天在最后一次生成之后才出现的内容写进那天的日报，傍晚生成之后做的事不会再漏掉。当时电脑关着或睡着就先记着，下次开机时补上；日报由另一台电脑代写的，等那台电脑上线再补。没改过的日报会重写，改过的只在末尾追加；没有新内容就不调用 AI。
+- 日报页面会告诉你它是不是最新的：生成时间后面出现“之后又有 N 条新素材”时，说明这些内容还没写进日报，“更新”按钮会高亮，点一下马上写进去。
+- 合上盖子的电脑再打开后，一分钟内就会把内容发给 hub，不再等到下一个 15 分钟。
+- 修复：AI 有时把项目标题写成“个人主页（my-site）”这样带说明的样子，这个标题就不再链接到项目页，旁边的投入时间不显示，项目页里也少了这一天。现在名字旁边带括号说明的标题照样认得出是哪个项目，同时要求 AI 只写项目名。
+- 修复：有的日报在“未完成事项”上面多出一行 `<!-- open-items -->` 标题。那是 Daybook 用来找到这一节的隐藏标记，AI 偶尔把它写成了标题。现在保存前会改回来，已经存下的日报显示时也不再露出它。
 
 ### English
 - New: briefs. Have an AI file what you will need away from the keyboard (a shopping list, installation steps, return labels) as a brief in Daybook. Open it on your phone, tick its items, download or print its files; Show puts the part meant for a shop assistant on the whole screen in large type. Mark it done or archive it and it is filed under that day, where search still finds it. Briefs appear on the home page and in the sidebar once there is one.
@@ -152,6 +160,14 @@ the release notes and does not publish a version without one.
 - A hub on Fly can be given a larger disk: `DAYBOOK_DISK_GB=10 deploy/fly.sh <name>`, at the first deploy or any later one. The data stays where it is, and Daybook's own limit on files (`attachments_max_mb`) is raised to the same size. From 1 to 500 GB; a volume only grows and cannot be made smaller again; Fly charges for the size, used or not. The script prints what it comes to a month.
 - A hub on Fly can have a name of your own: `DAYBOOK_DOMAIN=daybook.example.com deploy/fly.sh <name>`. The script asks Fly for the name's certificate, has the hub hand out its links there, and prints the records to make at your DNS provider. Do it before making a passkey: a passkey belongs to the name it was made at. Later deploys need not repeat it; the hub keeps the address it has.
 - Fixed: on a machine that had already joined a hub, running `daybook join` again (to move to a new address, say) could leave the background sender not running, with launchd saying `Bootstrap failed: 5: Input/output error`; the machine then sent nothing more. It now waits for the old one to stop before starting the new one, and asks again if refused. Restarting the page's server on install and update works the same way. `daybook doctor` and the menu bar now notice a sender that is set up but not running, and say how to bring it back.
+- Fixed: after an update, Daybook could show as a blank white icon with a blue grid in Spotlight and other lists of apps. An update replaces the app where it is, and macOS went on showing what it remembered of the old one. The app is now registered again after an update, so the icon stays.
+- Fixed: on a machine that had joined a hub, the page's server stayed on the old version after an update, until the next login. It is now started again together with the sender.
+- In English, a date with its year is written month first: `12/20/2026, 02:05`, and a short one `Dec 20`. Chinese is unchanged (`2026/12/20 02:05`). A day is still named `2026-12-20`.
+- A day's report is brought up to date once the day is over: about twenty minutes after midnight, Daybook writes into yesterday's report what turned up after it was last written, so the evening's work after the 18:30 report is no longer left out. With the computer off or asleep at that hour it is done when the computer is next on; where another computer writes the reports, when that one is next online. A report you did not edit is rewritten, one you did gets the additions at its end, and no model is called when nothing is new.
+- A report's page says whether it is current: "N new since" after the time it was written means that much has been gathered and is not in the report yet. "Update" is highlighted then, and writes it in at once.
+- A laptop that was closed sends to its hub within a minute of being opened, instead of at its next quarter of an hour.
+- Fixed: the model sometimes wrote a project's heading with an explanation, as in "Personal site (my-site)". That heading then did not link to the project's page, showed no time beside it, and the project's page missed the day. A heading with words in brackets beside the name is now read as that project, and the model is told to write the name alone.
+- Fixed: some reports showed a heading `<!-- open-items -->` above the open items. It is the hidden mark Daybook finds that section by, and the model sometimes wrote it as a heading. It is now put right before a report is saved, and reports saved with it no longer show it.
 
 ## 0.1.25 — 2026-12-24
 

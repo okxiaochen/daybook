@@ -1021,7 +1021,14 @@ is lost: the records stay on the machine and go with the next push.
 when, no text).
 
 **Reports.** They are written on the hub, from every machine's records, at
-the report times, whether or not any collector is on. The AI command line
+the report times, whether or not any collector is on. A day that is over is
+brought up to date once more, twenty minutes after midnight in the hub's
+time zone: a collector sends every quarter of an hour, so by then the
+evening is on the hub. That run starts from the hub's page server
+(`daybook run --close` is the same by hand), calls no model for a day with
+nothing new, and, like every run, looks `catchup_days` back. A hub that was
+off at that hour does it when it is next on, and a hub that has a device
+write for it waits until that device is online. The AI command line
 is the hub's own (`summarizer_cmd`), or, for a server where nobody is logged
 in to one, a device's: `daybook join … --lend-model` on that machine and
 `daybook config set summarizer_device <name>` on the hub, or "Let it write"

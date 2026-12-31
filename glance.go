@@ -102,12 +102,18 @@ func todayActivity(cfg Config) []ProjectActivity {
 // section, so the section can be found whatever language its heading is in.
 const openMarker = "<!-- open-items -->"
 
+// A model now and then dresses the marker up as a heading or in bold, and it
+// then shows on the page as text. tidyMarker puts it back on a line of its own.
+var dressedMarker = regexp.MustCompile("(?m)^[ \\t]*(?:#{1,6}[ \\t]*)?[*_`]*<!--[ \\t]*open-items[ \\t]*-->[*_`]*[ \\t]*$")
+
+func tidyMarker(report string) string { return dressedMarker.ReplaceAllString(report, openMarker) }
+
 // Reports written before the marker existed are recognised by their heading.
 var openHeadingRe = regexp.MustCompile(`(?i)遗留|未完成|待跟进|待办|未尽|open items|follow[- ]?ups?|unfinished|pending`)
 
 // sections cuts a report into its level-2 sections.
 func sections(report string) (headings []string, bodies [][]string) {
-	for _, line := range strings.Split(report, "\n") {
+	for _, line := range strings.Split(tidyMarker(report), "\n") {
 		if strings.HasPrefix(line, "## ") {
 			headings = append(headings, strings.TrimSpace(line[3:]))
 			bodies = append(bodies, nil)
@@ -120,6 +126,7 @@ func sections(report string) (headings []string, bodies [][]string) {
 
 // openItems returns the bullets of a report's open-items section.
 func openItems(report string) []string {
+	report = tidyMarker(report)
 	target := -1
 	if i := strings.Index(report, openMarker); i >= 0 {
 		report = report[i+len(openMarker):]

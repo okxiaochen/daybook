@@ -200,6 +200,7 @@
   header.day { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   header.day h1 { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
   header.day .meta { color: var(--dim); font-size: 13px; }
+  header.day .meta .behind { color: var(--accent); }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 22px; }
   button.btn, a.btn {
     border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
@@ -721,7 +722,9 @@ const EN = {
   '有未保存的修改，确定离开？': 'You have unsaved changes. Leave anyway?',
   '{0} 个会话': '{0} sessions', '{0} 次提交': '{0} commits', '{0} 个日程': '{0} events',
   '{0} 个完成的任务': '{0} tasks done', '{0} 条补充': '{0} notes',
-  '已手动修改，后续只追加不覆盖': 'edited by hand; later material is appended, never overwritten', '自动生成': 'generated',
+  '已手动修改，后续只追加不覆盖': 'edited by hand; later material is appended, never overwritten', '自动生成': 'generated', '之后又有 {0} 条新素材': '{0} new since',
+  '点“更新”现在写进去；不点的话，这一天过完后会自动补上': 'Press "Update" to write them in now; otherwise they are added by themselves once the day is over',
+  '点“更新”现在写进去；不点的话，下一次运行时会自动补上': 'Press "Update" to write them in now; otherwise they are added at the next run',
   '这一天还没有采集到素材。': 'Nothing has been collected for this day.',
   '素材已采集，还没有生成日报。': 'Material is collected; the report has not been written yet.',
   '这一天还没有日报。': 'There is no report for this day yet.', '采集并生成日报': 'Collect and write the report',
@@ -1223,7 +1226,8 @@ function markdown(src) {
       out.push(html + '</tbody></table></div>');
       continue;
     }
-    if (/^\s*<!--.*-->\s*$/.test(line)) continue;
+    // A comment is never shown, nor one a model dressed up as a heading or in bold.
+    if (/^\s*(#{1,6}\s*)?[*_`]*<!--.*-->[*_`]*\s*$/.test(line)) continue;
     // A quote: the lines that begin with >, read as Markdown of their own.
     if (/^\s*>/.test(line)) {
       flush(); closeLists();
@@ -1344,10 +1348,11 @@ function annotateEffort(root, e) {
   if (!e || !e.projects.length) return;
   const max = Math.max(...e.projects.map(p => p.minutes), 1);
   const used = new Set();
+  const names = new Map(e.projects.filter(p => p.kind === 'work').map(p => [p.project.toLowerCase(), p.project]));
   root.querySelectorAll('.md h3').forEach(h => {
     h.querySelectorAll('.eff').forEach(x => x.remove());
-    const text = headingText(h).toLowerCase();
-    const p = e.projects.find(p => p.kind === 'work' && !used.has(p) && (p.project + (p.host ? ' @' + p.host : '')).toLowerCase() === text);
+    const hit = headingProject(headingText(h), names);
+    const p = hit && e.projects.find(p => p.kind === 'work' && !used.has(p) && p.project === hit.name && (p.host || '').toLowerCase() === hit.host.toLowerCase());
     if (!p) return;
     used.add(p);
     const tag = document.createElement('span');
@@ -1378,7 +1383,7 @@ async function openHistory(doc) {
 function renderHistory() {
   const h = state.hist, box = $('#hist');
   const cur = h.changes.findIndex(c => c.version);
-  const row = (c, i) => `<li class="${h.sel === i ? 'on' : ''}" data-i="${i}"><span class="when">${new Date(c.t).toLocaleString()}</span>
+  const row = (c, i) => `<li class="${h.sel === i ? 'on' : ''}" data-i="${i}"><span class="when">${dateTime(c.t)}</span>
     <span class="who who-${esc(c.by)}">${L(WHO[c.by] || c.by)}</span><span>${L(ACTION[c.action] || c.action)}</span>${i === cur && h.changes[0].action !== 'cleared' ? `<span class="wd">${L('当前')}</span>` : ''}</li>`;
   let view = `<p class="help">${L('点左边的一条，查看那个版本的内容。')}</p>`;
   if (h.sel !== null) {
@@ -1695,6 +1700,9 @@ async function loadHome() {
   if (state.page === 'home' && e) renderHome();
 }
 const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+// A moment with its year: month first in English (12/20/2026, 02:05), year
+// first in Chinese (2026/12/20 02:05). The clock has 24 hours in both.
+const dateTime = t => new Date(t).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : 'en-US', { year: 'numeric', month: '2-digit', day: '2-digit' }) + (LANG === 'zh' ? ' ' : ', ') + hm(t);
 const localDate = t => new Date(t).toLocaleDateString('sv-SE');   // YYYY-MM-DD
 
 function attentionRow(a) {
@@ -1927,10 +1935,25 @@ const themeChip = active => t => {
 // relying on the model to write links; "name @host" counts as the project.
 // A heading's own words, without the time added next to it.
 const headingText = h => [...h.childNodes].filter(n => !(n.classList && n.classList.contains('eff'))).map(n => n.textContent).join('').trim();
+// Which project a heading names, out of `names` (lower case to the name as
+// written): the name itself, or the name with a few words in brackets beside
+// it, which is how a model writes it when it explains the project
+// ("个人主页（my-site）"). "name @host" is the project on that machine.
+// The hub reads a heading the same way (headingIs in projects.go).
+function headingProject(text, names) {
+  const at = text.indexOf(' @');
+  const head = (at < 0 ? text : text.slice(0, at)).trim().toLowerCase();
+  let name = names.get(head);
+  if (!name) {
+    const m = head.match(/^(.+?)\s*[（(]([^（()）]+)[)）]$/);
+    if (m) name = names.get(m[1].trim()) || names.get(m[2].trim());
+  }
+  return name ? { name, host: at < 0 ? '' : text.slice(at + 2).trim() } : null;
+}
 function linkProjects(root) {
   const names = new Map((state.projectNames || []).map(n => [n.toLowerCase(), n]));
   root.querySelectorAll('.md h3').forEach(h => {
-    const name = names.get(headingText(h).split(' @')[0].trim().toLowerCase());
+    const name = (headingProject(headingText(h), names) || {}).name;
     if (!name || h.querySelector('a')) return;
     const a = document.createElement('a');
     a.href = '/project/' + encodeURIComponent(name);
@@ -1947,7 +1970,7 @@ function linkProjects(root) {
 // their items and puts them away, and is where the user corrects one, writes
 // one by hand, or throws one away: no agent can delete.
 const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(1) + ' GB';
-const shortDate = t => new Date(t).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : 'en-GB', { month: 'short', day: 'numeric' });
+const shortDate = t => new Date(t).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' });
 // A deadline in words, and whether it is close enough to stand out.
 function dueText(t) {
   const d = new Date(t), now = new Date();
@@ -2145,7 +2168,7 @@ function renderBrief() {
       <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : '';
   const body = briefBody(b, bsrc, true);
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
-    `<li>${new Date(c.t).toLocaleString()} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
+    `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<header class="day"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
     ${(b.tags || []).length ? `<div class="chips" style="margin:8px 0 0">${b.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join('')}</div>` : ''}
     ${body.cover}<div class="bar">${bar}</div><nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}`;
@@ -2679,7 +2702,7 @@ const ago = t => {
   if (m < 48 * 60) return L('{0} 小时前', Math.round(m / 60));
   return L('{0} 天前', Math.round(m / 1440));
 };
-const stamp = t => new Date(t).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const stamp = t => new Date(t).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const clip = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
 // A change since the reading before. It is coloured only where the widget
 // says which way is good; the arrow and the figure say it either way.
@@ -3001,7 +3024,9 @@ function renderDay() {
     if (h.notes) parts.push(L('{0} 条补充', h.notes));
     return parts.length ? `<span class="chip">${esc(h.host)}: ${parts.join(SEP())}</span>` : '';
   }).join('');
-  const built = d.builtAt ? ' · ' + new Date(d.builtAt).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-GB', {hour12: false}).slice(0, -3) : '';
+  const built = d.builtAt ? ' · ' + dateTime(d.builtAt) : '';
+  // What came in after the report was written, and when it gets in by itself.
+  const behind = d.exists && d.behind > 0 ? `<span class="behind" title="${esc(d.date === state.today ? L('点“更新”现在写进去；不点的话，这一天过完后会自动补上') : L('点“更新”现在写进去；不点的话，下一次运行时会自动补上'))}"> · ${L('之后又有 {0} 条新素材', d.behind)}</span>` : '';
   const meta = d.exists ? (d.edited ? L('已手动修改，后续只追加不覆盖') : L('自动生成')) + built : '';
   let body;
   if (state.editing) {
@@ -3015,13 +3040,13 @@ function renderDay() {
             <button class="btn primary" data-act="build">${L('采集并生成日报')}</button></div>`;
   }
   v.innerHTML = `
-    <header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}${meta ? ' · ' + meta : ''}</span>${d.exists ? `<button class="hist-link" data-act="history" data-doc="${d.date}">${L('修改记录')}</button>` : ''}</header>
+    <header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}${meta ? ' · ' + meta : ''}${behind}</span>${d.exists ? `<button class="hist-link" data-act="history" data-doc="${d.date}">${L('修改记录')}</button>` : ''}</header>
     ${state.editing ? '' : daySides(d.date, 'work', journalOf(d.date), journalTip(d.date))}
     ${!state.editing && d.exists ? `<div class="day-title">${d.title ? `<span>${esc(d.title)}</span>` : ''}<button class="hist-link" data-act="retitle">${d.title ? L('改标题') : L('加标题')}</button></div>` : ''}
     <div class="bar">${state.editing
       ? `<button class="btn primary" data-act="save">${L('保存')}</button><button class="btn" data-act="cancel">${L('取消')}</button>`
       : `<button class="btn" data-act="edit">${d.exists ? L('编辑') : L('手写日报')}</button>
-         ${d.exists ? `<button class="btn" data-act="build">${L('更新')}</button><button class="btn" data-act="rebuild">${L('重新生成')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}` : ''}`}
+         ${d.exists ? `<button class="btn${d.behind > 0 ? ' primary' : ''}" data-act="build">${L('更新')}</button><button class="btn" data-act="rebuild">${L('重新生成')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}` : ''}`}
     </div>
     ${!state.editing && !state.writer && state.role !== 'collector' ? `<p class="help" style="margin-top:-8px">${L('这里没有接 AI：生成的日报只是素材的提纲，不是写出来的。')} <button class="hist-link" data-act="no-ai" data-for="report">${L('怎么接 AI')}</button></p>` : ''}
     ${state.editing ? '' : `
@@ -3915,7 +3940,7 @@ async function openConfig() {
     api('GET', '/api/devices').catch(() => null), api('GET', '/api/access').catch(() => null), api('GET', '/api/storage').catch(() => null),
     hasJournal() ? api('GET', '/api/journal-style').catch(() => null) : null, api('GET', '/api/shares').catch(() => null)]);
   state.jstyle = js;
-  const fresh = state.newToken, when = t => new Date(t).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-GB', { hour12: false }).slice(0, -3);
+  const fresh = state.newToken, when = dateTime;
   const u = state.update || { available: false };
   const ui = (c.settings.find(k => k.key === 'ui_language') || {}).value || 'auto';
   const channel = (c.settings.find(k => k.key === 'update_channel') || {}).value || 'stable';
@@ -3934,7 +3959,7 @@ async function openConfig() {
       : L('这里是这台采集端自己的设置：采集什么、发给 hub 多少。日报怎么写、谁能看、给 AI 的令牌，在 hub 上设置。') + (state.hubURL ? ' ' + (httpLink(state.hubURL, esc(state.hubURL)) || esc(state.hubURL)) : '')}</p>
     <h2 class="sec">${L('版本')}</h2>
     <p>${L('当前版本 {0}', esc(state.version))} · ${u.error ? esc(L('无法检查更新：{0}', u.error)) : (u.available ? L('可更新到 {0}', esc(u.latest)) : L('已是最新版本'))}
-      ${u.checkedAt && !u.checkedAt.startsWith('0001') ? `<span class="help"> · ${L('上次检查：{0}', new Date(u.checkedAt).toLocaleString(LANG === 'zh' ? 'zh-CN' : 'en-GB', {hour12: false}).slice(0, -3))}</span>` : ''}</p>
+      ${u.checkedAt && !u.checkedAt.startsWith('0001') ? `<span class="help"> · ${L('上次检查：{0}', dateTime(u.checkedAt))}</span>` : ''}</p>
     <div class="bar" style="margin-top:6px"><button class="btn" data-act="update-check">${L('检查更新')}</button>
       <a class="btn" href="${esc(state.projectURL)}" target="_blank" rel="noopener">${L('项目主页')}</a>
       <a class="btn" href="${esc(state.projectURL)}/releases" target="_blank" rel="noopener">${L('更新记录')}</a>

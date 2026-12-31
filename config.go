@@ -31,7 +31,7 @@ type Config struct {
 	Host        string   `json:"host" help:"name this machine is shown under in reports"`
 	UILanguage  string   `json:"ui_language" help:"language of the web page and the menu bar: zh, en, or auto to follow the system"`
 	Language    string   `json:"language" help:"report language, e.g. zh, en; auto follows the language you write in"`
-	ReportTimes []string `json:"report_times" help:"HH:MM times at which the daily run happens, e.g. 18:30,22:30 for a first draft and a late update. A later run rewrites a report you did not edit, appends to one you did, and calls no model when nothing is new"`
+	ReportTimes []string `json:"report_times" help:"HH:MM times at which the daily run happens, e.g. 18:30,22:30 for a first draft and a late update. A later run rewrites a report you did not edit, appends to one you did, and calls no model when nothing is new. A day that is over is brought up to date once more after midnight, whatever the times"`
 	ReportTime  string   `json:"report_time,omitempty"` // the single time of 0.1.18 and before; read, never written
 	RunOnLogin  string   `json:"run_on_login" help:"on also starts the run when you log in, if a report time passed without a completed run (the Mac was off or logged out); off waits for the next report time"`
 	CatchupDays int      `json:"catchup_days" help:"how many past days each run re-checks for missing reports and late material"`

@@ -465,7 +465,7 @@ Rules:
   1. a summary of the day in two to four sentences;
   2. the work done, grouped by project, as bullets that state outcomes;
   3. meetings and calendar events;
-  4. open items. Put the line ` + openMarker + ` by itself directly above this section's heading, and write each item as one top-level bullet that makes sense on its own.
+  4. open items. Put the line ` + openMarker + ` by itself directly above this section's heading, exactly as given: it is a hidden comment, not a heading, so no # in front of it. Write each item as one top-level bullet that makes sense on its own.
 - Use level-2 headings (##) for sections and level-3 (###) for projects.
 - Word the section headings the same every day. In Chinese they are exactly 摘要, 完成的工作, 会议与日程, 未完成事项; in English, Summary, Work done, Meetings, Open items; in another language, the plain translation of those.
 - Write it as the user's own report. Never address the reader as "you" and never mention "the user", "the AI", "the log" or "the session".
@@ -474,7 +474,7 @@ Rules:
 - A version tag proves that version was released; say under its project which versions were released that day, as a range when there are more than three (v1.0.0 to v1.0.8). What was done outweighs what was said: a prompt such as "do not release yet" holds only for that moment, so never report something as not done, not released or pending when a later commit, tag or prompt shows otherwise.
 - Say what changed for the project, not which or how many files were edited.
 - Say what happened, never what is missing. Do not write that there are no commits, no code, no record or no conclusion, and do not speculate about what was not done.
-- A project heading is the folder a session ran in. When the topic plainly has nothing to do with that project (general questions, research, chat), put it under one final group instead, in one or two bullets at most. Name that group with the word for "miscellaneous" in the report's language, never the English word unless the report is in English.
+- A project heading is the folder a session ran in, written exactly as the log names it and nothing else: not translated, not described, nothing in brackets after it. When the topic plainly has nothing to do with that project (general questions, research, chat), put it under one final group instead, in one or two bullets at most. Name that group with the word for "miscellaneous" in the report's language, never the English word unless the report is in English.
 - Completed tasks belong under the project they relate to; those that fit none go in that final group.
 - Open items: only things explicitly put off, said to be done later, or left broken at the end of the day. A question that was asked and answered is not an open item. At most five; leave the section out when unsure.
 - "@name" after an item means it happened on that remote machine; mention the machine only where it helps.
@@ -673,6 +673,7 @@ func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error)
 				return res, err
 			}
 			title, body = splitModelTitle(out)
+			body = tidyMarker(body)
 		}
 		// A title the user gave the day outlives the report it was given to.
 		if meta.KeptTitle != "" {
@@ -711,7 +712,7 @@ func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error)
 		if err != nil {
 			return res, err
 		}
-		section = out
+		section = tidyMarker(out)
 	}
 	body := strings.TrimRight(string(existing), "\n") + "\n\n" + strings.TrimSpace(section) + "\n"
 	res.Detail = "the report had been edited, so new material was appended instead of rewriting it"

@@ -89,7 +89,11 @@ over, set up, and replaced automatically whenever the hub is upgraded.
 ## Daily use
 
 Nothing is required: the report is written every day at 18:30, and each run
-also fills in days that were missed and material that arrived late.
+also fills in days that were missed and material that arrived late. Once a
+day is over, shortly after midnight or when the computer is next on, its
+report is brought up to date with what was done after it was written. Until
+then the report's page says how much is not in it yet, and "Update" writes
+it in.
 
 ```sh
 daybook config set report_times 18:30,22:30  # a first draft, and a late update

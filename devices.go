@@ -1382,8 +1382,11 @@ func watch(every time.Duration) error {
 		if !cfg.joined() {
 			return fail("daybook join <hub address> --token <token>", "this machine is not joined to a hub.")
 		}
-		if time.Since(lastPush) >= every {
-			lastPush = time.Now()
+		// By the clock on the wall, not the one that stops while the machine
+		// sleeps: a laptop opened in the morning sends right away, and what
+		// it did last night is on the hub before the hub closes that day.
+		if since := time.Since(lastPush); since >= every || since < 0 {
+			lastPush = time.Now().Round(0)
 			if _, err := pushOnce(cfg, 0); err != nil {
 				fmt.Fprintln(os.Stderr, time.Now().Format(time.RFC3339), "push:", err)
 			}
@@ -2160,6 +2163,25 @@ func installPusher() error {
 	return nil
 }
 
+// runNow says which run the page's server should start now, as the arguments
+// of the command, or nil for none. Two things call for one: a report time
+// that passed with no completed run, where nothing else starts the run
+// (launchd does on a Mac), and a day that ended without its report having
+// been brought up to date since. Neither is started while the device that
+// writes for this hub is away: it is started when that device is back.
+func runNow(cfg Config, st State, now time.Time, scheduled bool) []string {
+	if !writerAround(cfg, now) {
+		return nil
+	}
+	if due := lastDue(cfg.ReportTimes, now); !scheduled && !due.IsZero() && st.CaughtUp.Before(due) {
+		return []string{"run", "--json"}
+	}
+	if closeDue(st, now) {
+		return []string{"run", "--json", "--close"}
+	}
+	return nil
+}
+
 // tend is what a running hub does by the clock, besides answering: the daily
 // run where no launchd starts it, the metric sources that are due, and the
 // jobs that ran out.
@@ -2172,19 +2194,16 @@ func tend() {
 		}
 		useZone(cfg)
 		now := time.Now()
-		if !(runtime.GOOS == "darwin" && scheduleInstalled()) {
-			due := lastDue(cfg.ReportTimes, now)
-			if !due.IsZero() && loadState().CaughtUp.Before(due) && now.Sub(lastTry) > 30*time.Minute {
-				lastTry = now
-				go func() {
-					_ = os.MkdirAll(filepath.Join(homeDir(), "logs"), 0o755)
-					out, err := exec.Command(selfPath(), "run", "--json").CombinedOutput()
-					if err != nil {
-						out = append(out, []byte("\n"+err.Error()+"\n")...)
-					}
-					_ = os.WriteFile(filepath.Join(homeDir(), "logs", "run.log"), out, 0o644)
-				}()
-			}
+		if args := runNow(cfg, loadState(), now, runtime.GOOS == "darwin" && scheduleInstalled()); args != nil && now.Sub(lastTry) > 30*time.Minute {
+			lastTry = now.Round(0) // the wall clock: a sleeping machine's half hour passes too
+			go func() {
+				_ = os.MkdirAll(filepath.Join(homeDir(), "logs"), 0o755)
+				out, err := exec.Command(selfPath(), args...).CombinedOutput()
+				if err != nil {
+					out = append(out, []byte("\n"+err.Error()+"\n")...)
+				}
+				_ = os.WriteFile(filepath.Join(homeDir(), "logs", "run.log"), out, 0o644)
+			}()
 		}
 		runDueSources(cfg, now)
 		_ = changeJobs(func(*[]Job) error { return nil })

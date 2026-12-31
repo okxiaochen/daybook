@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -2819,5 +2820,215 @@ func TestALentModelIsTheDevicesOwnCommand(t *testing.T) {
 	res, err := doJob(cfg, Job{ID: "job_t", Capability: "model.run", Params: raw})
 	if out, _ := json.Marshal(res); err != nil || !strings.Contains(string(out), "strong") {
 		t.Errorf("through a job: %s %v", out, err)
+	}
+}
+
+// After an update a collector starts again everything that is kept running
+// here: the sender, and the page's server if it has one. It does not give a
+// page to a machine that had none.
+func TestACollectorRestartsItsPageTooAfterAnUpdate(t *testing.T) {
+	cfg := sandbox(t)
+	t.Setenv("DAYBOOK_LAUNCH_DIR", t.TempDir())
+	cfg.Role, cfg.HubURL, cfg.HubToken = "collector", "https://hub.example", "dbk_x"
+	file := func(label, unit string) string {
+		if runtime.GOOS == "darwin" {
+			dir, _ := launchDir()
+			return filepath.Join(dir, label+".plist")
+		}
+		dir, _ := systemdDir()
+		return filepath.Join(dir, unit)
+	}
+	serve, push := file(labelServe, unitServe), file(labelPush, unitPush)
+	if w := restartKept(cfg); len(w) > 0 {
+		t.Fatalf("with no page: %v", w)
+	}
+	if !fileExists(push) || fileExists(serve) || serveInstalled() {
+		t.Fatalf("with no page here: sender %v, page %v", fileExists(push), fileExists(serve))
+	}
+	// A machine that was a hub before it joined has its page kept running by
+	// an entry that still names the old version's way of starting it.
+	if err := os.WriteFile(serve, []byte("from the old version"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if w := restartKept(cfg); len(w) > 0 {
+		t.Fatalf("with a page: %v", w)
+	}
+	body, _ := os.ReadFile(serve)
+	if strings.Contains(string(body), "from the old version") || !strings.Contains(string(body), "serve") {
+		t.Fatalf("the page's entry was not written again: %s", body)
+	}
+}
+
+// The marker above the open items is a hidden comment. A model that writes it
+// as a heading or in bold is put right, in what is saved and in what is read
+// back from a report saved before this was caught.
+func TestTheOpenItemsMarkerIsNeverAHeading(t *testing.T) {
+	for _, dressed := range []string{"## <!-- open-items -->", "### <!--open-items-->", "**<!-- open-items -->**", "`<!-- open-items -->`", "  <!-- open-items -->  "} {
+		report := "## 摘要\n\nA day.\n\n" + dressed + "\n\n## 未完成事项\n\n- one thing\n- another\n"
+		tidy := tidyMarker(report)
+		if !strings.Contains(tidy, "\n"+openMarker+"\n") || strings.Contains(tidy, "#"+" "+openMarker) || strings.Contains(tidy, "**") || strings.Contains(tidy, "`") {
+			t.Errorf("%q was left dressed: %q", dressed, tidy)
+		}
+		if got := openItems(report); len(got) != 2 || got[0] != "one thing" {
+			t.Errorf("%q: open items %v", dressed, got)
+		}
+		if headings, _ := sections(report); len(headings) != 2 || headings[1] != "未完成事项" {
+			t.Errorf("%q: the marker became a section: %v", dressed, headings)
+		}
+		if got := withoutOpenItems(report); strings.Contains(got, "open-items") || strings.Contains(got, "one thing") || strings.HasSuffix(strings.TrimSpace(got), "#") {
+			t.Errorf("%q: without the open items: %q", dressed, got)
+		}
+	}
+	// A comment a person wrote somewhere else is theirs.
+	if own := "## Notes\n\n<!-- mine -->\n\ntext with <!-- open-items --> inside a sentence\n"; tidyMarker(own) != own {
+		t.Errorf("more than the marker line was changed: %q", tidyMarker(own))
+	}
+}
+
+// A day is closed by the first run that starts after it is over, with a
+// little grace for what the collectors still have to send.
+func TestADayIsClosedAfterMidnight(t *testing.T) {
+	at := func(s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, time.Local)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for when, want := range map[string]string{
+		"2026-12-30 18:30": "2026-12-29", // the evening's run closes the day before
+		"2026-12-30 23:59": "2026-12-29",
+		"2026-12-31 00:05": "2026-12-29", // not yet: the last quarter of an hour may still be on its way
+		"2026-12-31 00:20": "2026-12-30",
+		"2026-12-31 09:00": "2026-12-30",
+		"2027-01-01 00:30": "2026-12-31",
+	} {
+		if got := closedBy(at(when)); got != want {
+			t.Errorf("a run at %s closes %s, want %s", when, got, want)
+		}
+	}
+	st := State{Closed: "2026-12-29"}
+	if closeDue(st, at("2026-12-30 23:00")) || closeDue(st, at("2026-12-31 00:10")) {
+		t.Error("the day was closed before it was over")
+	}
+	if !closeDue(st, at("2026-12-31 00:20")) || !closeDue(st, at("2027-01-03 10:00")) {
+		t.Error("a day that is over was not due, right after midnight or days later when the machine is next on")
+	}
+	if closeDue(State{Closed: "2026-12-30"}, at("2026-12-31 12:00")) {
+		t.Error("a closed day was due again")
+	}
+	if !closeDue(State{}, at("2026-12-31 12:00")) {
+		t.Error("a hub that never closed a day has nothing due")
+	}
+}
+
+// Which run the page's server starts: the report-time run only where no
+// launchd starts it, the closing run everywhere, and neither while the device
+// that writes for the hub is away.
+func TestWhichRunTheServerStarts(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.Role, cfg.ReportTimes = "hub", []string{"18:30"}
+	at := func(s string) time.Time {
+		v, _ := time.ParseInLocation("2006-01-02 15:04", s, time.Local)
+		return v
+	}
+	now := at("2026-12-31 00:25")
+	done := State{CaughtUp: at("2026-12-30 18:31"), Closed: "2026-12-29"}
+	if got := runNow(cfg, done, now, true); strings.Join(got, " ") != "run --json --close" {
+		t.Errorf("after midnight on a Mac with launchd: %v", got)
+	}
+	if got := runNow(cfg, done, now, false); strings.Join(got, " ") != "run --json --close" {
+		t.Errorf("after midnight on a server: %v", got)
+	}
+	if got := runNow(cfg, State{CaughtUp: at("2026-12-30 18:31"), Closed: "2026-12-30"}, now, false); got != nil {
+		t.Errorf("with the day closed: %v", got)
+	}
+	missed := State{CaughtUp: at("2026-12-29 18:31"), Closed: "2026-12-29"}
+	if got := runNow(cfg, missed, at("2026-12-30 19:00"), false); strings.Join(got, " ") != "run --json" {
+		t.Errorf("a missed report time on a server: %v", got)
+	}
+	if got := runNow(cfg, missed, at("2026-12-30 19:00"), true); got != nil {
+		t.Errorf("a missed report time is launchd's on a Mac: %v", got)
+	}
+	// A hub whose reports a device writes waits for the device.
+	if _, _, err := addDevice("devbox", byYou); err != nil {
+		t.Fatal(err)
+	}
+	cfg.SummarizerDevice = "devbox"
+	if writerAround(cfg, now) || runNow(cfg, done, now, false) != nil {
+		t.Error("a run was started with the writing device never heard from")
+	}
+	d, _ := deviceNamed("devbox")
+	heard(d, hello{})
+	if !writerAround(cfg, time.Now()) {
+		t.Error("the device was just heard from and is taken to be away")
+	}
+	cfg.SummarizerDevice = "nobody"
+	if writerAround(cfg, time.Now()) {
+		t.Error("a device that does not exist is taken to be around")
+	}
+}
+
+// The page is told how much was gathered after the report was written.
+func TestADayTellsWhatIsNotInItsReportYet(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.Role, cfg.SummarizerCmd = "hub", "none"
+	date := "2026-12-19"
+	from, _, _ := dayWindow(date)
+	note := func(id, text string, h int) Note {
+		return Note{ID: id, Time: from.Add(time.Duration(h) * time.Hour), Text: text}
+	}
+	if err := writeRecord(Bundle{Host: cfg.Host, Date: date, Notes: []Note{note("n1", "morning", 9)}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := buildDay(cfg, date, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := dayInfo(cfg, date)["behind"]; got != 0 {
+		t.Fatalf("right after it was written: %v", got)
+	}
+	if err := writeRecord(Bundle{Host: cfg.Host, Date: date, Notes: []Note{note("n1", "morning", 9), note("n2", "evening", 21), note("n3", "late", 23)}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := dayInfo(cfg, date)["behind"]; got != 2 {
+		t.Fatalf("with two notes since: %v", got)
+	}
+	if res, err := buildDay(cfg, date, false, true); err != nil || res.Action == "unchanged" {
+		t.Fatalf("the report was not brought up to date: %+v %v", res, err)
+	}
+	if got := dayInfo(cfg, date)["behind"]; got != 0 {
+		t.Fatalf("after the update: %v", got)
+	}
+}
+
+// A model asked for a project's name as the heading sometimes explains the
+// project beside it. The heading still names the project, for the project's
+// page as for the link on the report.
+func TestAHeadingNamesItsProjectWithWordsBesideIt(t *testing.T) {
+	for heading, want := range map[string]bool{
+		"my-site":                         true,
+		"My-Site":                         true,
+		"my-site @devbox":                 true,
+		"个人主页（my-site）":                   true,
+		"个人主页 (my-site)":                  true,
+		"my-site（个人主页）":                   true,
+		"my-site (personal site) @devbox": true,
+		"个人主页":                            false,
+		"my-site-old":                     false,
+		"about my-site":                   false,
+		"其他（my-site 之外的事）":                false,
+		"daybook（发到 my-site）":             false,
+		"":                                false,
+	} {
+		if got := headingIs(heading, "my-site"); got != want {
+			t.Errorf("%q names my-site: %v, want %v", heading, got, want)
+		}
+	}
+	report := "## 完成的工作\n\n### daybook\n\n- hub\n\n### 个人主页（my-site）\n\n- 加入 MiniDock 项目\n- 增加 Cadence 截图\n\n### 其他\n\n- chat\n"
+	if got := projectLines(report, "my-site"); len(got) != 2 || !strings.Contains(got[0], "MiniDock") {
+		t.Errorf("the project's lines under a heading with words beside the name: %q", got)
+	}
+	if got := projectLines(report, "daybook"); len(got) != 1 || got[0] != "- hub" {
+		t.Errorf("the next project's lines: %q", got)
 	}
 }

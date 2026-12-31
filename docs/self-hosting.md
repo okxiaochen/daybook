@@ -265,7 +265,8 @@ page to the home screen and it opens like an app.
 
 ## 5. Who writes the reports
 
-The reports are written on the hub at the report times. A model writes
+The reports are written on the hub at the report times, and a day that is
+over is brought up to date once more shortly after midnight. A model writes
 them, and it has to be one you are logged in to. Three ways:
 
 - **An AI command line on the server.** Install the one you use, log in,

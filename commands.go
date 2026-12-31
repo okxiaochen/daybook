@@ -120,6 +120,7 @@ func commands() []*Cmd {
 			Opts: []Opt{
 				{Name: "no-model", Summary: "Write plain outlines without calling a model."},
 				{Name: "if-due", Summary: "Do nothing unless a report time has passed since the last completed run. Used at login."},
+				{Name: "close", Summary: "Do nothing unless a day has ended that no run has brought up to date since. Started by the page's server after midnight, or when the machine is next on."},
 			},
 			Run: cmdRun,
 		},
@@ -451,9 +452,7 @@ func cmdInit(c *Ctx) (any, string, error) {
 	// A collector that sends to a hub: start what sends again, so that after
 	// an update it is the new version that runs.
 	if cfg.joined() && pusherInstalled() && !c.Has("no-schedule") {
-		if err := installPusher(); err != nil {
-			warnings = append(warnings, "sending not restarted: "+err.Error())
-		}
+		warnings = append(warnings, restartKept(cfg)...)
 	}
 	checks := doctor(cfg, false)
 	res := map[string]any{
@@ -573,6 +572,18 @@ func dayInfo(cfg Config, date string) map[string]any {
 		if meta, ok := readBuildMeta(date); ok {
 			info["builtAt"] = meta.BuiltAt
 			info["edited"] = meta.Edited || meta.ReportHash != hashOf(raw)
+			// What was gathered since the report was written and is not in it.
+			in := map[string]bool{}
+			for _, id := range meta.Items {
+				in[id] = true
+			}
+			behind := 0
+			for _, id := range itemIDs(cfg.applyNames(readRecords(date, cfg.Host))) {
+				if !in[id] {
+					behind++
+				}
+			}
+			info["behind"] = behind
 		} else {
 			info["edited"] = true
 		}
@@ -880,6 +891,12 @@ func cmdRun(c *Ctx) (any, string, error) {
 		}
 		waitForNetwork(2 * time.Minute)
 	}
+	if c.Has("close") {
+		if !closeDue(loadState(), time.Now()) {
+			return map[string]any{"ok": true, "skipped": true}, "Nothing to close: every day that is over is up to date.", nil
+		}
+		waitForNetwork(2 * time.Minute)
+	}
 	if cfg.UpdateCheck != "off" {
 		checkUpdate(cfg) // only looks; installing is the user's decision
 	}
@@ -889,9 +906,38 @@ func cmdRun(c *Ctx) (any, string, error) {
 	if err == nil && res["ok"] == true {
 		state := loadState()
 		state.CaughtUp = now
+		if d := closedBy(now); d > state.Closed {
+			state.Closed = d
+		}
 		_ = writeJSON(statePath(), state)
 	}
 	return res, text, err
+}
+
+// closeGrace is how long after midnight a day is taken to be over. A
+// collector sends every quarter of an hour, so by then what was done just
+// before midnight has arrived.
+const closeGrace = 20 * time.Minute
+
+// closedBy is the last day a run starting at t leaves closed: the latest one
+// that was over, with the grace, when it started.
+func closedBy(t time.Time) string { return t.Add(-closeGrace).AddDate(0, 0, -1).Format(dateFmt) }
+
+// closeDue reports whether a day has ended that no run has brought up to date
+// since. A report is written at the report times, and work goes on after the
+// last of them: this is what gets the evening into the day's report, once,
+// after midnight, or whenever the machine is next on.
+func closeDue(st State, now time.Time) bool { return st.Closed < closedBy(now) }
+
+// writerAround reports whether a run started now could write. A hub that has
+// a device write for it waits for that device rather than asking, waiting
+// twelve minutes and failing every half hour of the night.
+func writerAround(cfg Config, now time.Time) bool {
+	if cfg.Role != "hub" || cfg.SummarizerDevice == "" {
+		return true
+	}
+	d, ok := deviceNamed(cfg.SummarizerDevice)
+	return ok && now.Sub(d.LastSeen) < 2*time.Minute
 }
 
 func cmdExport(c *Ctx) (any, string, error) {
