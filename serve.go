@@ -254,8 +254,6 @@ func newServer(port int) http.Handler {
 	effortRoutes(mux)
 	homeRoutes(mux)
 	historyRoutes(mux)
-	proposalRoutes(mux)
-	uploadRoutes(mux)
 	lanRoutes(mux, port)
 	tokenRoutes(mux)
 	backupRoutes(mux)
@@ -649,7 +647,6 @@ func newServer(port int) http.Handler {
 	})
 
 	letterRoutes(mux, &building)
-	chatRoutes(mux)
 
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()

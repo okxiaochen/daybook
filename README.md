@@ -52,8 +52,8 @@ and set it up."* Everything below is for the agent.
 3. Run `daybook doctor --model` once. It sends a one-line prompt through the
    configured AI command line and proves reports can be written. If `claude`
    is not what the user runs, set theirs with
-   `daybook config set summarizer_cmd "<command>"` (and `review_cmd`,
-   `chat_cmd`); it must read the prompt on stdin and print only the answer.
+   `daybook config set summarizer_cmd "<command>"` (and `review_cmd`); it
+   must read the prompt on stdin and print only the answer.
 4. Ask the user only what cannot be found out: whether they work on other
    machines (`daybook remote add user@host` for each; ssh must already work
    without a password), and whether to log in to Lark (`lark-cli auth login`)
@@ -186,14 +186,6 @@ in one command on Fly.io, in your own account. Machines then send to it
 over ssh, and `daybook backup` / `daybook restore` move what you already
 have.
 
-## Chat on the page
-
-The page has an assistant you can tell what you want — "add Wednesday's design
-review to that day's report", "write the reports for the last three days",
-"what did I ship last week". It is your own AI command line (`chat_cmd`), run
-with a shell in which only `daybook` is allowed. It cannot
-change which commands Daybook executes.
-
 ## For agents
 
 Every command is non-interactive and takes `--json`; errors are JSON on stderr
@@ -215,8 +207,8 @@ itself: it sends you to an approval page on your hub, where you choose what
 it may do. That needs the hub at an HTTPS address.
 
 A token reaches only what its scopes name (`briefs`, `days`, `state`,
-`metrics`, `boards`; read or write), never the settings page or the
-assistant, and what it changes is logged under its name (`daybook audit`).
+`metrics`, `boards`; read or write), never the settings page, and what it
+changes is logged under its name (`daybook audit`).
 The tools file and update briefs, claim and release state, report and query
 numbers, propose sources, build boards, and, with the `admin` scope you
 have to name on purpose, ask one of your machines for a short list of jobs
@@ -237,8 +229,8 @@ assistant replies, tool output or file contents.
 - Say how reports should be written (template, grouping, what to leave out):
   `daybook instructions --set "..."`, or the settings page. It is added to the
   built-in rules and wins where they disagree.
-- Change how the page looks: pick a theme in settings, or ask the assistant
-  on the page for a new one ("make a mint green theme"). From a terminal:
+- Change how the page looks: pick a theme in settings, or have your AI make
+  a new one ("make a mint green theme"). From a terminal:
   `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
   '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
 - Leave a folder out entirely: `daybook config add exclude ~/personal`
@@ -248,8 +240,7 @@ assistant replies, tool output or file contents.
   `daybook source add --help` has the whole format, `daybook source test
   <script>` shows what a report would get from it, `daybook source add
   <script>` turns it on, and `daybook source list` shows every source. What it
-  prints is sent to the model as part of the day's material. The page's
-  assistant cannot add one; it proposes it for your click.
+  prints is sent to the model as part of the day's material.
 - Use another AI command line or a wrapper — anything that reads the prompt on
   stdin and prints only the answer: `daybook config set summarizer_cmd "<cmd>"`,
   then `daybook doctor --model` to prove it works. It runs under `sh -c`, so it

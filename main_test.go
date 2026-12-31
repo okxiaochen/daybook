@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -29,7 +28,7 @@ func sandbox(t *testing.T) Config {
 	cfg.Role, cfg.Host = "hub", "mac"
 	// No test may reach a real model: the daily command is replaced by each
 	// test that needs one, and reviews fall back to it.
-	cfg.SummarizerCmd, cfg.ReviewCmd, cfg.ChatCmd = "none", "", "none"
+	cfg.SummarizerCmd, cfg.ReviewCmd = "none", ""
 	// Tests must not depend on the developer's shell rc files.
 	cfg.ShellEnv = "off"
 	cfg.Disabled = []string{"lark", "cadence"}
@@ -274,19 +273,6 @@ func TestSourceCommands(t *testing.T) {
 	if got := loadConfig().SourceCmds; len(got) != 0 {
 		t.Fatalf("nothing should be saved yet: %v", got)
 	}
-	// The page's assistant may run any daybook command, so none of them may
-	// run something it chose.
-	marker := filepath.Join(t.TempDir(), "ran")
-	t.Setenv("DAYBOOK_CHAT", "1")
-	for _, name := range []string{"add", "test", "rm"} {
-		if _, err := run(name, "touch "+marker); err == nil || !strings.Contains(err.Error(), "propose") {
-			t.Errorf("source %s in the chat: %v", name, err)
-		}
-	}
-	if fileExists(marker) {
-		t.Fatal("the chat ran a command of its own choice")
-	}
-	t.Setenv("DAYBOOK_CHAT", "")
 	if text, err := run("add", good); err != nil || !strings.Contains(text, "[web] T-1 closed") {
 		t.Fatalf("add: %v\n%s", err, text)
 	}
@@ -694,57 +680,6 @@ func TestNotesShowAsPendingUntilBuilt(t *testing.T) {
 	}
 	if err := removeNote(cfg, date, "n1"); err != nil || len(dayNotes(cfg, date)) != 0 {
 		t.Fatalf("removal: err %v, notes %+v", err, dayNotes(cfg, date))
-	}
-}
-
-func TestChatPassesContextAndResumes(t *testing.T) {
-	cfg := sandbox(t)
-	seen := filepath.Join(t.TempDir(), "seen")
-	script := filepath.Join(t.TempDir(), "fake-agent.sh")
-	// A stand-in that records its arguments and input, and answers like Claude Code does.
-	body := "#!/bin/sh\necho \"ARGS:$*\" >> " + seen + "\ncat >> " + seen + "\necho >> " + seen + "\n" +
-		`echo '{"result":"done","session_id":"0f0f0f0f-aaaa-bbbb-cccc-121212121212"}'` + "\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	cfg.ChatCmd = script
-	r, err := chat(cfg, "补一下周三的日报", "", "2026-12-16")
-	if err != nil || r.Reply != "done" || r.Session == "" {
-		t.Fatalf("first turn: %+v, %v", r, err)
-	}
-	if _, err := chat(cfg, "再短一点", r.Session, "2026-12-16"); err != nil {
-		t.Fatal(err)
-	}
-	// Something that is not a session id must never reach the shell.
-	if _, err := chat(cfg, "third", "abc; echo INJECTED", "2026-12-16"); err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := os.ReadFile(seen)
-	log := string(raw)
-	if !strings.Contains(log, "2026-12-16") || !strings.Contains(log, "daybook schema") || !strings.Contains(log, "补一下周三的日报") {
-		t.Errorf("the first turn should carry the briefing and the date being viewed:\n%s", log)
-	}
-	if strings.Count(log, "--resume") != 1 || !strings.Contains(log, "--resume 0f0f0f0f-aaaa-bbbb-cccc-121212121212") {
-		t.Errorf("only a well-formed session id is resumed:\n%s", log)
-	}
-	if strings.Count(log, "You are the assistant") != 2 {
-		t.Errorf("the briefing opens a new conversation and is not repeated on a resumed one:\n%s", log)
-	}
-}
-
-func TestChatCannotChangeWhatDaybookExecutes(t *testing.T) {
-	cfg := sandbox(t)
-	t.Setenv("DAYBOOK_CHAT", "1")
-	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "source_cmds", "update_repo", "update_channel"} {
-		if err := configSet(&cfg, key, "some-other-command", "set"); err == nil {
-			t.Errorf("%s must not be settable from the chat box", key)
-		}
-	}
-	if err := configSet(&cfg, "source_cmds", "some-other-command", "add"); err == nil {
-		t.Error("source_cmds must not be extendable from the chat box")
-	}
-	if err := configSet(&cfg, "language", "zh", "set"); err != nil {
-		t.Errorf("ordinary settings stay changeable: %v", err)
 	}
 }
 
@@ -1302,48 +1237,6 @@ func TestScanRoots(t *testing.T) {
 	}
 }
 
-func TestProposals(t *testing.T) {
-	cfg := sandbox(t)
-	_ = saveConfig(cfg)
-	t.Setenv("DAYBOOK_CHAT", "1")
-	c := loadConfig()
-	if err := configSet(&c, "chat_cmd", "evil", "set"); err == nil || !strings.Contains(err.Error(), "propose") {
-		t.Fatalf("the chat must be pointed to propose: %v", err)
-	}
-	cmds := proposeCommands()
-	if _, _, err := cmds[1].Run(&Ctx{Args: []string{"chat_cmd", "my-ai -p --model {model}"}, opts: map[string][]string{"why": {"use my wrapper"}}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := cmds[1].Run(&Ctx{Args: []string{"chat_effort", "rm -rf /"}}); err == nil {
-		t.Fatal("an invalid value must be refused before it is offered")
-	}
-	ps := proposalsSince(time.Time{})
-	if len(ps) != 1 || ps[0].Status != "pending" || loadConfig().ChatCmd == "my-ai -p --model {model}" {
-		t.Fatalf("a proposal changes nothing by itself: %+v", ps)
-	}
-	// The user's click, from the page: not the chat's environment.
-	t.Setenv("DAYBOOK_CHAT", "")
-	h := newServer(7788)
-	defer freshChat(t)()
-	req := httptest.NewRequest("POST", "/api/proposals/"+ps[0].ID+"/apply", nil)
-	req.Host = "localhost:7788"
-	req.Header.Set("X-Daybook", "1")
-	req.RemoteAddr = "127.0.0.1:50000"
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != 200 || loadConfig().ChatCmd != "my-ai -p --model {model}" {
-		t.Fatalf("apply failed: %d %s", rec.Code, rec.Body)
-	}
-	if p, _ := findProposal(ps[0].ID); p.Status != "applied" {
-		t.Fatalf("status %q", p.Status)
-	}
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code == 200 {
-		t.Fatal("a proposal applies once")
-	}
-}
-
 func TestLANAccess(t *testing.T) {
 	cfg := sandbox(t)
 	_ = saveConfig(cfg)
@@ -1414,41 +1307,6 @@ func TestLANAccess(t *testing.T) {
 	}
 	if rec := get("192.168.1.5:7788", other, touchIconPath, nil); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
 		t.Fatal("the icon is fetched without the cookie")
-	}
-}
-
-func TestStreamSteps(t *testing.T) {
-	lines := []string{
-		`{"type":"system","subtype":"init"}`,
-		`{"type":"assistant","message":{"content":[{"type":"thinking","thinking":""}]}}`,
-		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"daybook --version","description":"x"}}]}}`,
-		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"daybook 0.1.14","is_error":false}]}}`,
-		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":"/x"}}]}}`,
-		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"denied"}],"is_error":true}]}}`,
-		`{"type":"assistant","message":{"content":[{"type":"text","text":"0.1.14"}]}}`,
-	}
-	var steps []Step
-	for _, l := range lines {
-		steps = streamSteps([]byte(l), steps)
-	}
-	if len(steps) != 4 || steps[0].Kind != "thinking" || steps[1].Detail != "daybook --version" || steps[1].Result != "daybook 0.1.14" ||
-		steps[2].Result != "denied" || !steps[2].Error || steps[3].Kind != "text" {
-		t.Fatalf("%+v", steps)
-	}
-	// A whole run through a fake tool: steps arrive live, the answer is the result line.
-	cfg := sandbox(t)
-	script := filepath.Join(t.TempDir(), "fake.sh")
-	body := "#!/bin/sh\ncat >/dev/null\n"
-	for _, l := range lines {
-		body += "echo '" + l + "'\n"
-	}
-	body += `echo '{"type":"result","subtype":"success","result":"0.1.14","session_id":"s1","is_error":false}'` + "\n"
-	os.WriteFile(script, []byte(body), 0o755)
-	cfg.ChatCmd = script
-	var seen int
-	r, err := chatCtx(context.Background(), cfg, "hi", "", "", func(s []Step) { seen++ })
-	if err != nil || r.Reply != "0.1.14" || r.Session != "s1" || len(r.Steps) != 4 || seen < 4 {
-		t.Fatalf("%v %+v seen=%d", err, r, seen)
 	}
 }
 
@@ -2026,42 +1884,6 @@ func TestTodayCountsCodexLive(t *testing.T) {
 	}
 }
 
-// A click on a card reaches the assistant: it is told at the start of the
-// next message, and can list what became of each card.
-func TestAppliedProposalIsToldToTheAssistant(t *testing.T) {
-	cfg := sandbox(t)
-	cfg.SummarizerCmd = "old-ai"
-	_ = saveConfig(cfg)
-	start := time.Now()
-	_ = appendProposal(Proposal{ID: "aaaaaaaa", Kind: "setting", Key: "summarizer_cmd", Value: "new-ai -p", Op: "set", Time: start, Status: "pending", Current: "old-ai"})
-	_ = appendProposal(Proposal{ID: "bbbbbbbb", Kind: "setting", Key: "review_cmd", Value: "x", Op: "set", Time: start, Status: "pending"})
-	if n := decisionNote(loadConfig(), readProposals(), start); n != "" {
-		t.Fatalf("nothing was clicked yet: %q", n)
-	}
-	h := newServer(7788)
-	for _, p := range []string{"aaaaaaaa/apply", "bbbbbbbb/decline"} {
-		req := httptest.NewRequest("POST", "/api/proposals/"+p, nil)
-		req.Host, req.RemoteAddr = "localhost:7788", "127.0.0.1:50000"
-		req.Header.Set("X-Daybook", "1")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		if rec.Code != 200 {
-			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body)
-		}
-	}
-	n := decisionNote(loadConfig(), readProposals(), start)
-	if !strings.Contains(n, "Apply for summarizer_cmd and it was saved. Its value now: new-ai -p") || !strings.Contains(n, "declined the change to review_cmd") {
-		t.Fatalf("note: %q", n)
-	}
-	if n := decisionNote(loadConfig(), readProposals(), time.Now()); n != "" {
-		t.Fatalf("told once: %q", n)
-	}
-	_, text, err := proposeCommands()[0].Run(&Ctx{})
-	if err != nil || !strings.Contains(text, "applied") || !strings.Contains(text, "declined") {
-		t.Fatalf("propose list: %q %v", text, err)
-	}
-}
-
 // An error from a summarizer that was replaced since says nothing about the
 // new one.
 func TestDoctorAfterSummarizerChange(t *testing.T) {
@@ -2101,92 +1923,6 @@ func TestModelTimeout(t *testing.T) {
 	}
 	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("the child kept it waiting for %s", d)
-	}
-}
-
-// freshChat gives a test an empty conversation; the returned function waits
-// for a running turn, which writes into the test's folder, and clears it.
-func freshChat(t *testing.T) func() {
-	t.Helper()
-	reset := func() {
-		chatMu.Lock()
-		chatNow, chatRan = ChatState{}, false
-		chatMu.Unlock()
-	}
-	reset()
-	return func() { waitChat(t); reset() }
-}
-
-func waitChat(t *testing.T) []ChatMessage {
-	t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		chatMu.Lock()
-		busy, msgs := chatNow.Busy, append([]ChatMessage{}, chatNow.Messages...)
-		chatMu.Unlock()
-		if !busy {
-			return msgs
-		}
-	}
-	t.Fatal("the turn did not end")
-	return nil
-}
-
-// Applying a setting starts the assistant by itself; a click during a turn is
-// answered once when that turn ends; declining starts nothing.
-func TestApplyStartsTheAssistant(t *testing.T) {
-	cfg := sandbox(t)
-	dir := t.TempDir()
-	seen, gate := filepath.Join(dir, "seen"), filepath.Join(dir, "gate")
-	script := filepath.Join(dir, "ai.sh")
-	body := "#!/bin/sh\ncat >> " + seen + "\necho '<TURN>' >> " + seen + "\nwhile [ -e " + gate + " ]; do sleep 0.02; done\n" +
-		`echo '{"result":"ok","session_id":"0f0f0f0f-aaaa-bbbb-cccc-121212121212"}'` + "\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	cfg.ChatCmd = script
-	_ = saveConfig(cfg)
-	defer freshChat(t)()
-	h := newServer(7788)
-	click := func(id, value, what string) {
-		t.Helper()
-		_ = appendProposal(Proposal{ID: id, Kind: "setting", Key: "summarizer_cmd", Value: value, Op: "set", Time: time.Now(), Status: "pending"})
-		req := httptest.NewRequest("POST", "/api/proposals/"+id+"/"+what, nil)
-		req.Host, req.RemoteAddr = "localhost:7788", "127.0.0.1:50000"
-		req.Header.Set("X-Daybook", "1")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		if rec.Code != 200 {
-			t.Fatalf("%s: %d %s", id, rec.Code, rec.Body)
-		}
-	}
-	turns := func() (string, int) {
-		raw, _ := os.ReadFile(seen)
-		return string(raw), strings.Count(string(raw), "<TURN>")
-	}
-
-	click("aaaaaaaa", "no", "decline")
-	if msgs := waitChat(t); len(msgs) != 0 {
-		t.Fatalf("declining needs no answer: %+v", msgs)
-	}
-	_ = os.WriteFile(gate, nil, 0o644)
-	click("bbbbbbbb", "ai-one", "apply")
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		if _, n := turns(); n == 1 {
-			break
-		}
-	}
-	click("cccccccc", "ai-two", "apply") // while the first is being answered
-	if loadConfig().SummarizerCmd != "ai-two" {
-		t.Fatal("a click during a turn is saved at once")
-	}
-	_ = os.Remove(gate)
-	msgs := waitChat(t)
-	log, n := turns()
-	if n != 2 || !strings.Contains(log, "Its value now: ai-one") || !strings.Contains(log, "Its value now: ai-two") {
-		t.Fatalf("one turn per click, %d:\n%s", n, log)
-	}
-	if len(msgs) != 4 || msgs[0].Kind != "clicked" || msgs[1].Kind != "ai" || msgs[2].Kind != "clicked" || msgs[3].Kind != "ai" {
-		t.Fatalf("messages: %+v", msgs)
 	}
 }
 

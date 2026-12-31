@@ -1808,9 +1808,6 @@ func deviceCommands() []*Cmd {
 			Opts:     []Opt{{Name: "scope", Value: "scopes", Summary: "What its command line may do here: scopes as for `daybook token add` (not admin), or none. Default: all,journal."}},
 			Examples: []string{"daybook device add laptop", "daybook device add devbox --scope briefs,state,metrics"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a device is added"); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				if err := requireHub(cfg); err != nil {
 					return nil, "", err
@@ -1839,9 +1836,6 @@ func deviceCommands() []*Cmd {
 			Args:     []Arg{{Name: "name", Summary: "The device's name."}, {Name: "scopes", Summary: "E.g. all,journal (the default), all (no journal), briefs,state,metrics, none."}},
 			Examples: []string{"daybook device scope devbox briefs,state,metrics", "daybook device scope laptop all,journal"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("what a device may do is set"); err != nil {
-					return nil, "", err
-				}
 				if err := requireHub(loadConfig()); err != nil {
 					return nil, "", err
 				}
@@ -1857,9 +1851,6 @@ func deviceCommands() []*Cmd {
 			Summary: "On a hub: forget a collector and take its token back. What it sent is kept.",
 			Args:    []Arg{{Name: "name", Summary: "The device's name."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a device is removed"); err != nil {
-					return nil, "", err
-				}
 				if err := removeDevice(c.Arg(0), cliAuthor()); err != nil {
 					return nil, "", err
 				}
@@ -1885,9 +1876,6 @@ func deviceCommands() []*Cmd {
 			Path:    []string{"leave"},
 			Summary: "Stop sending to the hub. This machine keeps what it gathered.",
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a machine leaves its hub"); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				cfg.HubURL, cfg.HubToken = "", ""
 				if err := saveConfig(cfg); err != nil {
@@ -2047,11 +2035,6 @@ func jobHelp() string {
 }
 
 func cmdDecide(c *Ctx, decision string) (any, string, error) {
-	// The answer is the person's. An assistant on this machine may read what
-	// is asked, not answer it.
-	if err := userOnly("a job is allowed or refused"); err != nil {
-		return nil, "", err
-	}
 	j, err := decideJob(c.Arg(0), decision)
 	if err != nil {
 		return nil, "", err
@@ -2065,9 +2048,6 @@ func cmdDecide(c *Ctx, decision string) (any, string, error) {
 }
 
 func cmdJoin(c *Ctx) (any, string, error) {
-	if err := userOnly("a machine joins a hub"); err != nil {
-		return nil, "", err
-	}
 	hub := strings.TrimRight(strings.TrimSpace(c.Arg(0)), "/")
 	if !strings.HasPrefix(hub, "http://") && !strings.HasPrefix(hub, "https://") {
 		return nil, "", usageErr("daybook join https://daybook.example.com --token dbk_…", "the hub's address starts with http:// or https://.")

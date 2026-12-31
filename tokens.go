@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -355,16 +354,6 @@ func recentAudit(limit int) []AuditEntry {
 
 // ---- commands ----
 
-// userOnly refuses a command to the page's assistant: its input includes
-// report text and files, which may carry someone else's words, and a token
-// is access to hand out.
-func userOnly(what string) error {
-	if os.Getenv("DAYBOOK_CHAT") != "1" {
-		return nil
-	}
-	return fail("tell the user to open Settings → Agents on the page", "%s only by the user.", what)
-}
-
 func scopeHelp() string {
 	var b strings.Builder
 	b.WriteString("Scopes are <area>:read or <area>:write (write includes read), or all:\n")
@@ -431,9 +420,6 @@ func tokenCommands() []*Cmd {
 			},
 			Examples: []string{"daybook token add muse --scope briefs:write", "daybook token add reader --scope briefs:read,days:read --days 90", "daybook token add work-agent --scope briefs:write,boards:read --area work"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a token is made"); err != nil {
-					return nil, "", err
-				}
 				days := 0
 				if v := c.Str("days"); v != "" {
 					n, err := strconv.Atoi(v)
@@ -459,9 +445,6 @@ func tokenCommands() []*Cmd {
 			Summary: "Take a token back, or disconnect an app that signed in. Whoever holds it is refused from then on.",
 			Args:    []Arg{{Name: "token", Summary: "Its id (tok_… or app_…) or its name, as `token list` prints them."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a token is removed"); err != nil {
-					return nil, "", err
-				}
 				for _, g := range loadOAuth().Grants {
 					if g.ID == c.Arg(0) || g.Name == c.Arg(0) {
 						if _, err := removeGrant(g.ID, cliAuthor()); err != nil {
@@ -480,7 +463,7 @@ func tokenCommands() []*Cmd {
 		{
 			Path:       []string{"audit"},
 			Summary:    "Show what agents changed with their tokens, and which tokens were made or removed, newest first.",
-			Discussion: "Each line has the time, who did it (agent:<token name>, you on the page, cli, or assistant), what, and to which brief, attachment, day or token.",
+			Discussion: "Each line has the time, who did it (agent:<token name>, you on the page, or cli), what, and to which brief, attachment, day or token.",
 			Opts:       []Opt{{Name: "limit", Value: "n", Summary: "At most this many entries. Default 50."}},
 			Run: func(c *Ctx) (any, string, error) {
 				limit := 50

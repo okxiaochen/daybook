@@ -544,7 +544,7 @@ func moreTools() []mcpTool {
 		{
 			Name: "get_document_history", Title: "Who changed a document, and its earlier versions",
 			Description: "List who changed a daily report, a roadmap or a review and when, or read the text of one earlier version. Every version is kept, so a change can be undone: read the version, then write it back with update_report, write_roadmap or write_summary. " +
-				"Authors: ai (the model, while building), daybook (built without a model), you (the user, on the page), assistant (the page's chat), cli (a command line), agent:<name> (a token).",
+				"Authors: ai (the model, while building), daybook (built without a model), you (the user, on the page), cli (a command line), agent:<name> (a token); assistant marks a change by the chat box the page had before 0.1.26.",
 			Scopes: []string{"days:read", "journal:read"}, ReadOnly: true,
 			Schema: schemaObject(props{
 				"doc":     schemaString("A date (YYYY-MM-DD, today, yesterday) for that day's report, project:<name> for a roadmap, review:<period>, letter:<year>; with the journal's scope also journal:<date>."),

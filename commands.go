@@ -375,7 +375,6 @@ func commands() []*Cmd {
 	all = append(all, issueCommand(), searchCommand(), statsCommand())
 	all = append(all, projectFixCommands()...)
 	all = append(all, historyCommand())
-	all = append(all, proposeCommands()...)
 	all = append(all, sourceCommands()...)
 	all = append(all, letterCommand())
 	all = append(all, briefCommands()...)
@@ -415,9 +414,6 @@ func cmdInit(c *Ctx) (any, string, error) {
 	// Choose the AI command line. An explicit choice, now or earlier, is kept;
 	// otherwise the first one found on this machine is used.
 	if v := c.Str("summarizer"); v != "" {
-		if os.Getenv("DAYBOOK_CHAT") == "1" {
-			return nil, "", fail("daybook propose setting summarizer_cmd <value> --why \"...\"", "the summarizer is changed only with the user's click: propose it instead.")
-		}
 		cfg.SummarizerCmd = v
 		// A hand-picked command line usually means claude is not the entry
 		// point here, so the review default would not work either.

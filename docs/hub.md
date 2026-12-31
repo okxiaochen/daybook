@@ -87,7 +87,7 @@ Then, for each request:
   numbers and state, and nothing else: no reports, no notes, no settings, no
   writing. For a computer that is not yours alone.
 - **A token**: for agents and scripts; see below. A token never gets the
-  page, the settings or the assistant.
+  page or the settings.
 
 Every change made from a page carries the header `X-Daybook: 1`, which
 another site cannot make a browser send. `daybook access` lists the browsers
@@ -131,8 +131,7 @@ else. An unknown or expired token gets `401`; a route or tool outside its
 scopes gets `403`.
 
 Every write made with a token, and every token made or removed, is in the
-audit log: `daybook audit`, or the bottom of Settings → Agents. The page's
-own assistant cannot make or remove tokens.
+audit log: `daybook audit`, or the bottom of Settings → Agents.
 
 ## Apps that sign in by themselves
 
@@ -893,11 +892,11 @@ What a recipe is: a fixed description that is carried out the same way every
 time. No model takes part in reading a source.
 
 **Who may start one.** A source you add in a terminal on the hub starts at
-once. One proposed by an agent, by the page's assistant or from a collector
-is saved switched off and shown under Boards → Sources with everything it
-would do; it starts when you press Enable there (or `daybook metric source
-enable`). A recipe that is changed later waits for you again. No token and
-no tool can enable a source.
+once. One proposed by an agent or from a collector is saved switched off
+and shown under Boards → Sources with everything it would do; it starts
+when you press Enable there (or `daybook metric source enable`). A recipe
+that is changed later waits for you again. No token and no tool can enable
+a source.
 
 **Where it may reach.** Read by the hub, a source's address has to be a
 public one: loopback, private and link-local addresses are refused, and the
@@ -1051,7 +1050,7 @@ settings say how reports are written, who gets in and which devices are
 joined. A collector's say what it gathers and how much of it leaves the
 machine (`disabled_sources`, `scan_roots`, `repos`, `exclude`, `authors`,
 `push_detail`). `daybook config list --json` gives each setting a `group`
-(`collect`, `send`, `write`, `chat`, `serve`, `machine`) and, where it does
+(`collect`, `send`, `write`, `serve`, `machine`) and, where it does
 something on one kind of machine only, `for` (`hub` or `collector`); the
 Settings page lists a machine's own under those headings.
 
@@ -1182,7 +1181,7 @@ and the trash (`DELETE /api/briefs/{id}`, `GET /api/trash/briefs`, `POST
 /api/trash/briefs/{id}/restore`, `DELETE /api/trash/briefs/{id}`), how much
 room the files take (`GET /api/storage`), asking the model one question to
 see whether it answers (`POST /api/status/model`), allowing a site to be
-embedded, the assistant, the backup, and updates.
+embedded, the backup, and updates.
 
 ## Backup and moving
 
@@ -1273,8 +1272,8 @@ Everything is a file you can read. Copying the folder copies everything;
   `if_version`; if the thing has moved on, the write is refused (`409`, or
   `isError` for a tool) and the writer reads again.
 - **Attributed.** Every change records who made it: `you` (the page), `cli`,
-  `assistant` (the page's assistant), `agent:<token or app name>`, and for
-  state the machine it came from.
+  `agent:<token or app name>`, and for state the machine it came from.
+  (`assistant` on an old change is the chat box the page had before 0.1.26.)
 - **Kept.** Nothing is overwritten without the earlier text being kept. An
   agent can archive a brief and put a widget away for a month; it can remove
   nothing for good. You can: a brief you delete on the page is gone 30 days
@@ -1316,9 +1315,9 @@ Everything is a file you can read. Copying the folder copies everything;
   in to: on the hub (on a server, an image built with `AI=claude` and your
   plan's token: [self-hosting.md](self-hosting.md#letting-the-hub-write-for-itself)),
   or on a device that lends it.
-- **The page's assistant runs where an AI command line is**: on a hub that
-  has `chat_cmd`. On a server without one, the assistant is whatever agent
-  you connect over MCP; the tools are the same ones.
+- **No assistant on the page.** The chat box it had is gone: the AI that
+  works with Daybook is the one you connect over MCP, or one that runs the
+  command line. Both reach the same things.
 - **AnyMCP is not built in.** Its chat bar is a script loaded from
   anymcp.chat into the page, with tokens handed to it as signed JWTs and one
   MCP address per site. Daybook's page loads nothing from other sites, by

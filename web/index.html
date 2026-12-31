@@ -57,7 +57,7 @@
   .share-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
   .share-row > span { flex: 1; min-width: 0; }
   body.shared { display: block; }
-  body.shared aside, body.shared #topbar, body.shared #chat-open, body.shared #chat, body.shared #scrim, body.shared #update-banner { display: none !important; }
+  body.shared aside, body.shared #topbar, body.shared #scrim, body.shared #update-banner { display: none !important; }
   body.shared main { height: 100%; }
   .shared-foot { margin: 40px 0 24px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
   .areas { margin: 0; }
@@ -246,72 +246,11 @@
   .pending-item .x:hover { color: var(--warn); }
   .goto { display: block; padding: 0 18px 10px; font-size: 12px; color: var(--dim); }
   .goto input { display: block; width: 100%; margin-top: 4px; padding: 4px 6px; font: inherit; font-size: 12px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
-  #chat-open { position: fixed; z-index: 20; right: 22px; bottom: 22px; border: 0; border-radius: 99px; padding: 10px 18px; background: var(--accent); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
-  #chat { position: fixed; z-index: 30; right: 22px; bottom: 22px; width: 400px; max-width: calc(100vw - 24px); height: 560px; max-height: calc(100vh - 44px); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.22); overflow: hidden; }
-  #chat[hidden], #chat-open[hidden] { display: none; }
-  #chat header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
-  #chat header button { border: 0; background: none; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 6px; }
-  #chat header button:hover { color: var(--text); }
-  .msg.proposal { align-self: stretch; max-width: 100%; background: var(--panel); border: 1px solid var(--accent); }
-  .msg.proposal .why { font-weight: 600; margin-bottom: 4px; }
-  .msg.proposal pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 6px; margin: 4px 0; max-height: 220px; overflow: auto; }
-  .msg.proposal .pv { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-top: 2px; }
-  .msg.proposal .pv code { word-break: break-all; }
-  .msg.proposal .bar { margin-top: 8px; }
-  .msg.proposal .ok { color: var(--accent); }
-  .msg.proposal .bad { color: #d9534f; }
-  .msg .used { display: block; margin-top: 4px; font-size: 11px; color: var(--dim); }
-  #chat-close { font-size: 18px !important; line-height: 1; }
-  #chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: 14px; line-height: 1.55; word-break: break-word; }
-  .msg.me { align-self: flex-end; background: var(--accent); color: var(--bg); white-space: pre-wrap; }
-  .msg.ai { align-self: flex-start; background: var(--panel); }
-  .msg.ai p { margin: 4px 0; } .msg.ai ul { margin: 4px 0; padding-left: 18px; } .msg.ai h2, .msg.ai h3 { font-size: 14px; margin: 6px 0 2px; }
-  .msg.err { align-self: flex-start; background: var(--warn-soft); color: var(--warn); }
-  .msg.wait { align-self: flex-start; color: var(--dim); background: none; padding-left: 0; }
-  .steps { margin: 0 0 6px; font-size: 12px; color: var(--dim); }
-  .steps summary { cursor: pointer; user-select: none; }
-  .steps ol { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; border-left: 2px solid var(--line); }
-  .steps .st { margin: 4px 0; overflow-wrap: anywhere; }
-  .steps .st code { font-size: 11.5px; }
-  .steps .st.say { color: var(--text); }
-  .steps .st.think { font-style: italic; }
-  .steps .out { margin: 2px 0 0 14px; max-height: 6.5em; overflow: hidden; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 11px; opacity: .8; }
-  .steps .st.think .out { max-height: none; font-family: inherit; font-size: 12px; margin-left: 0; }
-  .steps .bad { color: var(--bad, #d33); }
-  .spin { display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--dim); border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #chat-hints { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
-  #chat-hints button { border: 1px solid var(--line); background: none; color: var(--dim); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 99px; cursor: pointer; }
-  #chat-hints button:hover { color: var(--text); border-color: var(--dim); }
-  #chat-form { margin: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 8px 8px 6px; display: flex; flex-direction: column; gap: 4px; }
-  #chat-form:focus-within { border-color: var(--dim); }
-  #chat-form.drop { border-color: var(--accent); border-style: dashed; }
-  #chat-form textarea { font: inherit; font-size: 14px; border: 0; outline: 0; background: none; color: var(--text); resize: none; padding: 4px 6px; max-height: 180px; width: 100%; box-sizing: border-box; }
-  .ctools { display: flex; align-items: center; gap: 2px; }
-  .ctools .grow { flex: 1; }
-  .ctools .ic, .ctools .pill { border: 0; background: none; color: var(--dim); font: inherit; font-size: 13px; cursor: pointer; border-radius: 8px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; }
-  .ctools .ic:hover, .ctools .pill:hover, .pick.open .pill { color: var(--text); background: rgba(127,127,127,.14); }
-  .pick { position: relative; }
-  .pick[hidden] { display: none; }
-  .pick .menu { position: absolute; bottom: calc(100% + 6px); left: 0; min-width: 150px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.25); padding: 4px; z-index: 5; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
-  .pick .menu button { display: flex; width: 100%; justify-content: space-between; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-  .pick .menu button:hover { background: rgba(127,127,127,.14); }
-  .pick .menu button.on::after { content: "✓"; color: var(--accent); }
-  .ctools .send { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--accent); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  .ctools .send:disabled { opacity: .35; cursor: default; }
-  .ctools .send .i-stop, .ctools .send.busy .i-send { display: none; }
-  .ctools .send.busy .i-stop { display: block; }
-  #chat-files { display: flex; flex-wrap: wrap; gap: 6px; }
-  #chat-files:empty { display: none; }
   .att { position: relative; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 12px; color: var(--dim); max-width: 180px; }
   .att img { width: 56px; height: 56px; object-fit: cover; border-radius: 7px; display: block; }
   .att .fname { padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .att .x { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--text); color: var(--bg); font-size: 12px; line-height: 18px; padding: 0; cursor: pointer; }
   .att.up { opacity: .5; }
-  .msg .files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
-  .msg .files img { max-width: 160px; max-height: 120px; border-radius: 8px; display: block; }
-  .msg .files a { color: inherit; font-size: 12px; text-decoration: underline; }
   .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80vw; }
   .toast.show { opacity: 1; }
   table { width: 100%; border-collapse: collapse; }
@@ -341,7 +280,7 @@
     #topbar span { font-weight: 650; }
     .wrap { padding: 20px 20px 90px; }
     /* iOS zooms into fields with text under 16px. */
-    input, textarea, select, #chat-form textarea { font-size: 16px !important; }
+    input, textarea, select { font-size: 16px !important; }
   }
   @media (max-width: 640px) {
     .wrap { padding: 16px 14px 90px; }
@@ -355,13 +294,10 @@
     .card .it { flex-wrap: wrap; } .card .it > .tx { flex-basis: 100%; }
     a.recent { grid-template-columns: 1fr; gap: 2px; }
     .quarters .qrow { grid-template-columns: 4.5em 1fr 8em; gap: 8px; }
-    #chat { inset: 0; right: 0; bottom: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-    #chat-open { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
     .hist-card { width: 100vw; height: 100dvh; border-radius: 0; }
     .hist-head .help { display: none; }
     .hist-body { flex-direction: column; }
     .hist-list { width: auto; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
-    .msg { max-width: 94%; }
   }
   /* No hover on touch screens: the day preview card would only get in the way. */
   @media (hover: none) { #brief { display: none !important; } }
@@ -452,6 +388,16 @@
   .brief-log summary { cursor: pointer; }
   #show { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); color: var(--text); padding: calc(64px + env(safe-area-inset-top)) 6vw calc(40px + env(safe-area-inset-bottom)); }
   #show[hidden] { display: none; }
+  /* A photo, opened over the page it is on. */
+  #zoom { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); cursor: zoom-out; }
+  #zoom[hidden] { display: none; }
+  #zoom img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 6px; }
+  #zoom .zcap { flex: none; color: #ddd; font-size: 14px; text-align: center; max-width: 40em; }
+  #zoom .zcount { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #aaa; font-size: 13px; pointer-events: none; }
+  #zoom .znav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; }
+  #zoom .znav:hover { background: rgba(255,255,255,.22); }
+  #zoom .zprev { left: 12px; } #zoom .znext { right: 12px; }
+  a[data-zoom] { cursor: zoom-in; }
   #show .md { max-width: 26em; margin: 0 auto; font-size: clamp(28px, 7.4vw, 52px); line-height: 1.4; }
   #show .md h1 { display: block; }
   #show .md h1, #show .md h2, #show .md h3 { font-size: 1.15em; margin: .6em 0 .3em; color: inherit; }
@@ -535,7 +481,7 @@
   .src label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 8px 0; }
   table.st td { padding: 8px 10px 8px 0; font-size: 14px; }
   table.st .val { color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
-  .limited .side-tabs, .limited #search, .limited #goto-wrap, .limited #days, .limited #nav-status, .limited #nav-config, .limited #chat-open, .limited #update-banner { display: none !important; }
+  .limited .side-tabs, .limited #search, .limited #goto-wrap, .limited #days, .limited #nav-status, .limited #nav-config, .limited #update-banner { display: none !important; }
   .limited aside { justify-content: flex-start; } .limited .side-foot { margin-top: auto; }
   #nav-out[hidden] { display: none; }
   .note-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
@@ -565,12 +511,13 @@
   .jthumbs img, .jthumbs span { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
   .jthumbs span { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); }
   .md.jentry h1 { display: block; font-size: 20px; line-height: 1.35; margin: 4px 0 14px; }
-  .md.jentry p { line-height: 1.8; }
+  /* An entry is read, not scanned: paragraphs stand well apart. */
+  .md.jentry p { line-height: 1.8; margin: 2em 0; }
   .jfig { margin: 16px 0; }
-  .jfig img, .jfig video { max-width: 100%; max-height: 72vh; border-radius: 10px; display: block; border: 1px solid var(--line); }
+  .jfig img, .jfig video { max-width: 100%; max-height: 72vh; border-radius: 10px; display: block; border: 1px solid var(--line); margin: 0 auto; }
   .jfig video { background: #000; }
   .jfig audio { width: 100%; }
-  .jfig figcaption { font-size: 13px; color: var(--dim); margin-top: 6px; }
+  .jfig figcaption { font-size: 13px; color: var(--dim); margin-top: 6px; text-align: center; }
   .mgal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 16px 0; }
   .mgal.n3 { grid-template-columns: repeat(3, 1fr); }
   .mgal .jfig { margin: 0; }
@@ -648,23 +595,7 @@ darkQuery.addEventListener('change', () => applyAppearance());
 <div id="hist" hidden></div>
 <div id="share" hidden></div>
 <div id="show" hidden></div>
-<button id="chat-open"></button>
-<section id="chat" hidden>
-  <header><span id="chat-title"></span><span><button id="chat-new"></button><button id="chat-close">×</button></span></header>
-  <div id="chat-log"></div>
-  <div id="chat-hints"></div>
-  <form id="chat-form">
-    <div id="chat-files"></div>
-    <textarea id="chat-input" rows="2"></textarea>
-    <div class="ctools">
-      <button type="button" class="ic" id="chat-attach"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg></button><input type="file" id="chat-file" multiple hidden>
-      <div class="pick" id="pick-model"><button type="button" class="pill"><svg viewBox="0 0 20 20" width="15" height="15"><path d="M10 2v16M2 10h16M4.3 4.3l11.4 11.4M15.7 4.3 4.3 15.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg><span></span><svg viewBox="0 0 20 20" width="12" height="12"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="menu" hidden></div></div>
-      <div class="pick" id="pick-effort"><button type="button" class="pill"><svg viewBox="0 0 20 20" width="15" height="15"><path d="M7.5 3.5a2.5 2.5 0 0 0-2.5 2.5 2.5 2.5 0 0 0-1.5 4.3A2.8 2.8 0 0 0 6.5 15a2.5 2.5 0 0 0 3.5 1V4.3a2.5 2.5 0 0 0-2.5-.8ZM12.5 3.5A2.5 2.5 0 0 1 15 6a2.5 2.5 0 0 1 1.5 4.3 2.8 2.8 0 0 1-3 4.7 2.5 2.5 0 0 1-3.5 1" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg><span></span><svg viewBox="0 0 20 20" width="12" height="12"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="menu" hidden></div></div>
-      <span class="grow"></span>
-      <button class="send" id="chat-send"><svg class="i-send" viewBox="0 0 20 20" width="18" height="18"><path d="M10 16V4M5 9l5-5 5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="i-stop" viewBox="0 0 20 20" width="14" height="14"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
-    </div>
-  </form>
-</section>
+<div id="zoom" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -702,10 +633,10 @@ const EN = {
   '每周投入': 'Time per week', '每月投入': 'Time per month', '{0}没有统计到活动。': 'No activity in {0}.', '各季度的重心': 'Focus by quarter',
   '查看表格': 'Show as a table', '项目名': 'Project', '时间': 'Time', '占比': 'Share', '天数': 'Days', '对话': 'Prompts', '提交': 'Commits',
   '其他项目': 'Other projects', '{0} 这一周': 'Week of {0}',
-  '反馈问题或建议': 'Report a bug or suggest a feature', '反馈问题或建议：': 'Report a bug or suggest a feature: ',
-  '外观': 'Appearance', '浅色': 'Light', '深色': 'Dark', '新主题': 'New theme', '跟 AI 助手描述你想要的样子': 'Describe the look you want to the assistant',
-  '帮我做一个新主题：': 'Make me a new theme: ', '删除主题「{0}」？': 'Delete the theme "{0}"?',
-  '点一下就切换。想要别的配色或字体，点"新主题"，或直接跟右下角的 AI 助手说，比如"做一个薄荷绿的主题"。': 'Click one to switch. For other colours or fonts, click "New theme" or tell the assistant in the corner, for example "make a mint green theme".',
+  '反馈问题或建议': 'Report a bug or suggest a feature',
+  '外观': 'Appearance', '浅色': 'Light', '深色': 'Dark',
+  '删除主题「{0}」？': 'Delete the theme "{0}"?',
+  '点一下就切换。想要别的配色或字体，让你的 AI 做一个，比如"做一个薄荷绿的主题"；也可以用命令 {0}。': 'Click one to switch. For other colours or fonts, have your AI make one, for example "make a mint green theme"; or use the command {0}.',
   '界面语言': 'Interface language', '跟随系统': 'Follow the system',
   '网页和菜单栏的语言。日报的语言是另一项设置（language），默认跟随你写作的语言。': 'Language of this page and the menu bar. The language reports are written in is a separate setting (language) and follows the language you write in.',
   '日期': 'Days', '项目': 'Projects', '总结': 'Reviews',
@@ -717,12 +648,12 @@ const EN = {
   '生成总结': 'Write the review', '正在生成总结，大约需要一分钟…': 'Writing the review; about a minute…', '总结已生成': 'Review written',
   '重新生成会丢掉现有内容（包括手动修改）。继续？': 'Rewriting discards the current text, edits included. Continue?',
   '年度总结会优先使用已生成的季度总结，建议先生成各季度。': 'A year\'s review uses its quarters\' reviews where they exist; write the quarters first.', '打开任意一天': 'Open any day', '来源状态': 'Sources', '设置': 'Settings',
-  '今天': 'today', 'AI 助手': 'Assistant', '新对话': 'New chat', '发送': 'Send',
+  '今天': 'today',
   '例如：把周三下午的评审会补进那天的日报': "e.g. add Wednesday's design review to that day's report",
   '有未保存的修改，确定离开？': 'You have unsaved changes. Leave anyway?',
   '{0} 个会话': '{0} sessions', '{0} 次提交': '{0} commits', '{0} 个日程': '{0} events',
   '{0} 个完成的任务': '{0} tasks done', '{0} 条补充': '{0} notes',
-  '已手动修改，后续只追加不覆盖': 'edited by hand; later material is appended, never overwritten', '自动生成': 'generated', '之后又有 {0} 条新素材': '{0} new since',
+  '已手动修改，后续只追加不覆盖': 'edited by hand; later material is appended, never overwritten', '自动生成': 'generated', '之后又有 {0} 条新素材': '{0} new since', '上一张': 'Previous photo', '下一张': 'Next photo',
   '点“更新”现在写进去；不点的话，这一天过完后会自动补上': 'Press "Update" to write them in now; otherwise they are added by themselves once the day is over',
   '点“更新”现在写进去；不点的话，下一次运行时会自动补上': 'Press "Update" to write them in now; otherwise they are added at the next run',
   '这一天还没有采集到素材。': 'Nothing has been collected for this day.',
@@ -765,9 +696,6 @@ const EN = {
   '修改端口后需要执行 daybook init 才会生效。': 'After changing the port, run daybook init for it to take effect.',
   '可以直接告诉我想做什么：补某天的日报、修改内容、记一笔、查看或调整设置、更新项目 roadmap。我会用 daybook 命令替你操作。':
     'Tell me what you want: write or fix a report, note something down, change a setting, update a project roadmap. I act through the daybook command.',
-  '补一下前三天的日报': 'Write the reports for the last three days', '昨天我做了什么？': 'What did I do yesterday?',
-  '记一下：': 'Note: ', '把这篇日报改得更简短': 'Make this report shorter',
-  '正在处理…（生成日报时可能要一两分钟）': 'Working… (writing a report can take a minute or two)', '（没有回复内容）': '(no reply)', '过程（{0} 步）': 'Steps ({0})', '思考了': 'Thought', '执行命令': 'Ran', '读取文件': 'Read', '查找文件': 'Found files', '搜索内容': 'Searched',
   '无法连接 Daybook：': 'Cannot reach Daybook: ',
   '还没有项目。生成第一篇日报后会出现在这里。': 'No projects yet. They appear after the first report.',
   '{0} 天': '{0} days', '{0} 次对话': '{0} prompts', '活跃 {0} 天 · {1} → {2}': 'active {0} days · {1} → {2}',
@@ -795,7 +723,7 @@ const EN = {
   '恢复这个版本': 'Restore this version',
   '这是当前版本': 'This is the current version',
   '这一次把内容清空了。': 'The content was cleared here.',
-  'AI = 自动生成；你 = 在网页上改的；助手 = 右下角对话；命令行 = 你或其他 AI 用命令改的': 'AI = generated; You = edited on this page; Assistant = the chat here; Command line = you or another AI using commands',
+  'AI = 自动生成；你 = 在网页上改的；命令行 = 你或其他 AI 用命令改的': 'AI = generated; You = edited on this page; Command line = you or another AI using commands',
   '关闭': 'Close',
   '局域网访问': 'Network access',
   '只允许这台电脑': 'This computer only',
@@ -803,7 +731,7 @@ const EN = {
   '在手机或另一台电脑上打开下面任一链接（同一个 Wi-Fi）。第一次打开会记住这台设备，之后直接访问地址就行。': 'On a phone or another computer on the same Wi-Fi, open one of these links. The first visit remembers the device; after that the plain address works.',
   '复制': 'Copy',
   '重置访问码': 'Reset access code',
-  '拿到链接的设备能看日报、用助手，也能批准助手提议的命令，等于这台电脑的主人。只在信任的网络里打开；怀疑链接外泄就点"重置访问码"，所有已记住的设备都会失效。': 'A device with the link can read your reports, use the assistant and approve commands it proposes, as if it were you on this computer. Turn this on only on networks you trust; if the link may have leaked, reset the code and every remembered device is locked out.',
+  '拿到链接的设备能看到并修改这里的一切，等于这台电脑的主人。只在信任的网络里打开；怀疑链接外泄就点"重置访问码"，所有已记住的设备都会失效。': 'A device with the link can read and change everything here, as if it were you on this computer. Turn this on only on networks you trust; if the link may have leaked, reset the code and every remembered device is locked out.',
   '打开后，同一网络里的手机、平板或其他电脑可以用访问链接打开这个页面。': 'When on, phones, tablets and other computers on the same network can open this page with an access link.',
   '这台设备是通过局域网打开的。开关和访问码只能在运行 Daybook 的电脑上管理。': 'This device reached Daybook over the network. Network access and its code are managed on the computer Daybook runs on.',
   '正在重启网页服务…': 'Restarting the page service…',
@@ -811,32 +739,9 @@ const EN = {
   '已复制': 'Copied',
   '重置后，之前记住的设备都要重新用新链接打开。继续？': 'After a reset every remembered device must open the new link again. Continue?',
   '访问码已重置': 'Access code reset',
-  '添加图片或文件': 'Add images or files',
   '上传失败：': 'Upload failed: ',
-  '文件还在上传': 'Still uploading',
-  '已运行': 'Ran',
-  '修改设置': 'Change setting',
-  '现在': 'now',
-  '加上': 'add',
-  '去掉': 'remove',
-  '改为': 'new',
-  '运行命令': 'Run a command',
-  '应用': 'Apply',
-  '运行': 'Run',
-  '不用了': 'No thanks',
-  '正在运行…': 'Running…',
-  '已应用': 'Applied',
   '失败': 'Failed',
-  '没有采用': 'Not used',
-  '输出': 'Output',
-  '模型': 'Model',
-  '思考': 'Effort',
-  '低': 'Low', '中': 'Medium', '高': 'High', '很高': 'Extra high', '最高': 'Max',
   '之后的消息会用这个设置': 'Used from the next message on',
-  '停止': 'Stop',
-  '已停止。停止前已经做完的修改会保留。': 'Stopped. Changes made before stopping are kept.',
-  '已 {0} 分钟': '{0} min so far',
-  '刷新或关掉页面不会中断，回来就能看到结果。': 'Reloading or closing the page does not stop it; the answer will be here when you come back.',
   '还没有记录。从下一次生成或修改开始记录。': 'Nothing logged yet. The log starts with the next build or edit.',
   '已恢复': 'Restored',
   '在 Finder 中显示': 'Show in Finder',
@@ -884,7 +789,7 @@ const EN = {
   '新的项目名。填一个已有的项目名，就会合并到那个项目。': 'New project name. Use an existing project\'s name to merge into it.',
   '已改名为 {0}': 'Renamed to {0}',
   '不再统计 {0}？它会从项目列表、时间统计和以后的日报里消失，原始记录会保留。': 'Stop counting {0}? It leaves the project list, the time figures and future reports. Its records are kept.',
-  '{0} 已不再统计。想恢复，可以在对话里说一声。': '{0} is no longer counted. To bring it back, ask in the chat.',
+  '{0} 已不再统计。想恢复，运行 daybook project hide {0} --undo。': '{0} is no longer counted. To bring it back, run daybook project hide {0} --undo.',
   '这一天还没有日报': 'no report for this day yet',
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
@@ -921,7 +826,6 @@ const EN = {
   '彻底删除「{0}」？\n\n连同只有它用到的附件一起清除，无法恢复。': 'Delete "{0}" for good?\n\nIt is removed with the files only it showed, and cannot be brought back.',
   '资料和手记的附件：{0} 个，占 {1}': 'Files of briefs and notes: {0}, taking {1}', '，上限 {0}': ', of {0} allowed', '；磁盘还剩 {0}': '; {0} free on the disk',
   '；最近删除里有 {0} 份资料': '; {0} deleted briefs are still kept', '。删除不再需要的资料可以腾出空间；上限是配置项 attachments_max_mb。': '. Deleting briefs you no longer need makes room; the limit is the setting attachments_max_mb.',
-
   '把这个 Daybook 的全部内容打包成一个文件：日报、手记、资料和附件、状态、指标、面板。里面都是普通的 Markdown 和 JSON，任何解压工具都能打开；换机器时用 daybook restore 还原。不含数据源的凭证和访问码。': 'Everything this Daybook holds, in one file: reports, notes, briefs and their attachments, state, numbers and boards. Inside is plain Markdown and JSON that any archive tool opens; on another machine, daybook restore puts it back. The credentials of sources and the access code are left out.',
   '下载备份': 'Download a backup',
   'claude.ai、ChatGPT 这类不能粘贴令牌的连接器：只填上面的 MCP 地址，它会打开这个 Daybook 的页面，由你确认它能碰什么。这需要地址是公网上的 HTTPS。': 'Connectors that take no pasted token, like claude.ai and ChatGPT: give them only the MCP address above. They open a page of this Daybook, where you choose what they may reach. The address has to be HTTPS on the public internet.',
@@ -964,7 +868,6 @@ const EN = {
   '删除这条素材？': 'Remove this piece?',
   '删除这条素材？它带的照片和视频也会从日记里消失。': 'Remove this piece? Its photos and clips disappear from the entry too.',
   '加为文风参考': 'Add as an example',
-
   '只写日记：加素材、看照片、成文': 'The journal only: add to a day, look at photos, write it up',
   '只是单向参考：日记里可以提一句当天的工作；工作日报永远不会读日记。': 'One way only: an entry may mention the day’s work; a work report never reads the journal.',
   '在日记页点“让 AI 整理”时，借设备 {0} 的模型来写，素材的文字会发到那台设备上；它看不到照片。': '“Have AI write it up” borrows the model of the device {0}: the words of the day are sent to that machine. It cannot see photos.',
@@ -977,7 +880,6 @@ const EN = {
   '已经写进日记的素材（{0}）': 'Already in the entry ({0})',
   '已记到 {0} 的日记素材': 'Added to the journal for {0}',
   '已记到今天的日记素材': 'Added to today’s journal',
-
   '把一篇以前的日记贴在这里': 'Paste an entry you wrote before',
   '把新素材整理进去': 'Work the new pieces in',
   '文件还在上传，稍等一下': 'A file is still being sent. One moment.',
@@ -1017,7 +919,6 @@ const EN = {
   '在这台服务器上装一个 AI 命令行': 'Install an AI command line on this server',
   '在这台电脑上装一个 AI 命令行': 'Install an AI command line on this computer',
   '已取消，不再借这台设备的 AI': 'Stopped: this device’s AI is no longer used',
-
   '怎么接 AI': 'How to connect one',
   '把素材整理成日记，要有一个你已经登录的 AI 来写。有这几种接法：': 'Writing the material up takes an AI you are signed in to. The ways to connect one:',
   '改标题': 'Change title',
@@ -1041,7 +942,6 @@ const EN = {
   '还没有日记。白天随手记一句、放几张照片，晚上或者过几天再整理成那天的日记。': 'No journal yet. Drop in a line or a few photos during the day; write them up as that day’s entry tonight, or days later.',
   '这一天还没有日记。先在下面记点什么。': 'Nothing for this day yet. Add something below.',
   '这个 Daybook 没有接模型，日记由你自己的 AI 来写：给它一个带“日记”权限的令牌，它能看照片。': 'This Daybook has no model: entries are written by an AI of your own that was given the journal. It can look at the photos.',
-
   '连接断了': 'the connection dropped',
   '（没有标题）': '(untitled)',
   '工作': 'Work',
@@ -1081,7 +981,6 @@ const EN = {
   '分享链接': 'Shared links',
   '你分享出去的页面。拿到链接的人不用登录就能看那一页；收回后立刻失效。新的链接在资料、日记或日报页面上点“分享”生成。': 'Pages you shared. Whoever has a link reads that page without signing in; taken back, it stops at once. A new link is made with Share on a brief, a journal entry or a report.',
   '已过期': 'ran out',
-
   '退出': 'Sign out', '面板': 'Boards', '数据来源': 'Sources', '状态': 'State', '设备': 'Devices', '登录': 'Sign-in',
   '数据来源“{0}”等你确认': 'The source "{0}" waits for you to confirm it', '启用之前，什么都不会去读。': 'Nothing is read before you enable it.', '去看看': 'Have a look',
   '“{0}”的数字停在 {1}': 'The numbers of "{0}" stopped at {1}', '“{0}”还没有读到过数字': '"{0}" has not been read yet',
@@ -1104,12 +1003,12 @@ const EN = {
   '这个组件要把 {0} 的页面嵌进来。你允许之后，这个站点的页面才会显示在 Daybook 里。': 'This widget frames a page of {0}. That site is shown inside Daybook only after you allow it.',
   '允许嵌入': 'Allow this site', '往前挪': 'Move earlier', '往后挪': 'Move later', '换个宽度': 'Change width', '换个高度': 'Change height', '移除': 'Remove',
   '别处的 dashboard 上你每天想看的那几个数。Daybook 按你确认过的读法定时去读，每天存一份；数字从哪天起有，趋势就从哪天起有。': 'The few numbers you look at every day on dashboards elsewhere. Daybook reads them on a schedule, the way you confirmed, and keeps one reading a day; the trend starts the day the readings do.',
-  '还没有数据来源。把一个 dashboard 的链接交给 AI 助手，说你每天想看哪几个数，它会提议一个读法，等你确认。': 'No sources yet. Give the assistant a dashboard link and say which numbers you want each day; it proposes how to read them and waits for you to confirm.',
+  '还没有数据来源。把一个 dashboard 的链接交给你的 AI，说你每天想看哪几个数，它会提议一个读法，等你确认。': 'No sources yet. Give your AI a dashboard link and say which numbers you want each day; it proposes how to read them and waits for you to confirm.',
   '谁在用什么：共享的序列、端口、环境、名额。任何一台机器上的 agent 都能来问、来占、来放。': 'Who is using what: shared sequences, ports, environments, slots. An agent on any machine can ask, claim and release.',
   '还没有记下任何状态。让 agent 记一句，比如“序列 Q 被 project-x 占用了”。': 'No state yet. Have an agent note one, for example "sequence Q is taken by project-x".',
-  '这块面板还是空的。跟 AI 助手说你想看什么，比如“把项目 A 的 DAU 最近 30 天做成热力图放首页”。': 'This board is empty. Tell the assistant what you want to see, for example "put project A\'s DAU for the last 30 days on the home board as a heatmap".',
+  '这块面板还是空的。跟你的 AI 说你想看什么，比如“把项目 A 的 DAU 最近 30 天做成热力图放首页”。': 'This board is empty. Tell your AI what you want to see, for example "put project A\'s DAU for the last 30 days on the home board as a heatmap".',
   '排好了': 'Done arranging', '调整排列': 'Arrange',
-  '移除“{0}”？30 天内可以让助手恢复它。': 'Remove "{0}"? The assistant can bring it back within 30 days.',
+  '移除“{0}”？30 天内可以恢复：让你的 AI 做，或运行 daybook widget restore。': 'Remove "{0}"? It can be brought back within 30 days: by your AI, or with daybook widget restore.',
   '允许把 {0} 的页面嵌进 Daybook？那个站点的页面会在这里加载。': 'Allow pages of {0} to be framed in Daybook? That site will load here.',
   '先勾上那一项：这个地址在内网里。': 'Tick the box first: this address is inside a private network.', '已启用，正在读第一次…': 'Enabled; reading for the first time…',
   '已交给那台设备，它在线时就会去读。': 'Handed to that device; it reads when it is online.', '读到了': 'Read', '没有读到：{0}': 'Could not read: {0}',
@@ -1154,12 +1053,8 @@ function applyStaticText() {
   $('#tab-days').textContent = L('日期'); $('#tab-projects').textContent = L('项目'); $('#tab-summaries').textContent = L('总结');
   $('#goto-label').textContent = L('打开任意一天');
   $('#nav-status-text').textContent = L('来源状态'); $('#nav-config').textContent = L('设置'); $('#nav-out').textContent = L('退出');
-  $('#chat-open').textContent = L('AI 助手'); $('#chat-title').textContent = L('AI 助手');
-  if (typeof chatOptions === 'function') chatOptions();
-  $('#chat-new').textContent = L('新对话'); $('#chat-send').title = L('发送'); $('#chat-attach').title = L('添加图片或文件');
   $('#search').placeholder = L('搜索日报和资料…');
   $('#offline').textContent = L('离线：这是上次联网时的内容。勾选和归档要等联网后再做。');
-  $('#chat-input').placeholder = L('例如：把周三下午的评审会补进那天的日报');
 }
 
 async function api(method, path, body) {
@@ -1273,7 +1168,7 @@ function leaving() {
 // home screen has no reload button, and would stay on an old version for days
 // after an update. It reloads itself, unless something typed would be lost.
 function staleAfter(version) {
-  if (!state.version || version === state.version || state.editing || state.jedit || chatState.busy) return false;
+  if (!state.version || version === state.version || state.editing || state.jedit) return false;
   return ![...document.querySelectorAll('textarea, input:not([type]), input[type=text]')].some(e => e.value && e.id !== 'search');
 }
 async function loadDays() {
@@ -1393,7 +1288,7 @@ function renderHistory() {
       : `<p class="help">${L('这一次把内容清空了。')}</p>`;
   }
   box.innerHTML = `<div class="hist-card"><div class="hist-head"><b>${L('修改记录')}</b>
-      <span class="help">${L('AI = 自动生成；你 = 在网页上改的；助手 = 右下角对话；命令行 = 你或其他 AI 用命令改的')}</span>
+      <span class="help">${L('AI = 自动生成；你 = 在网页上改的；命令行 = 你或其他 AI 用命令改的')}</span>
       <button class="btn small" data-hist="close">${L('关闭')}</button></div>
     <div class="hist-body"><ul class="hist-list">${h.changes.length ? h.changes.map(row).join('') : `<li class="help">${L('还没有记录。从下一次生成或修改开始记录。')}</li>`}</ul>
     <div class="hist-view">${view}</div></div></div>`;
@@ -1851,14 +1746,14 @@ function dayList() {
 
 function renderSide() {
   $('#nav-home').classList.toggle('on', state.page === 'home');
-  // Shown once there is a brief: someone who never files one sees nothing new.
-  const bc = state.briefCounts || {};
-  $('#nav-inbox').hidden = !bc.total && !state.limited;
+  // Briefs and boards are kept on a hub, and are found there before the
+  // first one exists; a machine that only collects shows them once it has any.
+  const bc = state.briefCounts || {}, keeps = state.role !== 'collector';
+  $('#nav-inbox').hidden = !bc.total && !state.limited && !keeps;
   $('#nav-inbox').innerHTML = `<span>${L('资料')}</span><span class="wd">${bc.active || ''}</span>`;
   $('#nav-inbox').classList.toggle('on', state.page === 'inbox' || state.page === 'brief');
-  // The boards likewise, once there is a widget, a source or a state.
   const hc = state.hubCounts || {};
-  $('#nav-boards').hidden = !(hc.widgets || hc.sources || hc.states) && !state.limited && state.page !== 'boards';
+  $('#nav-boards').hidden = !(hc.widgets || hc.sources || hc.states) && !state.limited && state.page !== 'boards' && !keeps;
   $('#nav-boards').innerHTML = `<span>${L('面板')}</span>`;
   $('#nav-boards').classList.toggle('on', state.page === 'boards');
   $('#view').classList.toggle('wide', state.page === 'boards');
@@ -2187,7 +2082,7 @@ function briefBody(b, src, show) {
   }).join('');
   const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover);
   return {
-    cover: cover ? `<figure class="bcover"><a href="${src(cover.id)}" target="_blank" rel="noopener"><img src="${src(cover.id)}" alt=""></a></figure>` : '',
+    cover: cover ? `<figure class="bcover"><a href="${src(cover.id)}" data-zoom><img src="${src(cover.id)}" alt=""></a></figure>` : '',
     files: rest.length ? `<h2 class="sec">${L('附件')}</h2><div class="card">${rest.map(a => `<div class="it">
       <span class="tx">${esc(a.name)}<span class="help">${fmtSize(a.size)}</span></span>
       ${inBrowser(a.mime) ? `<a class="btn small" href="${src(a.id)}" target="_blank" rel="noopener">${L('打开')}</a>` : ''}
@@ -2223,6 +2118,52 @@ function closeShow() {
 }
 $('#show').addEventListener('click', e => { if (e.target.closest('[data-show=close]')) closeShow(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#show').hidden) closeShow(); });
+
+// ---- looking at a photo ----
+// A photo opens over the page it is on, not in another tab: the reader is in
+// the middle of an entry, and comes back to where they were. The arrows go
+// through the photos of that page. The link stays a link, so that it can
+// still be opened apart or saved the way the browser offers.
+let zoomList = [], zoomAt = 0;
+function showZoom(i) {
+  zoomAt = (i + zoomList.length) % zoomList.length;
+  const a = zoomList[zoomAt], fig = a.closest('figure'), cap = fig && fig.querySelector('figcaption');
+  $('#zoom').innerHTML = `<img src="${esc(a.getAttribute('href'))}" alt="${esc(cap ? cap.textContent : '')}">` +
+    (cap ? `<div class="zcap">${esc(cap.textContent)}</div>` : '') +
+    (zoomList.length > 1 ? `<div class="zcount">${zoomAt + 1} / ${zoomList.length}</div>
+      <button class="znav zprev" data-zoom-go="-1" aria-label="${esc(L('上一张'))}">‹</button><button class="znav znext" data-zoom-go="1" aria-label="${esc(L('下一张'))}">›</button>` : '');
+  $('#zoom').hidden = false;
+}
+const closeZoom = () => { $('#zoom').hidden = true; $('#zoom').innerHTML = ''; };
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[data-zoom]');
+  if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  // The photos it goes through are those of the same text: an entry's, or one
+  // piece of material's, not every picture the page happens to hold.
+  zoomList = [...(a.closest('.md, .jn-photos, .files') || a.closest('#view, #show, #hist') || document).querySelectorAll('a[data-zoom]')];
+  showZoom(Math.max(0, zoomList.indexOf(a)));
+}, true);
+$('#zoom').addEventListener('click', e => {
+  const go = e.target.closest('[data-zoom-go]');
+  if (go) showZoom(zoomAt + Number(go.dataset.zoomGo)); else closeZoom();
+});
+document.addEventListener('keydown', e => {
+  if ($('#zoom').hidden) return;
+  if (e.key === 'Escape') closeZoom();
+  else if (e.key === 'ArrowLeft' && zoomList.length > 1) showZoom(zoomAt - 1);
+  else if (e.key === 'ArrowRight' && zoomList.length > 1) showZoom(zoomAt + 1);
+});
+// On a touch screen: a swipe goes to the next photo, a tap closes.
+let zoomTouch = null;
+$('#zoom').addEventListener('touchstart', e => { zoomTouch = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$('#zoom').addEventListener('touchend', e => {
+  if (zoomTouch === null || zoomList.length < 2) return;
+  const dx = e.changedTouches[0].clientX - zoomTouch;
+  zoomTouch = null;
+  if (Math.abs(dx) > 50) { e.preventDefault(); showZoom(zoomAt + (dx < 0 ? 1 : -1)); }
+});
 
 // Keeps the briefs in progress, with their files, readable without a
 // connection, and lets go of the ones that were put away. Only where the
@@ -2261,7 +2202,7 @@ async function briefChanged() {
 const notePhotos = [];
 const notePhotoRow = () => `<div id="note-photos" class="note-photos"></div><input type="file" id="note-file" accept="image/*" multiple hidden>`;
 const photosHTML = files => (files || []).length ? `<span class="jn-photos">${files.map(f => /^image\//.test(f.mime)
-  ? `<a href="/api/attachments/${esc(f.id)}" target="_blank" rel="noopener"><img src="/api/attachments/${esc(f.id)}" alt="${esc(f.name)}" loading="lazy"></a>`
+  ? `<a href="/api/attachments/${esc(f.id)}" data-zoom><img src="/api/attachments/${esc(f.id)}" alt="${esc(f.name)}" loading="lazy"></a>`
   : `<a class="file" href="/api/attachments/${esc(f.id)}?download=1">${esc(f.name)}</a>`).join('')}</span>` : '';
 // A phone's photo is several megabytes, sometimes in a format only its maker
 // shows. A JPEG of a sensible size is kept instead.
@@ -2446,7 +2387,7 @@ let jUploading = 0;
 
 function media(f, caption, src) {
   const cap = caption ? `<figcaption>${esc(caption)}</figcaption>` : '';
-  if (/^image\//.test(f.mime)) return `<figure class="jfig"><a href="${src(f.id)}" target="_blank" rel="noopener"><img src="${src(f.id)}" alt="${esc(caption || f.name)}" loading="lazy"></a>${cap}</figure>`;
+  if (/^image\//.test(f.mime)) return `<figure class="jfig"><a href="${src(f.id)}" data-zoom><img src="${src(f.id)}" alt="${esc(caption || f.name)}" loading="lazy"></a>${cap}</figure>`;
   if (/^video\//.test(f.mime)) return `<figure class="jfig"><video src="${src(f.id)}" controls playsinline preload="metadata"></video>${cap}</figure>`;
   if (/^audio\//.test(f.mime)) return `<figure class="jfig"><audio src="${src(f.id)}" controls preload="none"></audio>${cap || `<figcaption>${esc(f.name)}</figcaption>`}</figure>`;
   return `<p class="jfile"><a href="${src(f.id)}?download=1">${esc(caption || f.name)}</a></p>`;
@@ -2486,7 +2427,7 @@ function placedMarkdown(text, files, src, placed) {
   return out.join('\n');
 }
 const jsmall = files => (files || []).length ? `<span class="jn-photos">${files.map(f =>
-  /^image\//.test(f.mime) ? `<a href="${jsrc(f.id)}" target="_blank" rel="noopener"><img src="${jsrc(f.id)}" alt="${esc(f.name)}" loading="lazy"></a>`
+  /^image\//.test(f.mime) ? `<a href="${jsrc(f.id)}" data-zoom><img src="${jsrc(f.id)}" alt="${esc(f.name)}" loading="lazy"></a>`
   : /^video\//.test(f.mime) ? `<video src="${jsrc(f.id)}" controls playsinline preload="metadata"></video>`
   : /^audio\//.test(f.mime) ? `<audio src="${jsrc(f.id)}" controls preload="none"></audio>`
   : `<a class="file" href="${jsrc(f.id)}?download=1">${esc(f.name)}</a>`).join('')}</span>` : '';
@@ -2687,10 +2628,10 @@ async function journalAct(t) {
 }
 
 // ---- boards ----
-// Widgets that an agent or the assistant made, drawn from what the hub holds
+// Widgets that an agent made, drawn from what the hub holds
 // now; the numbers read off other dashboards; and who holds what. The page
 // shows and arranges them. Making a widget or a source is asked for in
-// words, in the chat here or from an agent elsewhere.
+// words, to an agent that works with this hub.
 const num = v => v === null || v === undefined ? '–'
   : Math.abs(v) >= 1e7 ? (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M'
   : v.toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) < 100 ? 2 : 1 });
@@ -2886,13 +2827,13 @@ function renderBoards() {
     const order = { proposed: 0, error: 1, stale: 2 }, rank = x => order[x.freshness] === undefined ? 3 : order[x.freshness];
     inner = `<p class="help" style="margin-bottom:14px">${L('别处的 dashboard 上你每天想看的那几个数。Daybook 按你确认过的读法定时去读，每天存一份；数字从哪天起有，趋势就从哪天起有。')}</p>` +
       (body.sources.length ? [...body.sources].sort((a, b) => rank(a) - rank(b)).map(s => sourceCard(s, manage)).join('')
-        : `<div class="empty"><p>${L('还没有数据来源。把一个 dashboard 的链接交给 AI 助手，说你每天想看哪几个数，它会提议一个读法，等你确认。')}</p></div>`);
+        : `<div class="empty"><p>${L('还没有数据来源。把一个 dashboard 的链接交给你的 AI，说你每天想看哪几个数，它会提议一个读法，等你确认。')}</p></div>`);
   } else if (part === 'state') {
     inner = `<p class="help" style="margin-bottom:6px">${L('谁在用什么：共享的序列、端口、环境、名额。任何一台机器上的 agent 都能来问、来占、来放。')}</p>` +
       (body.states.length ? body.namespaces.map(ns => `<h2 class="sec">${esc(ns)}</h2>` + stateTable(body.states.filter(s => s.namespace === ns), manage, false)).join('')
         : `<div class="empty"><p>${L('还没有记下任何状态。让 agent 记一句，比如“序列 Q 被 project-x 占用了”。')}</p></div>`);
   } else if (!body.widgets.length) {
-    inner = `<div class="empty"><p>${L('这块面板还是空的。跟 AI 助手说你想看什么，比如“把项目 A 的 DAU 最近 30 天做成热力图放首页”。')}</p></div>`;
+    inner = `<div class="empty"><p>${L('这块面板还是空的。跟你的 AI 说你想看什么，比如“把项目 A 的 DAU 最近 30 天做成热力图放首页”。')}</p></div>`;
   } else {
     inner = boardHTML(body, manage);
     if (manage) side = `<button class="btn" data-act="board-arrange">${state.arrange ? L('排好了') : L('调整排列')}</button>`;
@@ -3485,7 +3426,7 @@ $('#view').addEventListener('click', async e => {
     case 'wg-tall': return arrangeBoard(t, (list, at) => { const h = list[at].layout.h || 1; list[at].layout.h = h >= 3 ? 1 : h + 1; });
     case 'wg-rm': {
       const tile = t.closest('[data-wid]');
-      if (!confirm(L('移除“{0}”？30 天内可以让助手恢复它。', $('h3', tile).textContent))) return;
+      if (!confirm(L('移除“{0}”？30 天内可以恢复：让你的 AI 做，或运行 daybook widget restore。', $('h3', tile).textContent))) return;
       try { await api('DELETE', '/api/widgets/' + encodeURIComponent(tile.dataset.wid)); } catch (err) { toast(L('失败：') + err.message); }
       await loadDays().catch(() => {});
       return state.page === 'home' ? loadHome() : loadBoards();
@@ -3749,7 +3690,7 @@ $('#view').addEventListener('click', async e => {
         await api('POST', `/api/project/${encodeURIComponent(name)}/hide`);
         state.projects = (await api('GET', '/api/projects')).projects;
         state.projectNames = state.projects.map(x => x.name);
-        toast(L('{0} 已不再统计。想恢复，可以在对话里说一声。', name));
+        toast(L('{0} 已不再统计。想恢复，运行 daybook project hide {0} --undo。', name));
         state.side = 'projects'; renderSide(); openDay(state.date);
       } catch (err) { toast(L('失败：') + err.message); }
       return;
@@ -3787,16 +3728,17 @@ $('#view').addEventListener('click', async e => {
       try { await api('DELETE', '/api/themes/' + encodeURIComponent(t.dataset.id)); } catch (err) { toast(L('失败：') + err.message); return; }
       reloadTheme();
       return openConfig();
-    case 'feedback':
-      $('#chat-open').click();
-      $('#chat-input').value = L('反馈问题或建议：');
-      $('#chat-input').focus();
+    case 'feedback': {
+      // The project's new-issue form, filled in with the version and which
+      // checks fail. Nothing is sent until it is submitted there. The tab is
+      // opened at once: after the request a browser would block it.
+      const tab = window.open('about:blank', '_blank');
+      try {
+        const r = await api('GET', '/api/issue');
+        if (tab) tab.location.href = r.url; else location.href = r.url;
+      } catch (err) { if (tab) tab.close(); toast(L('失败：') + err.message); }
       return;
-    case 'theme-new':
-      $('#chat-open').click();
-      $('#chat-input').value = L('帮我做一个新主题：');
-      $('#chat-input').focus();
-      return;
+    }
     case 'update-check': await loadUpdate(true); return openConfig();
     case 'update-install': return installUpdate();
     case 'save-instructions':
@@ -3947,7 +3889,7 @@ async function openConfig() {
   c.settings = c.settings.filter(k => k.key !== 'ui_language' && k.key !== 'appearance' && k.key !== 'listen' && k.key !== 'update_channel');
   const onThisMac = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const host = (c.settings.find(k => k.key === 'host') || {}).value || '', role = state.role === 'collector' ? 'collector' : 'hub';
-  const groups = [['collect', L('这台机器采集什么')], ['send', L('发给 hub 什么')], ['write', L('日报怎么写')], ['chat', L('AI 助手')], ['serve', L('页面和访问')], ['machine', L('这台机器')]];
+  const groups = [['collect', L('这台机器采集什么')], ['send', L('发给 hub 什么')], ['write', L('日报怎么写')], ['serve', L('页面和访问')], ['machine', L('这台机器')]];
   const applies = c.settings.filter(k => !k.for || k.for === role);
   const settingRow = k => `<tr><td class="k">${esc(k.key)}</td>
       <td><input type="text" data-key="${esc(k.key)}" value="${esc(Array.isArray(k.value) ? k.value.join(',') : k.value)}">
@@ -3985,9 +3927,8 @@ async function openConfig() {
       <option value="light" ${th.appearance === 'light' ? 'selected' : ''}>${L('浅色')}</option>
       <option value="dark" ${th.appearance === 'dark' ? 'selected' : ''}>${L('深色')}</option>
     </select>
-    <div class="themes">${th.themes.map(themeChip(th.active)).join('')}
-      <button class="theme" data-act="theme-new" title="${L('跟 AI 助手描述你想要的样子')}"><span class="swatch plus">+</span><span class="tname">${L('新主题')}</span></button></div>
-    <p class="help">${L('点一下就切换。想要别的配色或字体，点"新主题"，或直接跟右下角的 AI 助手说，比如"做一个薄荷绿的主题"。')}</p>
+    <div class="themes">${th.themes.map(themeChip(th.active)).join('')}</div>
+    <p class="help">${L('点一下就切换。想要别的配色或字体，让你的 AI 做一个，比如"做一个薄荷绿的主题"；也可以用命令 {0}。', '<code>daybook theme add</code>')}</p>
     <h2 class="sec">${L('局域网访问')}</h2>
     ${lan.listen === 'public' ? `<p class="help">${L('这台 Daybook 放在公网上，经反向代理访问：谁都要先登录，这台电脑自己也一样。要改回去，在它上面运行 {0}。', '<code>daybook config set listen local</code>')}</p>`
     : onThisMac ? `<select id="lan-listen">
@@ -3997,7 +3938,7 @@ async function openConfig() {
     ${lan.listen === 'lan' ? `<p class="help">${L('在手机或另一台电脑上打开下面任一链接（同一个 Wi-Fi）。第一次打开会记住这台设备，之后直接访问地址就行。')}</p>
       <div class="lan-links">${lan.addresses.map(a => `<div><code>${esc(a)}</code><button class="btn small" data-act="lan-copy" data-v="${esc(a)}">${L('复制')}</button></div>`).join('')}</div>
       <div class="bar"><button class="btn" data-act="lan-renew">${L('重置访问码')}</button></div>
-      <p class="help">${L('拿到链接的设备能看日报、用助手，也能批准助手提议的命令，等于这台电脑的主人。只在信任的网络里打开；怀疑链接外泄就点"重置访问码"，所有已记住的设备都会失效。')}</p>`
+      <p class="help">${L('拿到链接的设备能看到并修改这里的一切，等于这台电脑的主人。只在信任的网络里打开；怀疑链接外泄就点"重置访问码"，所有已记住的设备都会失效。')}</p>`
     : `<p class="help">${L('打开后，同一网络里的手机、平板或其他电脑可以用访问链接打开这个页面。')}</p>`}`
     : `<p class="help">${L('这台设备是通过局域网打开的。开关和访问码只能在运行 Daybook 的电脑上管理。')}</p>`}
     ${role === 'hub' ? `<h2 class="sec">${L('Agent 接入')}</h2>
@@ -4198,8 +4139,8 @@ const scrollsSideways = el => {
 let swipe = null;
 document.addEventListener('touchstart', e => {
   swipe = null;
-  if (!drawerMode.matches || e.touches.length !== 1 || !$('#hist').hidden) return;
-  if (e.target.closest('input, textarea, select, #chat') || scrollsSideways(e.target)) return;
+  if (!drawerMode.matches || e.touches.length !== 1 || !$('#hist').hidden || !$('#zoom').hidden) return;
+  if (e.target.closest('input, textarea, select') || scrollsSideways(e.target)) return;
   swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() };
 }, { passive: true });
 document.addEventListener('touchend', e => {
@@ -4217,284 +4158,6 @@ $('#nav-boards').onclick = () => openBoards(state.boardPart);
 $('#nav-out').onclick = async () => { try { await api('POST', '/api/signout'); } catch (_) {} location.replace('/'); };
 $('#nav-status').onclick = openStatus;
 $('#nav-config').onclick = openConfig;
-
-// ---- chat ----
-const chatState = { busy: false, poll: null, open: new Set() };
-const HINTS = ['补一下前三天的日报', '昨天我做了什么？', '记一下：', '把这篇日报改得更简短', '反馈问题或建议：'];
-function chatAdd(kind, html) {
-  const el = document.createElement('div');
-  el.className = 'msg ' + kind;
-  el.innerHTML = html;
-  $('#chat-log').appendChild(el);
-  $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
-  return el;
-}
-const chatWelcome = () => chatAdd('ai', esc(L('可以直接告诉我想做什么：补某天的日报、修改内容、记一笔、查看或调整设置、更新项目 roadmap。我会用 daybook 命令替你操作。')));
-// Draws the conversation the server holds. Called on load, after sending,
-// and while a turn runs; the turn itself runs on the server, so a reload
-// or a closed tab loses nothing.
-// The steps the assistant took: tool calls with what they returned, and
-// what it said along the way. Claude does not hand out its thinking text,
-// so a thinking step shows only that it thought.
-const TOOL_NAMES = { Bash: '执行命令', Read: '读取文件', Glob: '查找文件', Grep: '搜索内容' };
-function stepsHTML(steps, key, live) {
-  if (!steps || !steps.length) return '';
-  const rows = steps.map(x => {
-    if (x.kind === 'thinking') return `<li class="st think">${L('思考了')}${x.detail ? `<div class="out">${esc(x.detail)}</div>` : ''}</li>`;
-    if (x.kind === 'text') return `<li class="st say">${esc(x.detail)}</li>`;
-    const mark = x.error ? '<b class="bad">✕</b>' : x.result !== undefined && x.result !== null && (x.result || !live) ? '✓' : (live ? '<span class="spin"></span>' : '✓');
-    return `<li class="st tool">${mark} <b>${esc(L(TOOL_NAMES[x.tool] || x.tool))}</b> <code>${esc(x.detail || '')}</code>` +
-      (x.result ? `<div class="out">${esc(x.result)}</div>` : '') + '</li>';
-  }).join('');
-  const n = steps.filter(x => x.kind !== 'text').length;
-  const open = live || chatState.open.has(key) ? ' open' : '';
-  return `<details class="steps" data-k="${key}"${open}><summary>${L('过程（{0} 步）', n)}</summary><ol>${rows}</ol></details>`;
-}
-// Drawing replaces every button. Between press and release that would swallow
-// the click (Apply on a card while the assistant still answers), so it waits.
-$('#chat-log').addEventListener('pointerdown', e => { if (e.target.closest('[data-prop]')) chatState.pressed = true; });
-for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => {
-  if (!chatState.pressed) return;
-  setTimeout(() => {   // after the click itself
-    chatState.pressed = false;
-    const st = chatState.held;
-    chatState.held = null;
-    if (st) chatRender(st);
-  });
-});
-function chatRender(st) {
-  if (chatState.pressed) { chatState.held = st; return; }
-  const log = $('#chat-log');
-  // Follow the conversation when it grows or when the reader is at the
-  // end already; otherwise leave them where they were reading.
-  const count = st.messages.length + (st.proposals || []).length + (st.steps || []).length + (st.busy ? 1 : 0);
-  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40 || count !== chatState.count;
-  chatState.count = count;
-  const keep = log.scrollTop;
-  log.innerHTML = '';
-  chatWelcome();
-  // Messages and proposals, in the order they happened.
-  const items = st.messages.map(m => ({ t: m.t, m })).concat((st.proposals || []).map(p => ({ t: p.t, p })))
-    .sort((a, b) => new Date(a.t) - new Date(b.t));
-  for (const { m, p } of items) {
-    if (p) { chatAdd('proposal', proposalCard(p)); continue; }
-    if (m.kind === 'clicked') continue;   // the card shows it
-    if (m.kind === 'ran') { chatAdd('me', `<span class="help">${L('已运行')}</span> <code>${esc(m.text)}</code>`); continue; }
-    const steps = stepsHTML(m.steps, m.t, false);
-    if (m.kind === 'stopped') chatAdd('err', steps + esc(L('已停止。停止前已经做完的修改会保留。')));
-    else if (m.kind === 'me') chatAdd('me', filesHTML(m.files) + esc(m.text));
-    else chatAdd(m.kind, steps + (m.kind === 'ai' ? markdown(m.text || L('（没有回复内容）')) + (m.model ? `<span class="used">${esc(m.model)}</span>` : '') : esc(m.text)));
-  }
-  if (st.busy) {
-    const mins = Math.floor((Date.now() - new Date(st.since)) / 60000);
-    chatAdd('wait', L('正在处理…（生成日报时可能要一两分钟）') + (mins >= 1 ? ' · ' + L('已 {0} 分钟', mins) : '') +
-      `<div class="help">${L('刷新或关掉页面不会中断，回来就能看到结果。')}</div>` + stepsHTML(st.steps, 'live', true));
-  }
-  log.scrollTop = atEnd ? log.scrollHeight : keep;
-  $('#chat-hints').innerHTML = st.messages.length || st.busy ? '' : HINTS.map(h => `<button type="button">${esc(L(h))}</button>`).join('');
-  chatBusy(!!st.busy);
-  chatOptions(st.options);
-}
-function proposalCard(p) {
-  const what = p.kind === 'setting'
-    ? `<div>${L('修改设置')} <code>${esc(p.key)}</code></div>
-       <div class="pv"><span class="help">${L('现在')}</span><code>${esc(p.current || '—')}</code></div>
-       <div class="pv"><span class="help">${p.op === 'add' ? L('加上') : p.op === 'rm' ? L('去掉') : L('改为')}</span><code>${esc(p.value)}</code></div>`
-    : `<div>${L('运行命令')}</div><pre>${esc(p.command)}</pre>`;
-  const status = {
-    pending: `<div class="bar"><button class="btn primary small" data-prop="apply" data-id="${esc(p.id)}">${p.kind === 'setting' ? L('应用') : L('运行')}</button><button class="btn small" data-prop="decline" data-id="${esc(p.id)}">${L('不用了')}</button></div>`,
-    running: `<div class="help">${L('正在运行…')}</div>`,
-    applied: `<div class="help ok">${p.kind === 'setting' ? L('已应用') : L('已运行')}</div>`,
-    failed: `<div class="help bad">${L('失败')}</div>`,
-    declined: `<div class="help">${L('没有采用')}</div>`,
-  }[p.status] || '';
-  const out = p.output ? `<details><summary>${L('输出')}</summary><pre>${esc(p.output)}</pre></details>` : '';
-  return `${p.why ? `<div class="why">${esc(p.why)}</div>` : ''}${what}${status}${out}`;
-}
-$('#chat-log').addEventListener('click', async e => {
-  const b = e.target.closest('[data-prop]');
-  if (!b) return;
-  b.disabled = true;
-  try { await api('POST', `/api/proposals/${encodeURIComponent(b.dataset.id)}/${b.dataset.prop}`); }
-  catch (err) { toast(L('失败：') + err.message); }
-  const st = await chatSync();
-  // Shown at once; the assistant may only now start to answer the click.
-  if (st && b.dataset.prop === 'apply') chatDone();
-});
-const EFFORT_NAME = { low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
-const modelName = v => ({ haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', fable: 'Fable' })[v] || v;
-const effortLabel = v => EFFORT_NAME[v] ? L(EFFORT_NAME[v]) : v;
-function chatOptions(o) {
-  if (o) chatState.opts = o; else o = chatState.opts;
-  if (!o) return;
-  const fill = (id, list, cur, label, key) => {
-    const p = $(id);
-    p.querySelector('.pill span').textContent = label(cur);
-    const html = list.map(v => `<button type="button" data-key="${key}" data-v="${esc(v)}" class="${v === cur ? 'on' : ''}">${esc(label(v))}</button>`).join('');
-    // Left alone when nothing changed: an open menu keeps its place and its clicks.
-    if (p.dataset.html !== html) { p.dataset.html = html; p.querySelector('.menu').innerHTML = html; }
-  };
-  fill('#pick-model', o.models, o.model, modelName, 'chat_model');
-  fill('#pick-effort', o.efforts, o.effort, effortLabel, 'chat_effort');
-  $('#pick-model').hidden = !o.hasModel; $('#pick-effort').hidden = !o.hasEffort;
-  $('#pick-model .pill').title = L('模型'); $('#pick-effort .pill').title = L('思考');
-}
-const closePicks = () => document.querySelectorAll('.pick.open').forEach(p => { p.classList.remove('open'); p.querySelector('.menu').hidden = true; });
-document.addEventListener('click', async e => {
-  const pill = e.target.closest('.pick .pill');
-  const item = e.target.closest('.pick .menu button');
-  if (pill) {
-    const p = pill.parentElement, open = !p.classList.contains('open');
-    closePicks();
-    if (open) {
-      const m = p.querySelector('.menu');
-      p.classList.add('open'); m.hidden = false;
-      // The panel cuts off what reaches past it, so a long list scrolls inside.
-      m.style.maxHeight = Math.max(120, p.getBoundingClientRect().top - $('#chat').getBoundingClientRect().top - 14) + 'px';
-      const on = m.querySelector('.on');
-      if (on) m.scrollTop = on.offsetTop - (m.clientHeight - on.offsetHeight) / 2;
-    }
-    return;
-  }
-  closePicks();
-  if (!item) return;
-  try {
-    await api('PUT', '/api/config', { key: item.dataset.key, value: item.dataset.v });
-    if (item.dataset.key === 'chat_model') chatState.opts.model = item.dataset.v; else chatState.opts.effort = item.dataset.v;
-    chatOptions();
-  } catch (err) { toast(L('失败：') + err.message); }
-});
-function chatBusy(busy) {
-  const b = $('#chat-send');
-  b.classList.toggle('busy', busy);
-  b.title = busy ? L('停止') : L('发送');
-  b.disabled = false;
-}
-// ---- attachments ----
-const pending = [];   // files uploaded for the next message
-function filesHTML(files) {
-  if (!files || !files.length) return '';
-  return `<div class="files">${files.map(f => f.image
-    ? `<a href="/uploads/${encodeURIComponent(f.file)}" target="_blank" rel="noopener"><img src="/uploads/${encodeURIComponent(f.file)}" alt="${esc(f.name)}"></a>`
-    : `<a href="/uploads/${encodeURIComponent(f.file)}">${esc(f.name)}</a>`).join('')}</div>`;
-}
-function drawPending() {
-  $('#chat-files').innerHTML = pending.map((f, i) => `<span class="att ${f.file ? '' : 'up'}" title="${esc(f.name)}">${f.image && f.preview
-    ? `<img src="${f.preview}" alt="">` : `<span class="fname">${esc(f.name)}</span>`}<button type="button" class="x" data-i="${i}">×</button></span>`).join('');
-}
-async function addFiles(list) {
-  for (const file of list) {
-    const f = { name: file.name || 'pasted.png', image: /^image\//.test(file.type) };
-    if (f.image) f.preview = URL.createObjectURL(file);
-    pending.push(f); drawPending();
-    try {
-      const r = await fetch('/api/chat/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'X-Daybook': '1' }, body: file });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || r.statusText);
-      Object.assign(f, { file: j.file, name: j.name });
-    } catch (err) {
-      pending.splice(pending.indexOf(f), 1); toast(L('上传失败：') + err.message);
-    }
-    drawPending();
-  }
-}
-$('#chat-attach').onclick = () => $('#chat-file').click();
-$('#chat-file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-$('#chat-files').addEventListener('click', e => {
-  const x = e.target.closest('.x');
-  if (x) { pending.splice(+x.dataset.i, 1); drawPending(); }
-});
-$('#chat-input').addEventListener('paste', e => {
-  const files = [...(e.clipboardData?.files || [])];
-  if (files.length) { e.preventDefault(); addFiles(files); }
-});
-$('#chat').addEventListener('dragover', e => { e.preventDefault(); $('#chat-form').classList.add('drop'); });
-$('#chat').addEventListener('dragleave', e => { if (!$('#chat').contains(e.relatedTarget)) $('#chat-form').classList.remove('drop'); });
-$('#chat').addEventListener('drop', e => {
-  e.preventDefault(); $('#chat-form').classList.remove('drop');
-  if (e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]);
-});
-// Grows with what is typed, up to its max height.
-$('#chat-input').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; });
-document.addEventListener('toggle', e => {
-  const d = e.target;
-  if (!(d instanceof HTMLDetailsElement) || !d.classList.contains('steps') || d.dataset.k === 'live') return;
-  if (d.open) chatState.open.add(d.dataset.k); else chatState.open.delete(d.dataset.k);
-}, true);
-async function chatSync() {
-  let st;
-  try { st = await api('GET', '/api/chat'); } catch (_) { return; }
-  const was = chatState.busy;
-  chatState.busy = st.busy;
-  chatRender(st);
-  clearTimeout(chatState.poll);
-  if (st.busy) chatState.poll = setTimeout(chatSync, 2000);
-  else if (was) chatDone();
-  return st;
-}
-async function chatDone() {
-  // The assistant may have changed anything; show the current state.
-  try {
-    reloadTheme();
-    await loadDays();
-    if (!state.editing && !state.page) await reloadDay();
-    else if (state.page === 'home') await loadHome();
-    else if (!state.editing && state.page === 'project') await openProject(state.project.name);
-    else if (!state.editing && state.page === 'summary') await openSummary(state.summary.period.name);
-    else if (state.page === 'status') await openStatus();
-    else if (state.page === 'boards') await loadBoards();
-    else if (state.page === 'config' && !$('#view').contains(document.activeElement)) await openConfig();
-  } catch (_) {}
-}
-async function chatReset() {
-  try { chatRender(await api('POST', '/api/chat/new')); } catch (e) { toast(L('失败：') + e.message); }
-}
-async function chatSend(text) {
-  if (chatState.busy) return;
-  if (pending.some(f => !f.file)) { toast(L('文件还在上传')); return false; }
-  const files = pending.filter(f => f.file).map(f => ({ name: f.name, file: f.file }));
-  if (!text.trim() && !files.length) return false;
-  chatState.busy = true;
-  $('#chat-send').disabled = true;
-  try { await api('POST', '/api/chat', { message: text, date: state.page === 'home' ? state.today : state.date, files }); }
-  catch (e) { chatState.busy = false; $('#chat-send').disabled = false; toast(L('失败：') + e.message); return false; }
-  pending.length = 0; drawPending();
-  chatState.busy = false;   // chatSync takes the real state from the server
-  const st = await chatSync();
-  if (st && !st.busy) chatDone();   // it may already have finished
-}
-const setChatOpen = open => {
-  $('#chat').hidden = !open; $('#chat-open').hidden = open;
-  if (open) $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
-  try { localStorage.setItem('daybook-chat-open', open ? '1' : ''); } catch (_) {}
-};
-// On load: reopen the panel if it was open or a turn is still running.
-// Started after the first loadDays, so the chat is drawn in the right language.
-const chatBoot = () => chatSync().then(st => { if (st && (st.busy || localStorage.getItem('daybook-chat-open'))) setChatOpen(true); });
-$('#chat-open').onclick = () => { setChatOpen(true); chatSync(); $('#chat-input').focus(); };
-$('#chat-close').onclick = () => setChatOpen(false);
-$('#chat-new').onclick = chatReset;
-$('#chat-hints').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  // A hint ending in a colon is a starter to finish typing; the others are sent as they are.
-  if (/[:：]\s*$/.test(b.textContent)) { $('#chat-input').value = b.textContent; $('#chat-input').focus(); }
-  else chatSend(b.textContent);
-});
-$('#chat-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  if ($('#chat-send').classList.contains('busy')) {   // the button is Stop while a turn runs
-    $('#chat-send').disabled = true;
-    try { await api('POST', '/api/chat/stop'); } catch (err) { toast(L('失败：') + err.message); }
-    return chatSync();
-  }
-  const t = $('#chat-input').value;
-  if (await chatSend(t) === false) return;
-  $('#chat-input').value = ''; $('#chat-input').style.height = 'auto';
-});
-$('#chat-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$('#chat-send').classList.contains('busy')) $('#chat-form').requestSubmit(); }
-});
 
 // A browser that was let in with an invitation sees the briefs and the
 // boards, and nothing of the days: the page asks who it is before anything.
@@ -4515,7 +4178,6 @@ async function limitedBoot(me) {
     const me = await api('GET', '/api/me').catch(() => ({}));
     if (me.limited) return await limitedBoot(me);
     await loadDays();
-    chatBoot();
     await route();
     // Keeps the page and the briefs in progress readable without a connection.
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(async () => {

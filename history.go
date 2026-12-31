@@ -24,7 +24,7 @@ const (
 	byAI        = "ai"        // the model, while building
 	byDaybook   = "daybook"   // Daybook without a model: the raw material
 	byYou       = "you"       // the user, on the page
-	byAssistant = "assistant" // the assistant in the page's chat
+	byAssistant = "assistant" // the page's chat, which is gone: only on changes it made while it existed
 	byCLI       = "cli"       // the command line: the user or an agent
 	byUnknown   = "unknown"   // a version from before the log existed
 )
@@ -40,12 +40,7 @@ type Change struct {
 }
 
 // cliAuthor is who a command-line change is credited to.
-func cliAuthor() string {
-	if os.Getenv("DAYBOOK_CHAT") == "1" {
-		return byAssistant
-	}
-	return byCLI
-}
+func cliAuthor() string { return byCLI }
 
 func historyPaths(doc string) (dir, base string) {
 	base = strings.TrimSuffix(filepath.Base(doc), filepath.Ext(doc))
@@ -216,7 +211,8 @@ func historyCommand() *Cmd {
 		Path:    []string{"history"},
 		Summary: "Show who changed a daily report, roadmap or review, and when; print or restore an old version.",
 		Discussion: "Each change is logged with its time and author: ai (the model, while building), daybook (built without a model), " +
-			"you (on the page), assistant (the page's chat), cli (the command line: the user or an agent), unknown (from before the log). " +
+			"you (on the page), cli (the command line: the user or an agent), unknown (from before the log); " +
+			"assistant marks a change made by the chat box the page had before 0.1.26. " +
 			"Every version's text is kept, so --show prints one and --restore makes it current again (logged as a new change).",
 		Args: []Arg{{Name: "doc", Summary: "A date (YYYY-MM-DD, today, yesterday), project:<name> for a roadmap, review:<period>, or letter:<year>."}},
 		Opts: []Opt{

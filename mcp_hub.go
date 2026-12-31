@@ -934,7 +934,7 @@ func hubTools() []mcpTool {
 					return nil, err
 				}
 				before := fmt.Sprint(f.Interface())
-				if err := setConfigValue(&cfg, in.Key, in.Value, in.Op); err != nil {
+				if err := configSet(&cfg, in.Key, in.Value, in.Op); err != nil {
 					return nil, err
 				}
 				f, _ = configField(&cfg, in.Key)

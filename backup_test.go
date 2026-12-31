@@ -205,19 +205,6 @@ func TestBackupAndRestore(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(fresh, "only-here.md")); err == nil {
 		t.Fatal("the folder is the backup's, not a mix of both")
 	}
-
-	// The assistant does neither.
-	t.Setenv("DAYBOOK_CHAT", "1")
-	for _, argv := range [][]string{{"backup", filepath.Join(t.TempDir(), "x.tar.gz")}, {"restore", saved, "--replace"}} {
-		cmd, rest := findCmd(commands(), argv)
-		ctx, err := parse(cmd, rest)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, _, err := cmd.Run(ctx); err == nil {
-			t.Fatalf("the assistant ran %v", argv)
-		}
-	}
 }
 
 func keysOf(m map[string]string) []string {

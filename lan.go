@@ -20,8 +20,8 @@ import (
 // By default the page answers on localhost only. With listen set to lan it
 // also answers other devices on the network, but only those that opened the
 // link with the access code once: that sets a cookie for this address. The
-// page can run commands on this computer (through approved proposals) and
-// read its files (through the assistant), so it is never open without it.
+// page shows everything Daybook holds and changes its settings, so it is
+// never open without it.
 
 const tokenCookie = "daybook_access"
 

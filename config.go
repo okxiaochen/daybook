@@ -42,16 +42,10 @@ type Config struct {
 	MaxInputChars    int      `json:"max_input_chars" help:"upper bound on the text sent to the model for one day"`
 	SummarizerCmd    string   `json:"summarizer_cmd" help:"command that writes the daily report: reads the prompt on stdin, prints the answer. Runs every day, so a small fast model is recommended (default: Claude Haiku). none writes a plain outline without a model"`
 	ReviewCmd        string   `json:"review_cmd" help:"command that writes month, quarter and year reviews and drafts roadmaps. It weighs many days against each other and runs rarely, so a stronger model is recommended (default: Claude Sonnet). Empty uses summarizer_cmd"`
-	ChatCmd          string   `json:"chat_cmd" help:"command behind the page's chat box: a Claude Code compatible command line that may read files and run only daybook. {model} and {effort} are replaced with the choices in the chat box; a command line without them hides those menus. none turns the chat off"`
-	ChatModel        string   `json:"chat_model" help:"model the chat box uses, picked in the chat box; put in place of {model} in chat_cmd"`
-	ChatEffort       string   `json:"chat_effort" help:"effort level the chat box uses, picked in the chat box; put in place of {effort} in chat_cmd"`
-	ChatModels       []string `json:"chat_models" help:"models offered in the chat box. Claude's aliases (haiku, sonnet, opus, fable) always mean the newest model of that kind; a full model name works too"`
-	ChatEfforts      []string `json:"chat_efforts" help:"effort levels offered in the chat box"`
 	Listen           string   `json:"listen" help:"local answers only this computer; lan also answers other devices on your network that opened the access link from Settings (use it on networks you trust); public is for a server behind HTTPS: anyone may ask, nobody is trusted for coming from this computer, and the way in is the access link (daybook access), a passkey or a token"`
 	Bind             string   `json:"bind" help:"address the page listens on; empty picks it from listen (this computer only for local, every address otherwise). Set 127.0.0.1 when a reverse proxy on this machine is the only way in"`
 	AccessToken      string   `json:"access_token,omitempty"` // the access code for lan; never listed
 	PublicURL        string   `json:"public_url" help:"address this Daybook is reached at from other devices and by agents, e.g. https://daybook.example.com; used in the links it hands out (to a brief, to the MCP endpoint). Empty uses the address each request came to"`
-	ChatModelsCmd    string   `json:"chat_models_cmd" help:"optional command that prints the models to offer, one per line, for a wrapper that has its own; when set it replaces chat_models"`
 	Appearance       string   `json:"appearance" help:"auto follows the system's light or dark mode; light or dark fixes it. Colours and anything else are changed with a theme: daybook theme"`
 	Theme            string   `json:"theme" help:"theme of the web page; list them with daybook theme, switch with daybook theme use <id>"`
 	ShellEnv         string   `json:"shell_env" help:"on runs the AI commands with the environment of your login shell, so a token, API key, proxy or PATH set in ~/.zshrc works the same as in a terminal (read at run time, kept in memory, never saved); off uses only the environment Daybook was started with"`
@@ -153,12 +147,7 @@ func defaultConfig() Config {
 		MaxInputChars:    60000,
 		SummarizerCmd:    defaultSummarizer,
 		ReviewCmd:        defaultReviewCmd,
-		ChatCmd:          defaultChatCmd,
 		Listen:           "local",
-		ChatModel:        "haiku",
-		ChatEffort:       "medium",
-		ChatModels:       []string{"haiku", "sonnet", "opus", "fable"},
-		ChatEfforts:      []string{"low", "medium", "high", "xhigh", "max"},
 		Exclude:          defaultExclude(),
 		UpdateCheck:      "on",
 		UpdateChannel:    stableChannel,
@@ -203,15 +192,6 @@ func loadConfig() Config {
 		cfg.ReportTimes = clean
 	} else {
 		cfg.ReportTimes = times
-	}
-	for _, old := range oldChatCmds {
-		if cfg.ChatCmd == old {
-			cfg.ChatCmd = defaultChatCmd
-		}
-	}
-	// The model list before fable existed; nobody chose it, so it grows.
-	if strings.Join(cfg.ChatModels, " ") == "haiku sonnet opus" {
-		cfg.ChatModels = defaultConfig().ChatModels
 	}
 	if raw, err := os.ReadFile(hubTokenPath()); err == nil {
 		cfg.HubToken = strings.TrimSpace(string(raw))
@@ -286,7 +266,7 @@ type ConfigKey struct {
 	For   string `json:"for,omitempty"`
 }
 
-// settingPlaces says what each setting is about (collect, send, write, chat,
+// settingPlaces says what each setting is about (collect, send, write,
 // serve, machine) and, as the second word, the one kind of machine it does
 // anything on. Every setting is one machine's own: the page shows a machine
 // what applies to it, a group under each heading, and `daybook config list`
@@ -300,8 +280,6 @@ var settingPlaces = map[string][2]string{
 
 	"language": {"write", "hub"}, "report_times": {"write", "hub"}, "run_on_login": {"write", "hub"}, "max_input_chars": {"write", "hub"},
 	"summarizer_cmd": {"write"}, "review_cmd": {"write", "hub"}, "summarizer_device": {"write", "hub"}, "timezone": {"write", "hub"}, "shell_env": {"write"},
-
-	"chat_cmd": {"chat"}, "chat_model": {"chat"}, "chat_effort": {"chat"}, "chat_models": {"chat"}, "chat_efforts": {"chat"}, "chat_models_cmd": {"chat"},
 
 	"port": {"serve"}, "listen": {"serve"}, "bind": {"serve"}, "public_url": {"serve", "hub"}, "attachments_max_mb": {"serve", "hub"},
 	"ui_language": {"serve"}, "appearance": {"serve"}, "theme": {"serve"},
@@ -378,21 +356,6 @@ func splitList(s string) []string {
 // configSet changes one key. op is "set", "add" or "rm"; the last two only
 // apply to list settings.
 func configSet(cfg *Config, key, value, op string) error {
-	if _, err := configField(cfg, key); err != nil {
-		return err
-	}
-	// These settings decide what Daybook runs. The chat assistant reads
-	// report text, which can carry someone else's words, so it proposes the
-	// change and the user applies it with a click.
-	if protectedSetting(key) && os.Getenv("DAYBOOK_CHAT") == "1" {
-		return fail("daybook propose setting "+key+" <value> --why \"...\"", "%s is changed only with the user's click: propose it instead.", key)
-	}
-	return setConfigValue(cfg, key, value, op)
-}
-
-// setConfigValue is configSet without the chat check: for the user's own
-// click on a proposal.
-func setConfigValue(cfg *Config, key, value, op string) error {
 	f, err := configField(cfg, key)
 	if err != nil {
 		return err
@@ -463,10 +426,11 @@ func setConfigValue(cfg *Config, key, value, op string) error {
 }
 
 // protectedSetting names the settings that decide what code Daybook runs or
-// installs. The chat assistant may not change them.
+// installs, and who may reach it. An agent over MCP may not change them:
+// what it reads can carry someone else's words.
 func protectedSetting(key string) bool {
 	switch key {
-	case "summarizer_cmd", "review_cmd", "chat_cmd", "chat_models_cmd", "source_cmds", "update_repo", "update_channel",
+	case "summarizer_cmd", "review_cmd", "source_cmds", "update_repo", "update_channel",
 		"listen", "public_url", "bind", "hub_url", "lend_model", "metric_cmds", "summarizer_device", "push_detail":
 		return true
 	}
@@ -478,9 +442,6 @@ func configReset(cfg *Config, key string) error {
 	f, err := configField(cfg, key)
 	if err != nil {
 		return err
-	}
-	if protectedSetting(key) && os.Getenv("DAYBOOK_CHAT") == "1" {
-		return fail("daybook propose setting "+key+" <value> --why \"...\"", "%s is changed only with the user's click: propose it instead.", key)
 	}
 	def := defaultConfig()
 	d, _ := configField(&def, key)
@@ -545,10 +506,6 @@ func validateSetting(key, value string) error {
 	case "public_url":
 		if u, err := url.Parse(value); value != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
 			return usageErr("daybook config set public_url https://daybook.example.com", "public_url is an http or https address, not %q.", value)
-		}
-	case "chat_model", "chat_effort":
-		if !choiceRe.MatchString(value) {
-			return usageErr("", "%s may hold letters, digits and . _ - : / @ [ ] only, not %q.", key, value)
 		}
 	}
 	return nil

@@ -534,7 +534,7 @@ func (s MetricSource) runKey() string {
 }
 
 // trusted reports whether a change by this author takes effect at once. Only
-// the user's own does; an agent's, a device's and the assistant's wait.
+// the user's own does; an agent's and a device's wait.
 func trusted(by string) bool { return by == byYou || by == byCLI }
 
 // saveMetricSource creates a source (id empty) or changes one. A source that
@@ -2407,10 +2407,7 @@ A credential is never written into a recipe: name it as {env:NAME} and set the v
 privacy.upload: stats_only keeps the numbers; raw also keeps what was answered, so that another number can be read out of old days later.`
 
 func metricCommands() []*Cmd {
-	hubOnly := func(what string) error {
-		if err := userOnly(what); err != nil {
-			return err
-		}
+	hubOnly := func() error {
 		if loadConfig().joined() {
 			return fail("run it on the hub, or use its page", "this is done on the hub.")
 		}
@@ -2604,7 +2601,7 @@ func metricCommands() []*Cmd {
 		{
 			Path:    []string{"metric", "source", "add"},
 			Summary: "Describe a place Daybook reads numbers from by itself.",
-			Discussion: sourceHelp + "\n\nAdded by you in a terminal it starts at once. Added by an assistant, or from a collector, it waits until you enable it: " +
+			Discussion: sourceHelp + "\n\nAdded by you in a terminal it starts at once. Added by an agent over MCP, or from a collector, it waits until you enable it: " +
 				"on the page under Boards → Sources, or with `daybook metric source enable`. Try a recipe first with --try.",
 			Args: []Arg{{Name: "json", Summary: "The source, as JSON; - reads it from standard input."}},
 			Opts: []Opt{{Name: "try", Summary: "Read it once and print what would be kept, without saving anything."}},
@@ -2615,7 +2612,7 @@ func metricCommands() []*Cmd {
 		{
 			Path:       []string{"metric", "source", "set"},
 			Summary:    "Change a metric source. Only the fields named in the JSON change.",
-			Discussion: sourceHelp + "\n\nA change to what is read, made by an assistant, switches the source off until you enable it again.",
+			Discussion: sourceHelp + "\n\nA change to what is read, made by an agent over MCP, switches the source off until you enable it again.",
 			Args:       []Arg{{Name: "source", Summary: "The source's id or name."}, {Name: "json", Summary: "The fields to change, as JSON; - reads standard input."}},
 			Opts:       []Opt{{Name: "try", Summary: "Read it once with the change and print the result, without saving anything."}},
 			Run: func(c *Ctx) (any, string, error) {
@@ -2625,12 +2622,12 @@ func metricCommands() []*Cmd {
 		{
 			Path:    []string{"metric", "source", "enable"},
 			Summary: "On the hub: switch a metric source on, after reading what it does.",
-			Discussion: "This is the confirmation a proposed source waits for; it is yours to give, not an assistant's. " +
+			Discussion: "This is the confirmation a proposed source waits for; it is yours to give, not an agent's. " +
 				"`daybook metric source show <source>` prints exactly what will be read and which secrets are sent along.",
 			Args: []Arg{{Name: "source", Summary: "The source's id or name."}},
 			Opts: []Opt{{Name: "private", Summary: "Also let the hub read it from an address inside its own network."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := hubOnly("a metric source is enabled"); err != nil {
+				if err := hubOnly(); err != nil {
 					return nil, "", err
 				}
 				src, err := enableMetricSource(c.Arg(0), true, c.Has("private"))
@@ -2702,7 +2699,7 @@ func metricCommands() []*Cmd {
 			Summary: "On the hub: remove a metric source. Its snapshots and numbers are kept.",
 			Args:    []Arg{{Name: "source", Summary: "The source's id or name."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := hubOnly("a metric source is removed"); err != nil {
+				if err := hubOnly(); err != nil {
 					return nil, "", err
 				}
 				if err := removeMetricSource(c.Arg(0)); err != nil {
@@ -2719,9 +2716,6 @@ func metricCommands() []*Cmd {
 			Args:     []Arg{{Name: "name", Summary: "Capitals, digits and underscores, e.g. DAYBOOK_STATS_TOKEN."}},
 			Examples: []string{"pbpaste | daybook secret set DAYBOOK_STATS_TOKEN"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a secret is set"); err != nil {
-					return nil, "", err
-				}
 				name := c.Arg(0)
 				if !envNameRe.MatchString(name) {
 					return nil, "", usageErr("e.g. DAYBOOK_STATS_TOKEN", "a secret's name is capitals, digits and underscores.")
@@ -2760,9 +2754,6 @@ func metricCommands() []*Cmd {
 			Summary: "Forget a credential kept on this machine.",
 			Args:    []Arg{{Name: "name", Summary: "The secret's name."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a secret is removed"); err != nil {
-					return nil, "", err
-				}
 				m := loadSecrets()
 				if _, ok := m[c.Arg(0)]; !ok {
 					return nil, "", fail("daybook secret list", "there is no secret %q here.", c.Arg(0))
@@ -2815,8 +2806,8 @@ func cmdSourceSave(c *Ctx, ref, text string) (any, string, error) {
 	}
 	by := cliAuthor()
 	if c.Has("try") {
-		// Tried on a copy: nothing is saved. An assistant's trial is held to
-		// what is harmless before the user said yes.
+		// Tried on a copy: nothing is saved. A trial by anyone but the user is
+		// held to what is harmless before the user said yes.
 		trial, err := trialSource(id, in)
 		if err != nil {
 			return nil, "", err

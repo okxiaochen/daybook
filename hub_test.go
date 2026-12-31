@@ -192,21 +192,6 @@ func TestTokens(t *testing.T) {
 	if strings.Contains(log, secret) {
 		t.Fatal("the secret is never logged")
 	}
-
-	// The page's assistant reads report text and files, which may carry
-	// someone else's words: it does not hand out access.
-	t.Setenv("DAYBOOK_CHAT", "1")
-	cmd, rest := findCmd(commands(), []string{"token", "add", "sneaky", "--scope", "all"})
-	ctx, err := parse(cmd, rest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := cmd.Run(ctx); err == nil {
-		t.Fatal("the assistant must not make tokens")
-	}
-	if _, ok := findToken("sneaky"); ok || len(loadTokens()) != 2 {
-		t.Fatal("no token was made")
-	}
 }
 
 func TestTokenReachesOnlyItsScopes(t *testing.T) {
@@ -231,11 +216,11 @@ func TestTokenReachesOnlyItsScopes(t *testing.T) {
 		t.Fatalf("a writer files: %d %s", rec.Code, rec.Body)
 	}
 	// Everything a token was not let into is closed to it, whatever it holds:
-	// the reports, the settings, the assistant, other tokens.
+	// the reports, the settings, other tokens.
 	everything := s.token("everything", "all")
 	for _, route := range [][2]string{
 		{"GET", "/api/days"}, {"GET", "/api/day/2026-12-24"}, {"GET", "/api/config"}, {"POST", "/api/config"},
-		{"GET", "/api/tokens"}, {"POST", "/api/tokens"}, {"DELETE", "/api/tokens/reader"}, {"POST", "/api/chat"},
+		{"GET", "/api/tokens"}, {"POST", "/api/tokens"}, {"DELETE", "/api/tokens/reader"},
 		{"GET", "/api/lan"}, {"GET", "/"}, {"GET", "/api/search?q=jacket"}, {"GET", "/api/home"},
 	} {
 		if rec := s.agent(everything, route[0], route[1], map[string]any{"name": "x", "scopes": []string{"all"}}, "X-Daybook", "1"); rec.Code != 403 {

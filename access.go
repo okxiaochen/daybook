@@ -701,9 +701,6 @@ func accessCommands() []*Cmd {
 				"listen decides who may ask at all: local (this computer only), lan (devices on your network, with the link) or public " +
 				"(anywhere, and nothing is trusted for coming from this computer; for a server behind HTTPS).",
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("how devices get in is looked up"); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				a := loadAccess()
 				res := map[string]any{"listen": cfg.Listen, "links": []string{}, "sessions": len(a.Sessions), "passkeys": len(a.Passkeys)}
@@ -735,9 +732,6 @@ func accessCommands() []*Cmd {
 			Path:    []string{"access", "renew"},
 			Summary: "Make a new access code. Every device let in by the old link has to open the new one.",
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("the access code is renewed"); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				cfg.AccessToken = newToken()
 				if err := saveConfig(cfg); err != nil {
@@ -759,9 +753,6 @@ func accessCommands() []*Cmd {
 				{Name: "area", Value: "work|life", Summary: "Let that browser see only the briefs and boards marked with this side, and nothing else."},
 			},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("an invitation is made"); err != nil {
-					return nil, "", err
-				}
 				days := 0
 				fmt.Sscan(c.Str("days"), &days)
 				code, err := newInvite(c.Str("name"), limitedScopes, days, c.Str("area"))
@@ -777,9 +768,6 @@ func accessCommands() []*Cmd {
 			Summary: "Sign a browser out.",
 			Args:    []Arg{{Name: "session", Summary: "Its id (ses_…), as `daybook access` prints it."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a browser is signed out"); err != nil {
-					return nil, "", err
-				}
 				if err := removeSession(c.Arg(0)); err != nil {
 					return nil, "", err
 				}

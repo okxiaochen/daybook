@@ -643,9 +643,6 @@ func stateCommands() []*Cmd {
 				}
 				in := StateInput{By: c.Str("by"), Force: c.Has("force")}
 				if in.Force {
-					if err := userOnly("somebody else's claim is released"); err != nil {
-						return nil, "", err
-					}
 					if loadConfig().joined() {
 						return nil, "", fail("run it on the hub, or use the page", "--force is given on the hub itself.")
 					}
@@ -725,9 +722,6 @@ func stateCommands() []*Cmd {
 			Summary: "On the hub: take a state away. Its history is kept.",
 			Args:    []Arg{name},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a state is removed"); err != nil {
-					return nil, "", err
-				}
 				ns, key, err := splitState(c.Arg(0))
 				if err != nil {
 					return nil, "", err

@@ -474,9 +474,6 @@ func shareCommands() []*Cmd {
 				{Name: "label", Value: "text", Summary: "A note of your own about this link: who it is for, where it is posted. Only you see it."}},
 			Examples: []string{`daybook share add brief_0a1b2c3d4e5f --days 30 --label "family chat"`, "daybook share add journal:2026-12-28", "daybook share add report:2026-12-29 --days 1"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a share link is made"); err != nil {
-					return nil, "", err
-				}
 				kind, ref := shareBrief, c.Arg(0)
 				if k, rest, ok := strings.Cut(ref, ":"); ok {
 					kind, ref = k, rest
@@ -530,9 +527,6 @@ func shareCommands() []*Cmd {
 			Args:     []Arg{{Name: "id", Summary: "The share's id, from `daybook share list`."}, {Name: "label", Summary: "The note. \"\" removes it.", Optional: true}},
 			Examples: []string{`daybook share label shr_0a1b2c3d4e5f "sent to Mom"`},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a share link is labelled"); err != nil {
-					return nil, "", err
-				}
 				s, err := labelShare(c.Arg(0), c.Arg(1), cliAuthor())
 				if err != nil {
 					return nil, "", err
@@ -545,9 +539,6 @@ func shareCommands() []*Cmd {
 			Summary: "Take a link back: it stops working at once",
 			Args:    []Arg{{Name: "id", Summary: "The share's id, from `daybook share list`."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a share link is taken back"); err != nil {
-					return nil, "", err
-				}
 				if err := removeShare(c.Arg(0), cliAuthor()); err != nil {
 					return nil, "", err
 				}

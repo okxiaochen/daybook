@@ -1891,9 +1891,6 @@ func briefCommands() []*Cmd {
 					return res, text, err
 				}
 				if c.Has("forever") {
-					if os.Getenv("DAYBOOK_CHAT") == "1" {
-						return nil, "", fail("tell the user to do it on the page: Briefs, Recently deleted", "removing a brief for good is for the user alone.")
-					}
 					if err := purgeBrief(c.Arg(0), cliAuthor()); err != nil {
 						return nil, "", err
 					}

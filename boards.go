@@ -1634,9 +1634,6 @@ func boardCommands() []*Cmd {
 			Summary: "Remove a board. Its widgets are kept.",
 			Args:    []Arg{{Name: "board", Summary: "The board's id."}},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a board is removed"); err != nil {
-					return nil, "", err
-				}
 				if err := openBoards().remove(c.Arg(0)); err != nil {
 					return nil, "", err
 				}

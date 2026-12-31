@@ -742,7 +742,7 @@ func TestWidgetsAndBoards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The assistant tries a chart, reads the numbers behind it, then saves it.
+	// An agent tries a chart, reads the numbers behind it, then saves it.
 	heat := map[string]any{"title": "Project A: DAU, last 30 days", "renderer": "chart", "spec": map[string]any{"type": "calendar"},
 		"data_query": map[string]any{"project": "project-a", "metric": "dau", "range": "30d"}}
 	out, failed := s.call(agent, "preview_widget", heat)
@@ -1143,7 +1143,7 @@ func TestDeviceSide(t *testing.T) {
 		}
 	}
 	// Settings a hub may change on a collector are a short list.
-	for _, key := range []string{"summarizer_cmd", "source_cmds", "metric_cmds", "hub_url", "lend_model", "listen", "chat_cmd"} {
+	for _, key := range []string{"summarizer_cmd", "source_cmds", "metric_cmds", "hub_url", "lend_model", "listen"} {
 		if _, err := doJob(cfg, job("collector.config", map[string]string{"key": key, "value": "x"})); err == nil {
 			t.Errorf("a hub changed %s on a collector", key)
 		}
@@ -1490,7 +1490,7 @@ func TestAdminTools(t *testing.T) {
 		t.Fatalf("a setting with a credential in it: %v", out)
 	}
 	// What decides what runs, or who gets in, is the user's alone.
-	for _, key := range []string{"summarizer_cmd", "review_cmd", "chat_cmd", "source_cmds", "metric_cmds", "listen", "bind", "public_url", "update_repo", "hub_url", "lend_model", "summarizer_device", "role", "port"} {
+	for _, key := range []string{"summarizer_cmd", "review_cmd", "source_cmds", "metric_cmds", "listen", "bind", "public_url", "update_repo", "hub_url", "lend_model", "summarizer_device", "role", "port"} {
 		if out, failed := s.call(admin, "update_config", map[string]any{"key": key, "value": "x"}); !failed {
 			t.Errorf("an agent changed %s: %v", key, out)
 		}
@@ -2614,7 +2614,7 @@ func TestTheModelCheckExplainsASignInThatFailed(t *testing.T) {
 // Every setting is one machine's own, and is about one thing: the page
 // groups them by that and shows a machine only what applies to it.
 func TestEverySettingHasItsPlace(t *testing.T) {
-	groups := map[string]bool{"collect": true, "send": true, "write": true, "chat": true, "serve": true, "machine": true}
+	groups := map[string]bool{"collect": true, "send": true, "write": true, "serve": true, "machine": true}
 	seen := map[string]bool{}
 	for _, k := range configKeys(defaultConfig()) {
 		seen[k.Key] = true
@@ -3145,5 +3145,72 @@ func TestAnAgentWritesAnOldDayOfTheJournal(t *testing.T) {
 		if strings.Contains(string(raw), "YYYY-MM-DD, today or yesterday") {
 			t.Errorf("%s still describes its date in words that read as a limit", tool.Name)
 		}
+	}
+}
+
+// ---- the page has no assistant ----
+
+// The chat box the page had is gone, with its settings, its proposal cards
+// and its commands. A config written while it existed still loads, and loses
+// those settings the next time it is saved.
+func TestThePageHasNoAssistant(t *testing.T) {
+	s := newHub(t)
+	old := `{"role":"hub","host":"old-mac","summarizer_cmd":"none","shell_env":"off","chat_cmd":"claude -p --model {model}","chat_model":"opus","chat_effort":"high","chat_models":["haiku","opus"],"chat_efforts":["low"],"chat_models_cmd":"list-models"}`
+	if err := os.WriteFile(configPath(), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := loadConfig()
+	if cfg.Host != "old-mac" || cfg.SummarizerCmd != "none" {
+		t.Fatalf("a config from before did not load: %+v", cfg)
+	}
+	for _, k := range configKeys(cfg) {
+		if strings.HasPrefix(k.Key, "chat") || k.Group == "chat" {
+			t.Errorf("a setting of the assistant is still listed: %s", k.Key)
+		}
+	}
+	if err := configSet(&cfg, "chat_cmd", "x", "set"); err == nil {
+		t.Error("chat_cmd can still be set")
+	}
+	if err := saveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(configPath()); strings.Contains(string(raw), "chat_") {
+		t.Errorf("the saved config keeps the assistant's settings:\n%s", raw)
+	}
+
+	// Nothing answers where it was, on the page or on the command line.
+	for _, route := range [][2]string{
+		{"GET", "/api/chat"}, {"POST", "/api/chat"}, {"POST", "/api/chat/new"}, {"POST", "/api/chat/stop"},
+		{"POST", "/api/chat/upload?name=a.png"}, {"GET", "/uploads/0123456789ab-a.png"},
+		{"POST", "/api/proposals/aaaaaaaa/apply"}, {"POST", "/api/proposals/aaaaaaaa/decline"},
+	} {
+		if rec := s.page(route[0], route[1], nil); rec.Code != 404 && rec.Code != 405 {
+			t.Errorf("%s %s answers %d", route[0], route[1], rec.Code)
+		}
+	}
+	for _, c := range commands() {
+		if c.Path[0] == "propose" || c.Path[0] == "chat" {
+			t.Errorf("the command %v is still there", c.Path)
+		}
+	}
+	for _, word := range []string{"chat-open", "/api/chat", "/api/proposals", "chatState"} {
+		if strings.Contains(string(indexHTML), word) {
+			t.Errorf("the page still has %q", word)
+		}
+	}
+
+	// A change it made while it existed keeps its author.
+	path, err := docPath(loadConfig(), "2026-12-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveTracked(path, "old text", byAssistant, "edited", ""); err != nil {
+		t.Fatal(err)
+	}
+	if log := readHistory(path); len(log) != 1 || log[0].By != "assistant" {
+		t.Fatalf("history: %+v", log)
+	}
+	if text := changesText(readHistory(path)); !strings.Contains(text, "assistant") {
+		t.Errorf("the history no longer names it:\n%s", text)
 	}
 }

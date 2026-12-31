@@ -113,7 +113,6 @@ DAYBOOK_AI=claude deploy/fly.sh my-daybook-7f3a
   line and the token are both there, the hub sets `summarizer_cmd` and
   `review_cmd` to their defaults (a small model for the daily reports, a
   larger one for reviews and roadmaps); after that those settings are yours.
-  The page's assistant uses the same command line.
 - **The token** is what `claude setup-token` prints. It signs Claude Code in
   with your Pro, Max, Ultra, Team or Enterprise plan and lasts a year. What
   the hub writes is use of that plan, like anything else you run with it. It

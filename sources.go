@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 	"time"
@@ -122,15 +121,6 @@ func (r sourceTry) text() string {
 	return b.String()
 }
 
-// refuseInChat keeps the page's assistant from running a command of its own
-// choice through a source: it may run every daybook command without asking.
-func refuseInChat(hint string) error {
-	if os.Getenv("DAYBOOK_CHAT") != "1" {
-		return nil
-	}
-	return fail(hint, "a source command is run or changed only with the user's click: propose it instead.")
-}
-
 func sourceCommands() []*Cmd {
 	return []*Cmd{
 		{
@@ -167,9 +157,6 @@ func sourceCommands() []*Cmd {
 			Examples: []string{"daybook source add ~/bin/merged-mrs.sh"},
 			Run: func(c *Ctx) (any, string, error) {
 				line := strings.TrimSpace(c.Arg(0))
-				if err := refuseInChat(`daybook propose setting source_cmds "<command>" --op add --why "..."`); err != nil {
-					return nil, "", err
-				}
 				if line == "" || strings.Contains(line, ",") {
 					// Lists are typed with commas between the entries, here and on the page.
 					return nil, "", usageErr("put it in a script file and add that", "a source command cannot be empty or contain a comma.")
@@ -215,9 +202,6 @@ func sourceCommands() []*Cmd {
 				lines := cfg.SourceCmds
 				if line := strings.TrimSpace(c.Arg(0)); line != "" {
 					if !contains(lines, line) {
-						if err := refuseInChat(`daybook propose run --cmd "daybook source test '<command>'" --why "..."`); err != nil {
-							return nil, "", err
-						}
 					}
 					lines = []string{line}
 				}
@@ -257,9 +241,6 @@ func sourceCommands() []*Cmd {
 			Args:       []Arg{{Name: "command", Summary: "The command line as `source list` prints it."}},
 			Run: func(c *Ctx) (any, string, error) {
 				line := strings.TrimSpace(c.Arg(0))
-				if err := refuseInChat(`daybook propose setting source_cmds "<command>" --op rm --why "..."`); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				kept := []string{}
 				for _, l := range cfg.SourceCmds {

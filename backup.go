@@ -320,9 +320,6 @@ func backupCommands() []*Cmd {
 				"daybook backup - | ssh me@server 'cat > daybook.tar.gz'",
 			},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a backup is made"); err != nil {
-					return nil, "", err
-				}
 				cfg := loadConfig()
 				path := c.Arg(0)
 				if path == "-" {
@@ -373,9 +370,6 @@ func backupCommands() []*Cmd {
 				"daybook restore daybook.tar.gz --replace",
 			},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := userOnly("a backup is restored"); err != nil {
-					return nil, "", err
-				}
 				info, aside, err := restoreBackup(c.Arg(0), c.Has("replace"))
 				if err != nil {
 					return nil, "", err
