@@ -3119,3 +3119,31 @@ func TestAJoinedMachinesGlanceComesFromItsHub(t *testing.T) {
 		}
 	})
 }
+
+// A day of the journal can be written however long ago it was. The tools say
+// so in words an agent cannot take for "only today and yesterday", which is
+// how one read "YYYY-MM-DD, today or yesterday".
+func TestAnAgentWritesAnOldDayOfTheJournal(t *testing.T) {
+	s := newHub(t)
+	tok := s.token("muse", "journal:write")
+	old := time.Now().AddDate(0, 0, -40).Format(dateFmt)
+	if res, isErr := s.call(tok, "add_journal_material", map[string]any{"date": old, "text": "the game, 3:2 in overtime"}); isErr {
+		t.Fatalf("material for a day forty days ago: %v", res)
+	}
+	res, isErr := s.call(tok, "write_journal", map[string]any{"date": old, "text_md": "# The game\n\nThree to two, in overtime."})
+	if isErr || res["date"] != old {
+		t.Fatalf("an entry for a day forty days ago: %v", res)
+	}
+	if d := readJournalDay(old, ""); !d.Entry.Exists || d.Pending != 0 {
+		t.Fatalf("the old day after it was written: %+v", d.Entry)
+	}
+	if res, isErr := s.call(tok, "write_journal", map[string]any{"date": time.Now().AddDate(0, 0, 1).Format(dateFmt), "text_md": "tomorrow"}); !isErr {
+		t.Fatalf("a day that has not begun was written: %v", res)
+	}
+	for _, tool := range mcpTools() {
+		raw, _ := json.Marshal(tool.Schema)
+		if strings.Contains(string(raw), "YYYY-MM-DD, today or yesterday") {
+			t.Errorf("%s still describes its date in words that read as a limit", tool.Name)
+		}
+	}
+}

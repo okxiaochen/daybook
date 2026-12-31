@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var dateArg = Arg{Name: "date", Summary: "YYYY-MM-DD, today or yesterday. Defaults to today.", Optional: true}
+var dateArg = Arg{Name: "date", Summary: "Any day: YYYY-MM-DD, or the word today or yesterday. Defaults to today.", Optional: true}
 
 func commands() []*Cmd {
 	var all []*Cmd

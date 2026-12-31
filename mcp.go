@@ -566,7 +566,7 @@ func briefTools() []mcpTool {
 			Title:       "Read a day",
 			Description: "Read one day of the user's work log: the daily report (Markdown, written from their coding sessions, commits, calendar and finished tasks), the notes added that day, and the briefs that belong to it.",
 			Scopes:      []string{"days:read"},
-			Schema:      schemaObject(props{"date": schemaString("YYYY-MM-DD, today or yesterday. Default today.")}),
+			Schema:      schemaObject(props{"date": schemaString("Any day, as YYYY-MM-DD; the words today and yesterday are understood too. Default today.")}),
 			ReadOnly:    true,
 			Run: func(c *mcpCall) (any, error) {
 				var in struct {
@@ -597,7 +597,7 @@ func briefTools() []mcpTool {
 			Schema: schemaObject(props{
 				"text":            schemaString("What happened, in the user's words, one or two sentences."),
 				"attachment_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Photos or files that belong to the note: ids from upload_attachment. A note may be photos alone."},
-				"date":            schemaString("YYYY-MM-DD, today or yesterday. Default today."),
+				"date":            schemaString("Any day, as YYYY-MM-DD; the words today and yesterday are understood too. Default today."),
 				"idempotency_key": schemaString("Any string unique to this request, so that a retry does not add it twice."),
 			}),
 			Idempotent: true,

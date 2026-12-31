@@ -591,7 +591,7 @@ func moreTools() []mcpTool {
 				"To record something that happened, prefer add_note: a note is taken into the report when it is next written.",
 			Scopes: []string{"days:write"},
 			Schema: schemaObject(props{
-				"date":      schemaString("YYYY-MM-DD, today or yesterday. Default today."),
+				"date":      schemaString("Any day, as YYYY-MM-DD; the words today and yesterday are understood too. Default today."),
 				"find":      schemaString("A text that occurs exactly once in the report."),
 				"replace":   schemaString("What to put in its place. Needed with find."),
 				"append_md": schemaString("Markdown to add at the end."),

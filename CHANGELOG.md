@@ -85,6 +85,7 @@ the release notes and does not publish a version without one.
 - 一天过完后会自动补写一次日报：过了零点 20 分钟左右，Daybook 把前一天在最后一次生成之后才出现的内容写进那天的日报，傍晚生成之后做的事不会再漏掉。当时电脑关着或睡着就先记着，下次开机时补上；日报由另一台电脑代写的，等那台电脑上线再补。没改过的日报会重写，改过的只在末尾追加；没有新内容就不调用 AI。
 - 日报页面会告诉你它是不是最新的：生成时间后面出现“之后又有 N 条新素材”时，说明这些内容还没写进日报，“更新”按钮会高亮，点一下马上写进去。
 - 合上盖子的电脑再打开后，一分钟内就会把内容发给 hub，不再等到下一个 15 分钟。
+- 修复：接进来的 AI 会以为只能写今天和昨天的日记（日报和笔记也一样）。其实任何一天都能写，是工具说明里“YYYY-MM-DD, today or yesterday”这句被读成了限制。现在说明里写清楚：哪一天都可以，today 和 yesterday 只是两个可以直接用的词。
 - 修复：AI 有时把项目标题写成“个人主页（my-site）”这样带说明的样子，这个标题就不再链接到项目页，旁边的投入时间不显示，项目页里也少了这一天。现在名字旁边带括号说明的标题照样认得出是哪个项目，同时要求 AI 只写项目名。
 - 修复：有的日报在“未完成事项”上面多出一行 `<!-- open-items -->` 标题。那是 Daybook 用来找到这一节的隐藏标记，AI 偶尔把它写成了标题。现在保存前会改回来，已经存下的日报显示时也不再露出它。
 
@@ -166,6 +167,7 @@ the release notes and does not publish a version without one.
 - A day's report is brought up to date once the day is over: about twenty minutes after midnight, Daybook writes into yesterday's report what turned up after it was last written, so the evening's work after the 18:30 report is no longer left out. With the computer off or asleep at that hour it is done when the computer is next on; where another computer writes the reports, when that one is next online. A report you did not edit is rewritten, one you did gets the additions at its end, and no model is called when nothing is new.
 - A report's page says whether it is current: "N new since" after the time it was written means that much has been gathered and is not in the report yet. "Update" is highlighted then, and writes it in at once.
 - A laptop that was closed sends to its hub within a minute of being opened, instead of at its next quarter of an hour.
+- Fixed: a connected AI took it that only today's and yesterday's journal could be written (the same for reports and notes). Any day can: the tools described a date as "YYYY-MM-DD, today or yesterday", which read as a limit. They now say that any day will do and that today and yesterday are two words that are understood.
 - Fixed: the model sometimes wrote a project's heading with an explanation, as in "Personal site (my-site)". That heading then did not link to the project's page, showed no time beside it, and the project's page missed the day. A heading with words in brackets beside the name is now read as that project, and the model is told to write the name alone.
 - Fixed: some reports showed a heading `<!-- open-items -->` above the open items. It is the hidden mark Daybook finds that section by, and the model sometimes wrote it as a heading. It is now put right before a report is saved, and reports saved with it no longer show it.
 

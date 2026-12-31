@@ -190,7 +190,7 @@ func parseDate(s string) (string, error) {
 		return now.AddDate(0, 0, -1).Format(dateFmt), nil
 	}
 	if _, err := time.ParseInLocation(dateFmt, s, time.Local); err != nil {
-		return "", usageErr("use YYYY-MM-DD, today or yesterday", "%q is not a date.", s)
+		return "", usageErr("a day is written YYYY-MM-DD; the words today and yesterday work too", "%q is not a date.", s)
 	}
 	return s, nil
 }

@@ -1041,7 +1041,7 @@ const journalInstructions = `
 The journal (tools named *journal*, for a token that was given the journal scope) is the user's private diary, apart from the work reports. During a day they drop in material: a line, photos, a clip. When they ask you to write a day up ("整理成今天的日记", "write up yesterday"), call get_journal_day for that day, look at its photos with get_journal_photo (you cannot watch a video: go by what they wrote next to it), and save the entry with write_journal. Write it the way the answer's "style" says: their instructions, and their earlier entries as examples of their voice. First person, their language, only what the material supports. Place a photo or a video in the text as ![a short caption](att_…) alone on a line. If an entry is already there, they may have edited it: keep their words, work the new material in, and pass the version you read as if_version. When they tell you something to remember about a day, or hand you a picture for it, add_journal_material files it for later. Nothing from the journal goes into a brief, a note or a work report unless they ask.`
 
 func journalTools() []mcpTool {
-	dateArg := schemaString("YYYY-MM-DD, today or yesterday. Default today. Not a day that has not begun.")
+	dateArg := schemaString("Any day that has begun, however long ago, as YYYY-MM-DD; the words today and yesterday are understood too. Default today.")
 	return []mcpTool{
 		{
 			Name:  "add_journal_material",
@@ -1388,7 +1388,7 @@ func (j journalStore) setStyle(p stylePatch) (styleView, error) {
 }
 
 func journalCommands() []*Cmd {
-	dateOpt := Opt{Name: "date", Value: "date", Summary: "The day: YYYY-MM-DD, today or yesterday. Default today."}
+	dateOpt := Opt{Name: "date", Value: "date", Summary: "The day, any that has begun: YYYY-MM-DD, or the word today or yesterday. Default today."}
 	readText := func(c *Ctx, i int) (string, error) {
 		if path := c.Str("file"); path != "" {
 			raw, err := os.ReadFile(expandPath(path))
