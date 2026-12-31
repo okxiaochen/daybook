@@ -165,6 +165,73 @@ func TestAPhotoTakenOutOfAnEntryWaitsAgain(t *testing.T) {
 
 // The same topics from the command line, on the hub and from a machine that
 // joined it.
+// A topic's address, and the address of all of them, open the page: a
+// reload or a link from elsewhere lands where it says.
+func TestTheTopicPagesOpenByAddress(t *testing.T) {
+	s := newHub(t)
+	for _, path := range []string{"/tags", "/tag/travel", "/tag/%E6%97%85%E8%A1%8C"} {
+		if rec := s.page("GET", path, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "<!doctype html>") && !strings.Contains(rec.Body.String(), "<!DOCTYPE html>") {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+	}
+}
+
+// What ties the parts together: a brief belongs to a project and to days.
+// A project's briefs can be asked for, and a day of the journal says which
+// briefs cover it, to a caller that reads briefs.
+func TestABriefIsFoundByItsProjectAndItsDays(t *testing.T) {
+	s := newHub(t)
+	both := s.token("writer", "briefs:write", "journal:write")
+	onlyJournal := s.token("diarist", "journal:write")
+	day := time.Now().Format(dateFmt)
+	res, isErr := s.call(both, "create_brief", map[string]any{"title": "Kansai in spring", "project": "trips", "date_range": []string{day, day},
+		"sections": []map[string]any{{"body_md": "The plan."}}})
+	if isErr {
+		t.Fatalf("create_brief: %v", res)
+	}
+	if res, isErr := s.call(both, "create_brief", map[string]any{"title": "Return the jacket", "sections": []map[string]any{{"body_md": "Steps."}}}); isErr {
+		t.Fatalf("create_brief: %v", res)
+	}
+	titles := func(v any) string {
+		list, _ := v.([]any)
+		out := []string{}
+		for _, x := range list {
+			out = append(out, fmt.Sprint(x.(map[string]any)["title"], "/", x.(map[string]any)["project"]))
+		}
+		return strings.Join(out, ",")
+	}
+	// The page's list and the tool, held to the project.
+	var listed struct {
+		Briefs []map[string]any `json:"briefs"`
+		Counts map[string]int   `json:"counts"`
+	}
+	rec := s.page("GET", "/api/briefs?status=all&project=trips", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil || len(listed.Briefs) != 1 || listed.Briefs[0]["title"] != "Kansai in spring" || listed.Counts["active"] != 2 {
+		t.Fatalf("GET /api/briefs?project=trips: %d %s", rec.Code, rec.Body.String())
+	}
+	if res, isErr := s.call(both, "list_briefs", map[string]any{"project": "trips"}); isErr || titles(res["briefs"]) != "Kansai in spring/trips" {
+		t.Fatalf("list_briefs by project: %v", res)
+	}
+	if res, isErr := s.call(both, "list_briefs", map[string]any{}); isErr || len(res["briefs"].([]any)) != 2 {
+		t.Fatalf("list_briefs: %v", res)
+	}
+	// A day of the journal names the briefs that cover it, and only to a
+	// caller that may read briefs.
+	if res, isErr := s.call(both, "get_journal_day", map[string]any{"date": day}); isErr || titles(res["briefs"]) != "Kansai in spring/trips" {
+		t.Fatalf("get_journal_day with briefs:read: %v", res["briefs"])
+	}
+	if res, isErr := s.call(onlyJournal, "get_journal_day", map[string]any{"date": day}); isErr || res["briefs"] != nil {
+		t.Fatalf("get_journal_day without briefs:read: %v", res["briefs"])
+	}
+	// The command line, from a joined machine.
+	cli := s.collector("laptop", []string{"briefs:write"})
+	out, text, err := cli("brief", "list", "--project", "trips")
+	raw, _ := json.Marshal(out)
+	if err != nil || !strings.Contains(text, "Kansai in spring") || strings.Contains(text, "Return the jacket") || !strings.Contains(string(raw), `"project":"trips"`) {
+		t.Fatalf("brief list --project: %v\n%s", err, text)
+	}
+}
+
 func TestABriefsTopicsOnTheHubsOwnCommandLine(t *testing.T) {
 	newHub(t)
 	run := func(argv ...string) (map[string]any, string) {

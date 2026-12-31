@@ -1715,7 +1715,7 @@ func TestToolsRefuseUnknownArguments(t *testing.T) {
 	if files, _ := filepath.Glob(filepath.Join(homeDir(), "attachments", "*")); len(files) != 0 {
 		t.Fatal("and nothing was done with the rest of the call")
 	}
-	if res, isErr := s.call(tok, "list_briefs", map[string]any{"stauts": "active", "tag": "x"}); !isErr || !strings.Contains(fmt.Sprint(res["text"]), `no argument "stauts", "tag".`) || !strings.Contains(fmt.Sprint(res["text"]), "it takes: status") {
+	if res, isErr := s.call(tok, "list_briefs", map[string]any{"stauts": "active", "tag": "x"}); !isErr || !strings.Contains(fmt.Sprint(res["text"]), `no argument "stauts", "tag".`) || !strings.Contains(fmt.Sprint(res["text"]), "it takes: project, status") {
 		t.Fatalf("unknown arguments are named: %v", res)
 	}
 	if res, isErr := s.call(tok, "upload_attachment", map[string]any{"name": "label.pdf", "content_base64": "JVBERi0xLjQ="}); isErr || at(res, "attachment", "id") == nil {

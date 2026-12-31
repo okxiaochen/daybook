@@ -999,7 +999,7 @@ func mustJSON(t *testing.T, v any) map[string]any {
 // as it can be without a browser.
 func TestPageKnowsBriefs(t *testing.T) {
 	page := string(indexHTML)
-	for _, want := range []string{`id="nav-inbox"`, `id="show"`, `id="offline"`, "function openBrief", "function openInbox", "function showSection",
+	for _, want := range []string{`id="tab-briefs"`, `id="show"`, `id="offline"`, "function openBrief", "function openInbox", "function showSection",
 		"/sw.js", "data-act=\"brief-check\"", "data-act=\"token-add\""} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %s", want)

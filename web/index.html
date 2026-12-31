@@ -89,11 +89,6 @@
   .effort-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; font-size: 12px; color: var(--dim); }
   .effort-line span:first-child { color: var(--text); font-weight: 600; }
   .effort-line .untimed { font-style: italic; }
-  #nav-inbox { display: flex; justify-content: space-between; margin: -4px 12px 8px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  #nav-inbox[hidden] { display: none; }
-  #nav-inbox:hover { background: var(--line); }
-  #nav-inbox.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  #nav-inbox .wd { color: var(--dim); font-size: 12px; font-weight: 400; }
   #nav-home { margin: 0 12px 8px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   #nav-home:hover { background: var(--line); }
   #nav-home.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
@@ -201,6 +196,8 @@
   header.day h1 { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
   header.day .meta { color: var(--dim); font-size: 13px; }
   header.day .meta .behind { color: var(--accent); }
+  header.day .meta a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  header.day .meta a:hover { color: var(--accent); text-decoration-color: var(--accent); }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 22px; }
   button.btn, a.btn {
     border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
@@ -303,6 +300,13 @@
   .side-tabs button.on { background: var(--line); color: var(--text); font-weight: 600; }
   .goto[hidden] { display: none; }
   .side-tabs button { white-space: nowrap; }
+  .side-tabs button[hidden] { display: none; }
+  .side-tabs button .wd { margin-left: 5px; font-size: 11px; font-weight: 400; color: var(--dim); }
+  /* The sidebar says how things are found: by the day they are of, or by
+     what they are about. Each choice lists its own below. */
+  .side-grp .glbl { padding: 0 18px 4px; font-size: 11px; letter-spacing: .4px; color: var(--dim); }
+  #nav-boards { margin-top: 0; }
+  nav.days .slbl { padding: 10px 10px 2px; font-size: 11px; color: var(--dim); letter-spacing: .3px; }
   nav.days button.k-quarter { padding-left: 20px; }
   nav.days button.k-month { padding-left: 30px; font-size: 13px; }
   select { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
@@ -366,7 +370,50 @@
   .checks .ck.done .box { background: var(--accent); border-color: var(--accent); }
   .checks .ck.done .tx { color: var(--dim); text-decoration: line-through; }
   .checks .tx { overflow-wrap: anywhere; }
-  .bsec h2.sec { margin: 0; font-size: 17px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--text); }
+  /* A brief is read, often a long one: its chapters carry the accent and a
+     rule of their own width, so that the page has a shape at a glance. What
+     is under a chapter stays in the text's colour, one step down. */
+  .bsec h2.sec, .bsec:not(.headed) .md h2 { font-size: 21px; line-height: 1.35; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--accent);
+    width: fit-content; max-width: 100%; padding-bottom: 7px; border-bottom: 2px solid var(--accent); }
+  .bsec h2.sec { margin: 0; }
+  .bsec:not(.headed) .md h2 { margin: 46px 0 14px; }
+  .bsec .md h3, .bsec.headed .md h2 { font-size: 16.5px; font-weight: 700; color: var(--text); margin: 30px 0 6px; }
+  .bsec.headed .md h3 { font-size: 16px; }
+  .bsec .md h4 { font-size: 14px; font-weight: 600; color: var(--dim); margin: 20px 0 4px; }
+  .bsec .md { line-height: 1.8; }
+  .bsec .md p { margin: 10px 0; }
+  .bsec .md li { margin: 5px 0; }
+  .bsec .md strong { font-weight: 700; }
+  .bsec .md-table { margin: 14px 0 18px; }
+  .bsec .md-table table { font-size: 14.5px; }
+  .bsec .md-table th, .bsec .md-table td { padding: 10px 26px 10px 0; }
+  .bsec .md-table th { color: var(--accent); border-bottom-color: var(--dim); }
+  .bsec .md blockquote { margin: 16px 0; padding: 8px 16px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--accent-soft); color: var(--text); }
+  .bsec [id^="bh-"] { scroll-margin-top: 22px; }
+  header.day.btitle { margin-bottom: 10px; }
+  header.day.btitle h1 { font-size: 30px; line-height: 1.25; color: var(--accent); }
+  /* The contents of a long brief, beside its text where there is room. */
+  .bnav { display: none; }
+  .bnav .lbl { font-size: 12px; font-weight: 600; letter-spacing: .6px; color: var(--dim); margin: 0 0 8px 14px; }
+  .bnav button { display: block; width: 100%; text-align: left; font: inherit; font-size: 13.5px; line-height: 1.5; font-weight: 600; color: var(--accent); background: none; border: 0;
+    border-left: 2px solid transparent; padding: 5px 8px 5px 12px; cursor: pointer; overflow-wrap: anywhere; }
+  .bnav button.sub { padding-left: 26px; font-size: 13px; font-weight: 400; color: var(--dim); }
+  .bnav button:hover { color: var(--text); }
+  .bnav button.on { border-left-color: var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+  .bnav button.sub.on { color: var(--text); }
+  @media (min-width: 1240px) {
+    .wrap.bwide { max-width: 1070px; }
+    .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 56px; align-items: start; }
+    .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    .bpage.has-nav .toc { display: none; }
+  }
+  /* A shared page has no sidebar of the app's, so the room is there sooner. */
+  @media (min-width: 1020px) and (max-width: 1239px) {
+    body.shared .wrap.bwide { max-width: 1070px; }
+    body.shared .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 48px; align-items: start; }
+    body.shared .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    body.shared .bpage.has-nav .toc { display: none; }
+  }
   .bedit .lb { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 4px; }
   .bedit input[type=text], .bedit input[type=datetime-local] { font: inherit; font-size: 14px; padding: 8px 10px; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
   .bedit textarea { min-height: 150px; resize: vertical; padding: 10px; margin-top: 8px; }
@@ -380,7 +427,7 @@
   .bedit h2.sec { margin-top: 26px; }
   .card .it .acts { display: flex; gap: 6px; flex: none; }
   @media (max-width: 560px) { .bedit .two { grid-template-columns: 1fr; } }
-  .bsec .sec-line { margin: 30px 0 10px; align-items: center; }
+  .bsec .sec-line { margin: 46px 0 14px; align-items: center; }
   .brief-log { margin-top: 34px; font-size: 12px; color: var(--dim); }
   .brief-log summary { cursor: pointer; }
   #show { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); color: var(--text); padding: calc(64px + env(safe-area-inset-top)) 6vw calc(40px + env(safe-area-inset-bottom)); }
@@ -417,6 +464,21 @@
   #nav-boards:hover { background: var(--line); }
   #nav-boards.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   #nav-boards .dot { margin-top: 9px; }
+  .tagrow .tx { font-weight: 600; }
+  /* Links between a day and what it belongs to, and back. */
+  .day-briefs, .bdays { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 18px; }
+  .day-briefs .lbl, .bdays .lbl { font-size: 12px; color: var(--dim); margin-right: 4px; }
+  a.chip.dlink { color: var(--text); border: 1px solid var(--line); background: var(--bg); }
+  a.chip.dlink:hover { border-color: var(--accent); color: var(--accent); }
+  a.chip.dlink .n { margin-left: 7px; color: var(--dim); font-weight: 400; }
+  .bdays { margin: 14px 0 0; }
+  .bedit .span2 { display: flex; align-items: center; gap: 6px; }
+  .bedit .span2 input, .bedit input[type=date] { font: inherit; font-size: 14px; padding: 8px 10px; width: 100%; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+  .tagrow .help { display: inline !important; margin-left: 10px; font-weight: 400; }
+  a.back { display: inline-block; margin: 0 0 10px; font-size: 13px; color: var(--dim); text-decoration: none; }
+  a.back:hover { color: var(--accent); }
+  /* On a phone the row of headings is one line that scrolls sideways. */
+  @media (max-width: 640px) { nav.toc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; } nav.toc::-webkit-scrollbar { display: none; } nav.toc button { flex: none; white-space: nowrap; } }
   .wrap.wide { max-width: 1120px; }
   .segs .seg-gap { flex: 0 0 10px; }
   .board { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(120px, auto); gap: 12px; margin: 6px 0 10px; }
@@ -474,7 +536,7 @@
   .src label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 8px 0; }
   table.st td { padding: 8px 10px 8px 0; font-size: 14px; }
   table.st .val { color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
-  .limited .side-tabs, .limited #search, .limited #goto-wrap, .limited #days, .limited #nav-status, .limited #nav-config, .limited #update-banner { display: none !important; }
+  .limited #grp-time, .limited .glbl, .limited #tab-projects, .limited #tab-tags, .limited #search, .limited #goto-wrap, .limited #nav-status, .limited #nav-config, .limited #update-banner { display: none !important; }
   .limited aside { justify-content: flex-start; } .limited .side-foot { margin-top: auto; }
   #nav-out[hidden] { display: none; }
   .note-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
@@ -646,9 +708,11 @@ darkQuery.addEventListener('change', () => applyAppearance());
 <aside>
   <div class="brand">Daybook<small id="host"></small></div>
   <button id="nav-home"></button>
-  <button id="nav-inbox" hidden></button>
+  <div class="side-grp" id="grp-time"><div class="glbl" id="lbl-time"></div>
+    <div class="side-tabs"><button id="tab-days" class="on"></button><button id="tab-summaries"></button></div></div>
+  <div class="side-grp" id="grp-subj"><div class="glbl" id="lbl-subj"></div>
+    <div class="side-tabs"><button id="tab-briefs" hidden></button><button id="tab-tags" hidden></button><button id="tab-projects"></button></div></div>
   <button id="nav-boards" hidden></button>
-  <div class="side-tabs"><button id="tab-days" class="on"></button><button id="tab-projects"></button><button id="tab-summaries"></button></div>
   <input id="search" type="search" autocomplete="off">
   <label class="goto" id="goto-wrap"><span id="goto-label"></span><input type="date" id="goto"></label>
   <div class="list-filter" id="list-filter" hidden></div>
@@ -1091,7 +1155,7 @@ const EN = {
   '它的命令行可以操作': 'Its command line may use', '已更改，{0} 下一次连上就按这个来': 'Changed; it holds for {0} from its next request',
   '现在采集': 'Collect now', '设备的名字，比如 devbox': 'A name for the device, e.g. devbox', '添加设备': 'Add device', '交给设备的操作': 'Jobs handed to devices',
   '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}.',
-  '话题': 'Topics', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
+  '话题': 'Topics', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
   '没有符合筛选的日子。': 'No days match.', '写日记': 'Write the entry', '编辑日记': 'Edit the entry', '标题（可以不写）': 'Title (optional)', '今天发生了什么…': 'What happened today…', '加粗': 'Bold', '高亮': 'Highlight',
   '删除线': 'Strikethrough', '有序列表': 'Numbered list', '无序列表': 'Bulleted list', '引用': 'Quote', '分割线': 'Divider', '链接': 'Link', '链接地址': 'Link address',
   '直接改 Markdown 原文': 'Edit the Markdown itself', '{0} 字': '{0} words', '写一句说明（可以不写）': 'A caption, if you like', '从文中拿掉': 'Take out of the text',
@@ -1115,6 +1179,7 @@ function applyStaticText() {
   document.documentElement.lang = LANG;
   $('#nav-home').textContent = L('首页');
   $('#tab-days').textContent = L('日期'); $('#tab-projects').textContent = L('项目'); $('#tab-summaries').textContent = L('总结');
+  $('#lbl-time').textContent = L('按天'); $('#lbl-subj').textContent = L('按主题'); $('#tab-tags').textContent = L('话题');
   $('#goto-label').textContent = L('打开任意一天');
   $('#nav-status-text').textContent = L('来源状态'); $('#nav-config').textContent = L('设置'); $('#nav-out').textContent = L('退出');
   $('#search').placeholder = L('搜索日报和资料…');
@@ -1733,7 +1798,7 @@ function renderHome() {
     ${capture}
     ${state.homeBoard && state.homeBoard.widgets.length ? sec(L('面板'), `<a href="/boards" data-act="open-boards">${L('全部')}</a>`) + boardHTML(state.homeBoard, false) : ''}
     ${(h.briefs || []).length ? sec(L('资料'), `<a href="/inbox" data-act="open-inbox">${L('全部')}</a>`) + areaSegs(h.briefs) + (h.briefs.some(onSide) ? `<div class="card">${h.briefs.filter(onSide).map(briefRow).join('')}</div>` : `<p class="help">${L('没有标为“{0}”的资料。', L(AREA[state.area]))}</p>`) : ''}
-    ${(state.homeTags || []).length ? sec(L('话题')) + tagCloud(state.homeTags.slice(0, 24), '') : ''}
+    ${(state.homeTags || []).length ? sec(L('话题'), `<a href="/tags" data-tags>${L('全部')}</a>`) + tagCloud(state.homeTags.slice(0, 24), '') : ''}
     ${sec(L('待跟进'), c.date ? `<a href="/day/${c.date}" data-goto="${c.date}">${L('来自 {0} 的日报', c.date)}</a>` : '')}${carry}
     ${sec(L('今天'), `<a href="/day/${h.today}" data-goto="${h.today}">${h.report ? L('看今天的日报') : L('打开今天')}</a>`)}${today}
     ${h.notes.length ? `<div class="card" style="margin-top:10px">${h.notes.map(n => `<div class="it"><span class="tx">${esc(n.text)}${n.host ? ` <span class="wd">@${esc(n.host)}</span>` : ''}${photosHTML(n.files)}</span></div>`).join('')}</div>` : ''}
@@ -1822,19 +1887,25 @@ function dayList() {
 }
 
 function renderSide() {
+  // An invited browser reads briefs and boards: its list is the briefs.
+  if (state.limited) state.side = 'briefs';
   $('#nav-home').classList.toggle('on', state.page === 'home');
   // Briefs and boards are kept on a hub, and are found there before the
   // first one exists; a machine that only collects shows them once it has any.
   const bc = state.briefCounts || {}, keeps = state.role !== 'collector';
-  $('#nav-inbox').hidden = !bc.total && !state.limited && !keeps;
-  $('#nav-inbox').innerHTML = `<span>${L('资料')}</span><span class="wd">${bc.active || ''}</span>`;
-  $('#nav-inbox').classList.toggle('on', state.page === 'inbox' || state.page === 'brief');
+  $('#tab-briefs').hidden = !bc.total && !state.limited && !keeps;
+  $('#tab-briefs').innerHTML = `${L('资料')}${bc.active ? `<span class="wd">${bc.active}</span>` : ''}`;
+  $('#tab-briefs').classList.toggle('on', state.side === 'briefs');
   const hc = state.hubCounts || {};
   $('#nav-boards').hidden = !(hc.widgets || hc.sources || hc.states) && !state.limited && state.page !== 'boards' && !keeps;
   $('#nav-boards').innerHTML = `<span>${L('面板')}</span>`;
   $('#nav-boards').classList.toggle('on', state.page === 'boards');
+  // Every topic on one page, on a hub: entries and briefs are found by them.
+  $('#tab-tags').hidden = state.role === 'collector' || !!state.limited;
+  $('#tab-tags').classList.toggle('on', state.side === 'tags');
   $('#view').classList.toggle('wide', state.page === 'boards');
   $('#view').classList.toggle('duo', !state.page && !!state.duo);
+  if (state.page !== 'brief') $('#view').classList.remove('bwide');
   $('#nav-home').hidden = !!state.limited;
   // Which days are listed: all of them, the journal's, or work's; and, once
   // entries carry topics, those of one topic.
@@ -1861,6 +1932,19 @@ function renderSide() {
       `<button data-period="${p.name}" class="${state.page === 'summary' && state.summary && state.summary.period.name === p.name ? 'on' : ''} ${p.exists ? '' : 'none'} k-${p.kind}">
          <span>${p.name}</span><span class="wd">${kind[p.kind]}</span>
        </button>`).join('') : `<div class="side-empty">${L('还没有可总结的内容。先有日报，才能写总结。')}</div>`);
+  } else if (state.side === 'briefs') {
+    // The ones in hand, then what is kept for the long run; the rest is on the page of all of them.
+    const list = state.sideBriefs || [], here = b => state.page === 'brief' && state.brief && state.brief.id === b.id;
+    const row = b => `<button data-sbrief="${b.id}" class="${here(b) ? 'on' : ''}"><span class="pname">${esc(b.title)}</span>${b.checklist_total ? `<span class="wd">${b.checklist_done}/${b.checklist_total}</span>` : ''}</button>`;
+    const now = list.filter(b => !b.standing), kept = list.filter(b => b.standing);
+    $('#days').innerHTML = `<button data-inbox class="analysis-entry ${state.page === 'inbox' ? 'on' : ''}"><span>${L('全部资料')}</span><span class="wd">${(state.briefCounts || {}).total || ''}</span></button>` +
+      now.map(row).join('') + (kept.length ? `<div class="slbl">${L('长期')}</div>` + kept.map(row).join('') : '') +
+      (state.sideBriefs && !list.length ? `<div class="side-empty">${L('没有进行中的资料。')}</div>` : '');
+  } else if (state.side === 'tags') {
+    const list = state.tagList || [];
+    $('#days').innerHTML = `<button data-alltags class="analysis-entry ${state.page === 'tags' ? 'on' : ''}"><span>${L('全部话题')}</span><span class="wd">${list.length || ''}</span></button>` +
+      list.map(t => `<button data-stag="${esc(t.tag)}" class="${state.page === 'tag' && state.tag && state.tag.tag === t.tag ? 'on' : ''}"><span class="pname">#${esc(t.tag)}</span><span class="wd">${t.count}</span></button>`).join('') +
+      (state.tagList && !list.length ? `<div class="side-empty">${L('还没有话题。')}</div>` : '');
   } else {
     $('#days').innerHTML = state.projects.length ? state.projects.map(p =>
       `<button data-project="${esc(p.name)}" class="${state.page === 'project' && state.project && state.project.name === p.name ? 'on' : ''}">
@@ -1878,6 +1962,10 @@ $('#days').addEventListener('click', e => {
   }
   if (b.dataset.date) openDay(b.dataset.date, listKind() === 'journal' || !!state.listTag);
   else if (b.dataset.project) openProject(b.dataset.project);
+  else if (b.dataset.sbrief) openBrief(b.dataset.sbrief);
+  else if ('inbox' in b.dataset) openInbox('active');
+  else if (b.dataset.stag) openTag(b.dataset.stag);
+  else if ('alltags' in b.dataset) openTags();
   else if (b.dataset.period) openSummary(b.dataset.period);
   else if ('analysis' in b.dataset) openAnalysis();
 });
@@ -1984,6 +2072,7 @@ function briefRow(b) {
 async function openInbox(status) {
   if (!leaving()) return;
   state.page = 'inbox'; state.inboxStatus = status || state.inboxStatus || 'active';
+  state.side = 'briefs'; if (!state.sideBriefs) loadSideBriefs();
   go('/inbox'); clearNav(); renderSide();
   if (state.limited && state.inboxStatus === 'deleted') state.inboxStatus = 'active';
   const want = state.inboxStatus;
@@ -2022,13 +2111,14 @@ function trashRow(b, days) {
 async function openBrief(id) {
   if (!leaving()) return;
   state.page = 'brief'; state.brief = null; state.briefDraft = null;
+  state.side = 'briefs'; if (!state.sideBriefs) loadSideBriefs();
   go('/brief/' + id); clearNav(); renderSide();
   let r;
   try { r = await api('GET', '/api/briefs/' + id); }
   catch (e) { $('#view').innerHTML = `<div class="empty"><p>${esc(L('打不开这份资料：{0}', e.message))}</p></div>`; return; }
   if (state.page !== 'brief') return;
   state.brief = r.brief; state.briefLog = r.log;
-  renderBrief();
+  renderSide(); renderBrief();
 }
 const inBrowser = mime => ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'].includes(mime);
 // What the edit form holds while the user changes a brief: plain values,
@@ -2036,6 +2126,7 @@ const inBrowser = mime => ['image/png', 'image/jpeg', 'image/gif', 'image/webp',
 const localInput = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 function briefDraft(b) {
   return { title: b.title, deadline: b.deadline ? localInput(b.deadline) : '', tags: (b.tags || []).join(' '), area: b.area || '', standing: !!b.standing, cover: b.cover || '',
+    from: (b.date_range || [])[0] || '', to: (b.date_range || [])[1] || '', project: b.project || '',
     checklist: b.checklist.map(c => ({ id: c.id, text: c.text })), attachments: b.attachments.map(a => ({ ...a })),
     sections: b.sections.map(s => ({ heading: s.heading, body_md: s.body_md, display_mode: s.display_mode || '' })) };
 }
@@ -2047,14 +2138,22 @@ function openBriefNew() {
   state.briefDraft = briefDraft(state.brief);
   state.briefDraft.sections.push({ heading: '', body_md: '', display_mode: '' });
   state.editing = true;
-  renderBrief();
+  renderBrief(); projectChoices();
   $('#be-title').focus();
+}
+// The projects offered in the form, asked for once if the list was never opened.
+function projectChoices() {
+  const put = () => { const dl = $('#be-projects'); if (dl) dl.innerHTML = (state.projects || []).map(p => `<option value="${esc(p.name)}">`).join(''); };
+  if ((state.projects || []).length || state.projectsAsked) return put();
+  state.projectsAsked = true;
+  api('GET', '/api/projects').then(r => { state.projects = r.projects || []; put(); }).catch(() => {});
 }
 function readBriefForm() {
   const d = state.briefDraft;
   if (!d || !$('#be-title')) return;
   d.title = $('#be-title').value; d.deadline = $('#be-deadline').value; d.tags = $('#be-tags').value;
   d.area = $('#be-area').value; d.standing = $('#be-standing').checked;
+  d.from = $('#be-from').value; d.to = $('#be-to').value; d.project = $('#be-project').value.trim();
   document.querySelectorAll('#view [data-be]').forEach(el => {
     const i = +el.dataset.i, k = el.dataset.be;
     if (k === 'check') d.checklist[i].text = el.value;
@@ -2074,6 +2173,10 @@ function briefChange(b, d) {
   if ((b.area || '') !== d.area) change.area = d.area;
   if (!!b.standing !== d.standing) change.standing = d.standing;
   if ((b.cover || '') !== d.cover) change.cover = d.cover;
+  // One day given is that day alone; none takes the days off.
+  const span = d.from || d.to ? [d.from || d.to, d.to || d.from] : [];
+  if (!same(span, b.date_range || [])) change.date_range = span;
+  if ((b.project || '') !== d.project) change.project = d.project;
   const checks = d.checklist.filter(c => c.text.trim()).map(c => c.id ? { id: c.id, text: c.text.trim() } : { text: c.text.trim() });
   if (!same(checks.map(c => [c.id || '', c.text]), b.checklist.map(c => [c.id, c.text]))) change.checklist = checks;
   if (!same(d.attachments.map(a => a.id), b.attachments.map(a => a.id))) change.attachments = d.attachments.map(a => ({ id: a.id }));
@@ -2082,6 +2185,7 @@ function briefChange(b, d) {
   return change;
 }
 function renderBriefEdit() {
+  $('#view').classList.remove('bwide');
   const d = state.briefDraft, b = state.brief;
   $('#view').innerHTML = `<div class="bedit"><header class="day"><h1>${b.id ? L('编辑资料') : L('新建资料')}</h1></header>
     <label class="lb" for="be-title">${L('标题')}</label>
@@ -2089,6 +2193,11 @@ function renderBriefEdit() {
     <div class="two">
       <div><label class="lb" for="be-deadline">${L('截止时间')}</label><input type="datetime-local" id="be-deadline" value="${esc(d.deadline)}"></div>
       <div><label class="lb" for="be-tags">${L('标签，用空格分开')}</label><input type="text" id="be-tags" value="${esc(d.tags)}"></div>
+    </div>
+    <div class="two">
+      <div><label class="lb" for="be-from">${L('是哪几天的事（可不填）')}</label><div class="span2"><input type="date" id="be-from" value="${esc(d.from)}" aria-label="${esc(L('第一天'))}"><span>–</span><input type="date" id="be-to" value="${esc(d.to)}" aria-label="${esc(L('最后一天'))}"></div></div>
+      <div><label class="lb" for="be-project">${L('属于哪个项目（可不填）')}</label><input type="text" id="be-project" list="be-projects" value="${esc(d.project)}" autocomplete="off">
+        <datalist id="be-projects">${(state.projects || []).map(p => `<option value="${esc(p.name)}">`).join('')}</datalist></div>
     </div>
     <div class="two">
       <div><label class="lb" for="be-area">${L('工作还是生活')}</label>${areaPick('be-area', d.area)}</div>
@@ -2140,6 +2249,7 @@ function renderBrief() {
   if (b.area && state.limited) meta.push(L(AREA[b.area]));
   if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
   if (b.source_agent) meta.push(esc(L('来自 {0}', b.source_agent)));
+  if (b.project && !state.limited) meta.push(`<a href="/project/${encodeURIComponent(b.project)}" data-plink="${esc(b.project)}">${esc(b.project)}</a>`);
   const bar = state.limited ? '' : b.status === 'active'
     ? `<button class="btn ${all ? 'primary' : ''}" data-act="brief-status" data-status="done">${L('完成')}</button>
        <button class="btn" data-act="brief-status" data-status="archived">${L('归档')}</button>
@@ -2158,10 +2268,22 @@ function renderBrief() {
   const body = briefBody(b, bsrc, true);
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
-  $('#view').innerHTML = `<header class="day"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
+  $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
+    <header class="day btitle"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
-    ${body.cover}<div class="bar">${bar}</div><nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}`;
+    ${body.cover}<div class="bar">${bar}</div>${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
   briefContents();
+}
+// The days a brief is about that have something written: the journal's
+// entries of a trip, the reports of a week of work. Read from the list of
+// days this browser already holds, so a share link never carries them.
+function briefDays(b) {
+  if (state.shared || state.limited || !b.date_range) return '';
+  const [from, to] = b.date_range, work = b.area === 'work';
+  const days = (state.days || []).filter(d => d.date >= from && d.date <= to && (work ? d.work || d.report : d.journal || d.work || d.report)).sort((x, y) => x.date < y.date ? -1 : 1);
+  if (!days.length) return '';
+  return `<div class="bdays"><span class="lbl">${L('这些天')}</span>${days.map(d => { const t = (!work && d.journal_title) || d.title || d.journal_title || '';
+    return `<a class="chip dlink" href="/day/${d.date}" ${!work && d.journal ? `data-jday="${d.date}"` : `data-goto="${d.date}"`}>${d.date.slice(5)}${t ? `<span class="n">${esc(t)}</span>` : ''}</a>`; }).join('')}</div>`;
 }
 // What a brief says, drawn the same for its owner and for somebody with a
 // link: the cover, the sections with their files where the text places them,
@@ -2171,7 +2293,7 @@ function briefBody(b, src, show) {
   const files = new Map((b.attachments || []).map(a => [a.id, a])), placed = new Set(), cover = b.cover && files.get(b.cover);
   const sections = (b.sections || []).map((s, i) => {
     const button = show && s.display_mode === 'show_to_staff' ? `<button class="btn primary" data-act="brief-show" data-i="${i}" title="${esc(L('全屏大字，给对方看'))}">${L('展示')}</button>` : '';
-    return `<section class="bsec">${s.heading || button ? `<div class="sec-line"><h2 class="sec">${esc(s.heading)}</h2>${button}</div>` : ''}
+    return `<section class="bsec ${s.heading ? 'headed' : ''}">${s.heading || button ? `<div class="sec-line"><h2 class="sec">${esc(s.heading)}</h2>${button}</div>` : ''}
       <div class="md">${placedMarkdown(s.body_md, files, src, placed)}</div></section>`;
   }).join('');
   const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover);
@@ -2184,15 +2306,47 @@ function briefBody(b, src, show) {
     sections,
   };
 }
-// A long brief gets its headings listed on top, to jump by: the sections'
-// own and the ones written inside their text.
+// A long brief gets its headings listed to jump by: beside the text where
+// there is room, in a row on top where there is not. A section's heading is
+// a chapter and the headings in its text are its parts; a piece written as
+// one section has the headings of its text as chapters, and the next level
+// as their parts.
 function briefContents() {
-  const at = $('#brief-toc'), heads = [...document.querySelectorAll('#view .bsec h2.sec, #view .bsec .md h2')].filter(h => h.textContent.trim());
-  if (!at || heads.length < 4) return;
-  heads.forEach((h, i) => { h.id = 'bh-' + i; });
-  at.innerHTML = heads.map((h, i) => `<button type="button" data-toc="${i}">${esc(h.textContent.trim())}</button>`).join('');
-  at.hidden = false;
+  const nav = $('#brief-nav'), row = $('#brief-toc'), list = [];
+  $('#view').classList.remove('bwide');
+  if (!nav || !row) return;
+  document.querySelectorAll('#view .bsec').forEach(sec => {
+    const own = sec.querySelector(':scope > .sec-line h2.sec'), heads = [...sec.querySelectorAll('.md h2, .md h3, .md h4')].filter(h => h.textContent.trim());
+    const lvl = h => +h.tagName[1], top = heads.length ? Math.min(...heads.map(lvl)) : 0;
+    if (own && own.textContent.trim()) { list.push({ h: own, sub: false }); heads.filter(h => lvl(h) === top).forEach(h => list.push({ h, sub: true })); }
+    else heads.filter(h => lvl(h) <= top + 1).forEach(h => list.push({ h, sub: lvl(h) > top }));
+  });
+  list.forEach((x, i) => { x.h.id = 'bh-' + i; x.i = i; });
+  const item = x => `<button type="button" data-toc="${x.i}"${x.sub ? ' class="sub"' : ''}>${esc(x.h.textContent.trim())}</button>`;
+  const tops = list.filter(x => !x.sub);
+  if (tops.length >= 4) { row.innerHTML = tops.map(item).join(''); row.hidden = false; }
+  if (list.length < 4) return;
+  nav.innerHTML = `<div class="lbl">${L('目录')}</div>${list.map(item).join('')}`;
+  nav.hidden = false; nav.parentElement.classList.add('has-nav'); $('#view').classList.add('bwide');
+  briefSpy();
 }
+// Which part is being read: the last heading that has passed the top of the
+// window, and the last of all once the page is at its end.
+function briefSpy() {
+  const nav = $('#brief-nav');
+  if (!nav || nav.hidden || !nav.offsetParent) return;
+  const main = $('main'), line = main.getBoundingClientRect().top + 96, items = [...nav.querySelectorAll('[data-toc]')];
+  let on = null;
+  for (const a of items) { const h = document.getElementById('bh-' + a.dataset.toc); if (h && h.getBoundingClientRect().top <= line) on = a; }
+  if (main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 2) on = items[items.length - 1];
+  items.forEach(a => a.classList.toggle('on', a === on));
+  if (!on) return;
+  const r = on.getBoundingClientRect(), n = nav.getBoundingClientRect();
+  if (r.top < n.top || r.bottom > n.bottom) nav.scrollTop += r.top - n.top - n.height / 2;
+}
+let spyTick = 0;
+$('main').addEventListener('scroll', () => { if (!spyTick) spyTick = requestAnimationFrame(() => { spyTick = 0; briefSpy(); }); }, { passive: true });
+window.addEventListener('resize', () => briefSpy());
 $('#view').addEventListener('click', e => {
   const t = e.target.closest('[data-toc]'), h = t && document.getElementById('bh-' + t.dataset.toc);
   if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2284,7 +2438,12 @@ async function keepOffline(list) {
   }
   try { localStorage.setItem('daybook-kept', JSON.stringify(keptBriefs)); } catch (_) {}
 }
+// The briefs in hand, for the sidebar's list.
+async function loadSideBriefs() {
+  try { state.sideBriefs = (await api('GET', '/api/briefs')).briefs || []; if (state.side === 'briefs') renderSide(); } catch (_) {}
+}
 async function briefChanged() {
+  loadSideBriefs();
   if (state.limited) return;
   await loadDays().catch(() => {});
   if ((state.briefCounts || {}).total) api('GET', '/api/briefs').then(r => keepOffline(r.briefs)).catch(() => {});
@@ -2456,7 +2615,7 @@ async function sharedBoot(secret) {
     if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
     if (b.deadline) meta.push(esc(L('截止 {0}', shortDate(b.deadline))));
     const parts = briefBody(b, file, false);
-    head = `<header class="day"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
+    head = `<header class="day btitle"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
     body = `${(b.checklist || []).length ? `<h2 class="sec">${L('清单')}</h2><div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" disabled aria-pressed="${c.done}">
         <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : ''}
       ${parts.files}${parts.sections}`;
@@ -2467,7 +2626,8 @@ async function sharedBoot(secret) {
     head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${d.day_title ? `<div class="day-title"><span>${esc(d.day_title)}</span></div>` : ''}`;
     body = `<div class="md">${markdown(d.text_md)}</div>`;
   }
-  $('#view').innerHTML = `${head}${body}<p class="shared-foot">${d.expires_at ? L('这是一个分享链接，{0} 之前有效。', stamp(d.expires_at)) : L('这是一个分享链接。')} · Daybook</p>`;
+  const foot = `<p class="shared-foot">${d.expires_at ? L('这是一个分享链接，{0} 之前有效。', stamp(d.expires_at)) : L('这是一个分享链接。')} · Daybook</p>`;
+  $('#view').innerHTML = d.kind === 'brief' ? `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">${head}${body}${foot}</div></div>` : `${head}${body}${foot}`;
   if (d.kind === 'brief') briefContents();
 }
 
@@ -2611,16 +2771,37 @@ function jdayRow(d) {
 }
 async function openTag(tag) {
   if (!leaving()) return;
-  state.page = 'tag'; state.tag = { tag, journal: [], briefs: [], tags: (state.tag || {}).tags || [], loading: true };
+  state.page = 'tag'; state.side = 'tags'; state.tag = { tag, journal: [], briefs: [], tags: (state.tag || {}).tags || [], loading: true };
   go('/tag/' + encodeURIComponent(tag)); clearNav(); renderSide(); renderTag();
   try {
     const r = await api('GET', '/api/tags/' + encodeURIComponent(tag));
+    if (r.tags) { state.tagList = r.tags; renderSide(); }
     if (state.page === 'tag' && state.tag.tag === tag) { state.tag = r; renderTag(); }
   } catch (err) { toast(L('失败：') + err.message); }
 }
+// Every topic in use, the most used first; one opens what carries it.
+async function openTags() {
+  if (!leaving()) return;
+  state.page = 'tags'; state.side = 'tags';
+  go('/tags'); clearNav(); renderSide(); renderTags();
+  try {
+    const r = await api('GET', '/api/tags');
+    state.tagList = r.tags || [];
+    renderSide();
+    if (state.page === 'tags') renderTags();
+  } catch (err) { toast(L('失败：') + err.message); }
+}
+const tagCounts = t => [t.journal ? L('{0} 篇日记', t.journal) : '', t.briefs ? L('{0} 份资料', t.briefs) : ''].filter(Boolean).join(' · ');
+function renderTags() {
+  const list = state.tagList;
+  $('#view').innerHTML = `<header class="day"><h1>${L('话题')}</h1>${list && list.length ? `<span class="meta">${L('{0} 个', list.length)}</span>` : ''}</header>
+    ${!list ? `<p class="help">${L('正在读取…')}</p>`
+      : !list.length ? `<div class="empty"><p>${L('还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。')}</p></div>`
+      : `<div class="card" style="margin-top:14px">${list.map(t => `<a class="it tagrow" href="/tag/${encodeURIComponent(t.tag)}" data-tag="${esc(t.tag)}"><span class="tx">#${esc(t.tag)}<span class="help">${tagCounts(t)}</span></span><span class="go">›</span></a>`).join('')}</div>`}`;
+}
 function renderTag() {
   const t = state.tag, n = t.journal.length, m = t.briefs.length;
-  $('#view').innerHTML = `<header class="day"><h1>#${esc(t.tag)}</h1><span class="meta">${[n ? L('{0} 篇日记', n) : '', m ? L('{0} 份资料', m) : ''].filter(Boolean).join(' · ')}</span></header>
+  $('#view').innerHTML = `<a class="back" href="/tags" data-tags>‹ ${L('全部话题')}</a><header class="day"><h1>#${esc(t.tag)}</h1><span class="meta">${[n ? L('{0} 篇日记', n) : '', m ? L('{0} 份资料', m) : ''].filter(Boolean).join(' · ')}</span></header>
     ${(t.tags || []).length ? tagCloud(t.tags, t.tag) : ''}
     ${t.loading ? `<p class="help">${L('正在读取…')}</p>` : !n && !m ? `<div class="empty"><p>${L('没有带这个话题的日记或资料。')}</p></div>` : ''}
     ${n ? `<h2 class="sec">${L('日记')}</h2>${t.journal.map(jdayRow).join('')}` : ''}
@@ -3510,6 +3691,7 @@ async function route() {
     else if (p === '/inbox') await openInbox();
     else if (p === '/journal' && hasJournal()) { state.side = 'days'; state.listKind = 'journal'; await openDay(state.today, true); }
     else if ((m = p.match(/^\/tag\/(.+)$/))) await openTag(decodeURIComponent(m[1]));
+    else if (p === '/tags') await openTags();
     else if ((m = p.match(/^\/journal\/(\d{4}-\d{2}-\d{2})$/)) && hasJournal()) await openDay(m[1], true);
     else if ((m = p.match(/^\/brief\/(brief_[0-9a-f]+)$/))) await openBrief(m[1]);
     else if (p === '/boards') await openBoards('board_home');
@@ -3588,8 +3770,7 @@ function workSide(d) {
       <button class="btn" data-act="note-photo" title="${esc(L('给这条笔记加照片'))}">${L('照片')}</button></div>${notePhotoRow()}
     ${pendingNotes(d)}
     ${d.materialText ? `<details class="mat"><summary>${L('素材')}${chips}</summary><pre class="material">${esc(d.materialText)}</pre></details>` : ''}
-    ${journalHTML(d)}
-    ${(d.briefs || []).length ? `<h2 class="sec">${L('资料')}</h2><div class="card">${d.briefs.map(briefRow).join('')}</div>` : ''}`;
+    ${journalHTML(d)}`;
   if (!d.exists) return `<section class="side start" id="side-work">${head}
     <p class="help">${d.materialText ? L('素材已采集，还没有生成日报。') : L('这一天还没有日报。')}</p>
     <div class="bar"><button class="btn primary" data-act="build">${L('采集并生成日报')}</button><button class="btn" data-act="edit">${L('手写日报')}</button></div>
@@ -3606,11 +3787,21 @@ function workSide(d) {
 // A day is one page. Where it has both a journal and a work report they
 // stand side by side, the journal first; where it has one, that one has the
 // page, and the other is a small place to start it underneath.
+// What a day belongs to: the briefs whose dates cover it (a trip's plan, a
+// week's goals) and those finished on it. Under the date, whichever of the
+// day's two sides exist.
+const spanText = r => r[0] === r[1] ? r[0].slice(5) : r[0].slice(5) + ' – ' + r[1].slice(5);
+function dayBriefs(d) {
+  const list = d.briefs || [];
+  if (!list.length) return '';
+  return `<div class="day-briefs"><span class="lbl">${L('资料')}</span>${list.map(b => `<a class="chip dlink" href="/brief/${b.id}" data-brief="${b.id}">${esc(b.title)}${
+    b.date_range ? `<span class="n">${spanText(b.date_range)}</span>` : b.status === 'done' ? `<span class="n">${L('已完成')}</span>` : ''}</a>`).join('')}</div>`;
+}
 function renderDay() {
   const d = state.day, v = $('#view'), r = hasJournal() && d.date <= state.today ? state.jday : null;
   if (state.jedit) jedSync();   // what is being written is carried over a redraw
   const typed = { note: ($('#note') || {}).value || '', text: ($('#j-text') || {}).value || '' };
-  const head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
+  const head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${dayBriefs(d)}`;
   const written = !!r && (r.day.entry.exists || r.day.material.length > 0);
   state.duo = false;
   if (state.editing) v.innerHTML = head + workSide(d);
@@ -3837,6 +4028,10 @@ async function openProject(name) {
   try { state.project = await api('GET', '/api/project/' + encodeURIComponent(name)); }
   catch (e) { toast(L('失败：') + e.message); return; }
   renderSide(); renderProject();
+  // The briefs that belong to it, whatever their state.
+  if (state.role !== 'collector' || (state.briefCounts || {}).total) api('GET', '/api/briefs?status=all&project=' + encodeURIComponent(name)).then(r => {
+    if (state.page === 'project' && state.project && state.project.name === name && (r.briefs || []).length) { state.project.briefs = r.briefs; if (state.roadmapEdit === null) renderProject(); }
+  }).catch(() => {});
   // The project's own board and the numbers read for it, when it has any.
   const hc = state.hubCounts || {};
   if (!hc.widgets && !hc.sources && !hc.states) return;
@@ -3888,6 +4083,7 @@ function renderProject() {
       ${(p.paths || []).length ? `<div class="proj-paths">${p.paths.map(x => `<div><code>${esc(x.path)}</code>${x.host !== state.host ? `<span class="wd">@${esc(x.host)}</span>` : ''}${x.local ? `<button class="btn small" data-act="project-reveal" data-path="${esc(x.path)}">${L('在 Finder 中显示')}</button>` : ''}</div>`).join('')}</div>` : ''}
       <span class="proj-fix"><button class="btn" data-act="project-rename">${L('改名或合并')}</button><button class="btn" data-act="project-hide">${L('不再统计')}</button></span></header>
     ${projectHub(p.hub)}
+    ${(p.briefs || []).length ? `<h2 class="sec">${L('资料')}</h2><div class="card">${p.briefs.map(briefRow).join('')}</div>` : ''}
     <h2 class="sec">${L('Roadmap')}</h2>${roadmap}
     <h2 class="sec">${L('时间线')}</h2>${timeline}`;
   if (editing) $('#roadmap-editor').focus();
@@ -3911,6 +4107,7 @@ $('#view').addEventListener('click', async e => {
   if (blink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openBrief(blink.dataset.brief); }
   const tlink = e.target.closest('[data-tag]');
   if (tlink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openTag(tlink.dataset.tag); }
+  if (e.target.closest('a[data-tags]') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openTags(); }
   const jlink = e.target.closest('[data-jday]');
   if (jlink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); state.side = 'days'; return openDay(jlink.dataset.jday, true); }
   const seg = e.target.closest('[data-inbox]');
@@ -4170,7 +4367,7 @@ $('#view').addEventListener('click', async e => {
     case 'brief-show': return showSection(+t.dataset.i);
     case 'brief-new': return openBriefNew();
     case 'be-pick': return $('#be-file').click();
-    case 'brief-edit': state.briefDraft = briefDraft(state.brief); state.editing = true; renderBrief(); return window.scrollTo(0, 0);
+    case 'brief-edit': state.briefDraft = briefDraft(state.brief); state.editing = true; renderBrief(); projectChoices(); return window.scrollTo(0, 0);
     case 'be-add': {
       readBriefForm();
       const d = state.briefDraft, what = t.dataset.what;
@@ -4782,8 +4979,9 @@ document.addEventListener('touchend', e => {
 }, { passive: true });
 document.addEventListener('touchcancel', () => { swipe = null; });
 $('#nav-home').onclick = openHome;
-$('#nav-inbox').onclick = () => openInbox('active');
+$('#tab-briefs').onclick = () => openInbox('active');
 $('#nav-boards').onclick = () => openBoards(state.boardPart);
+$('#tab-tags').onclick = () => openTags();
 $('#nav-out').onclick = async () => { try { await api('POST', '/api/signout'); } catch (_) {} location.replace('/'); };
 $('#nav-status').onclick = openStatus;
 $('#nav-config').onclick = openConfig;
@@ -4792,6 +4990,7 @@ $('#nav-config').onclick = openConfig;
 // boards, and nothing of the days: the page asks who it is before anything.
 async function limitedBoot(me) {
   state.limited = true; state.today = me.today; state.version = me.version; state.heldTo = me.area || '';
+  loadSideBriefs();
   state.briefCounts = me.briefs || {}; state.hubCounts = me.hub || {};
   LANG = me.uiLanguage === 'zh' || me.uiLanguage === 'en' ? me.uiLanguage : ((navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
   document.body.classList.add('limited');

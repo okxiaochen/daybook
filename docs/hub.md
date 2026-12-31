@@ -251,7 +251,7 @@ How every tool behaves:
 | `update_brief` | `briefs:write` | Change one: `brief_id`, any fields, `add_*`, `if_version`. |
 | `complete_checklist_item` | `briefs:write` | Tick (`done: false` unticks) `item_id` of `brief_id`. |
 | `archive_brief` | `briefs:write` | Take it out of the inbox: `outcome` `done` or `archived` (default). |
-| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`; one brief in full. |
+| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `project` when one is named; one brief in full. |
 | `get_brief_photo` | `briefs:read` | One picture among a brief's files, as a picture the model can look at (up to 5 MB): `brief_id`, `attachment_id`. |
 | `upload_attachment` | `briefs:write` or `journal:write` | Store a file: `text`, or `content_base64` (small files), or neither, which returns an `upload_url`. `journal: true` files it with the journal (a token that has only the journal always does). |
 | `search_entries` | `briefs:read`, `days:read` or `journal:read` | Briefs, reports and journal days that contain every word of `query`; each kind only with its scope. |
@@ -273,7 +273,7 @@ How every tool behaves:
 | `get_document_history` | `days:read` or `journal:read` | Who changed a report (`doc`: a date), a roadmap (`project:<name>`) or a review (`review:<period>`) and when; with `version`, that version's text. Also `letter:<year>`; `journal:<date>` needs the journal's scope. |
 | `add_journal_material` | `journal:write` | Drop a line, photos or a clip into a day of the journal, to be written up later. |
 | `list_journal` | `journal:read` | The days of the journal: which have an entry, and how much is pending. |
-| `get_journal_day` | `journal:read` | A day: the entry and its `version`, the material, the user's `style`, and the `work_report` when they allow it and the token has `days:read`. |
+| `get_journal_day` | `journal:read` | A day: the entry and its `version`, the material, the user's `style`, and the `work_report` when they allow it and the token has `days:read`. With `briefs:read`, also the `briefs` that cover the day (a trip's plan, say), by id and title. |
 | `get_journal_photo` | `journal:read` | One of the day's photos, as a picture the model can look at (up to 5 MB). Not a video. |
 | `write_journal` | `journal:write` | Save the day's entry. With an entry there: `if_version`. `used_material_ids` says which pieces it took in (default all). `tags` sets its topics; left out, they stay. |
 | `set_journal_tags` | `journal:write` | Give an entry its topics, replacing the ones it has, without touching its text. An empty list takes them off. |
@@ -466,7 +466,9 @@ fixed but the title; see [Written freely](#written-freely).
 | `checklist` | Up to 200 one-line items. An item may be sent as a plain string. Ids (`c1`, `c2`, …) are given when left out and never reused. |
 | `attachments` | Files uploaded beforehand, named by id (a plain string will do). 25 MB each. A file a section places in its text is one of them by that alone. |
 | `deadline` | A date (the end of that day, local time) or an RFC 3339 time. |
-| `date_range` | Two dates, for a trip or anything that spans days. The brief is listed on each of those days. |
+| `date_range` | Two dates, for a trip or anything that spans days; one date twice for a single day. The brief is named at the top of each of those days, and its own page links to the ones among them that have a journal or a report. An empty list takes it off. |
+| `tags` | Up to 20. They are the journal's topics too: see [Topics](#the-journal). |
+| `project` | The project it belongs to, by the name the project has on the Projects list. The brief's page links to the project, and the project's page lists its briefs. |
 | `status` | `active` (in the inbox), `done` (you did what it was for) or `archived` (put away without that). |
 | `pinned` | Shown on the home page while active. True by default. |
 | `source_agent` | Who wrote it. The token's name, unless the writer says otherwise. |
@@ -477,8 +479,8 @@ A new brief needs a title and at least one of sections, checklist and
 attachments.
 
 **Life cycle.** A new brief is `active` and on the home page. Finished or
-archived, it leaves the inbox and is listed on the page of the day that
-happened, under the report. It can be reopened. Search finds briefs of any
+archived, it leaves the inbox and is named at the top of the page of the day
+that happened. It can be reopened. Search finds briefs of any
 status, by title, tags, section text, checklist items and file names.
 
 **Changing one.** Fields left out stay as they are. `sections`, `checklist`,
@@ -534,8 +536,12 @@ into a form:
 
 - **A section needs no heading.** A piece that reads straight through is one
   section whose text carries its own `##` and `###`. Chapters are sections
-  with headings. A brief with four headings or more lists them on top, to
-  jump by.
+  with headings. A brief with four headings or more lists them, to jump by:
+  beside the text on a wide window (chapters, with the parts under each, and
+  a mark on the one being read), in a row under the title on a narrow one. A
+  section's heading is a chapter and the headings in its text are its parts;
+  in a piece written as one section, the `##` are the chapters and the `###`
+  their parts. A share link shows the same.
 - **Markdown** in `body_md`: headings, lists and numbered lists, tables,
   `> quotes`, `---` rules, `**bold**`, `*emphasis*`, `~~struck~~`, `` `code` ``
   and links.
@@ -709,6 +715,14 @@ days are listed. It is the first line of the report, after the date:
   the journal list or a topic lands on its journal. The choice is kept in the
   browser. There is no separate journal page in the sidebar any more;
   `/journal` opens today with the list turned to the journal.
+- The sidebar is in two groups. **By day**: Days and Reviews. **By subject**:
+  Briefs, Topics and Projects. Each puts its list underneath, so a brief or
+  a topic is one click away like a day is. An invited browser has Briefs and
+  Boards, with its briefs listed.
+- The parts point at each other. A day names, under its date, the briefs
+  that cover it (`date_range`) or were closed on it. A brief links to its
+  days and to its project; a project's page lists its briefs; a topic's page
+  lists the entries and briefs that carry it.
 
 ## The journal
 
@@ -785,8 +799,9 @@ text back.
 **Topics.** An entry can carry up to 20 tags, and they are the same topics a
 brief's `tags` are: lower-case, without the `#`, one spelling however they
 were typed. `GET /api/tags` lists the topics in use with how many entries and
-briefs carry each; `GET /api/tags/{tag}` and the page `/tag/{tag}` list what
-carries one. They are set with the entry (`tags` of `write_journal`, of
+briefs carry each (the page `/tags`, Topics in the sidebar, shows that
+list); `GET /api/tags/{tag}` and the page `/tag/{tag}` list what carries
+one. They are set with the entry (`tags` of `write_journal`, of
 `PUT /api/journal/{date}` and `--tag` of `daybook journal write`) or by
 themselves (`set_journal_tags`, `PUT /api/journal/{date}/tags`,
 `daybook journal tag`); removing the entry removes them. A brief's are its
@@ -1173,7 +1188,7 @@ for a file over 25 MB, `507` when the room for files is used up.
 
 | Route | Scope | |
 |---|---|---|
-| `GET /api/briefs?status=active\|done\|archived\|all` | `briefs:read` | `{briefs, counts}` |
+| `GET /api/briefs?status=active\|done\|archived\|all` | `briefs:read` | `{briefs, counts}`. `&project=<name>` keeps the briefs of one project; the counts stay those of all. |
 | `POST /api/briefs` | `briefs:write` | Body: a brief. `{ok, created, brief}`. An `Idempotency-Key` header works like the field. |
 | `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}` |
 | `PATCH /api/briefs/{id}` | `briefs:write` | The fields to change. |

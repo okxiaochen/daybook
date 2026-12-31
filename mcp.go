@@ -345,12 +345,14 @@ func briefTools() []mcpTool {
 			Description: "List the user's briefs, without their text: title, status, checklist progress, deadline, url. By default the ones still in the inbox. Use it to find a brief to update before filing a second one on the same subject.",
 			Scopes:      []string{"briefs:read"},
 			Schema: schemaObject(props{
-				"status": map[string]any{"type": "string", "enum": []string{briefActive, briefDone, briefArchived, "all"}, "description": "Default active."},
+				"status":  map[string]any{"type": "string", "enum": []string{briefActive, briefDone, briefArchived, "all"}, "description": "Default active."},
+				"project": schemaString("Only the briefs that belong to this project."),
 			}),
 			ReadOnly: true,
 			Run: func(c *mcpCall) (any, error) {
 				var in struct {
-					Status string `json:"status"`
+					Status  string `json:"status"`
+					Project string `json:"project"`
 				}
 				if err := c.into(&in); err != nil {
 					return nil, err
@@ -360,7 +362,7 @@ func briefTools() []mcpTool {
 				}
 				list := []BriefSummary{}
 				for _, b := range listBriefs(in.Status) {
-					if c.tok.Area != "" && b.Area != c.tok.Area {
+					if c.tok.Area != "" && b.Area != c.tok.Area || in.Project != "" && b.Project != in.Project {
 						continue
 					}
 					list = append(list, b.linked(c.base).summary())

@@ -197,13 +197,14 @@ type BriefSummary struct {
 	Standing    bool      `json:"standing,omitempty"`
 	Area        string    `json:"area,omitempty"`
 	Cover       string    `json:"cover,omitempty"`
+	Project     string    `json:"project,omitempty"`
 	URL         string    `json:"url,omitempty"`
 }
 
 func (b Brief) summary() BriefSummary {
 	s := BriefSummary{ID: b.ID, Title: b.Title, Status: b.Status, Pinned: b.Pinned, Tags: b.Tags, DateRange: b.DateRange,
 		SourceAgent: b.SourceAgent, Deadline: b.Deadline, Created: b.Created, Updated: b.Updated, Closed: b.Closed, Deleted: b.Deleted,
-		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Area: b.Area, Cover: b.Cover, URL: b.URL}
+		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Area: b.Area, Cover: b.Cover, Project: b.Project, URL: b.URL}
 	for _, c := range b.Checklist {
 		if c.Done {
 			s.Done++
@@ -1180,6 +1181,8 @@ func briefRoutes(mux *hubMux) {
 		base := requestBase(r, loadConfig())
 		list := []BriefSummary{}
 		side := sideOf(r)
+		// One project's briefs, for its page: the counts stay those of all.
+		project := r.URL.Query().Get("project")
 		counts := map[string]int{briefActive: 0, briefDone: 0, briefArchived: 0, "deleted": len(listTrash())}
 		if side != "" {
 			counts["deleted"] = 0
@@ -1195,7 +1198,7 @@ func briefRoutes(mux *hubMux) {
 			} else {
 				counts[b.Status]++
 			}
-			if status == "all" || b.Status == status {
+			if (status == "all" || b.Status == status) && (project == "" || b.Project == project) {
 				list = append(list, b.linked(base).summary())
 			}
 		}
@@ -1675,7 +1678,7 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		if status == "deleted" {
 			return nil, "", true, fail("open the hub's page: "+cfg.HubURL, "the trash is looked at on the hub, by the user.")
 		}
-		if err := call("GET", "/api/briefs?status="+url.QueryEscape(status), nil); err != nil {
+		if err := call("GET", "/api/briefs?status="+url.QueryEscape(status)+"&project="+url.QueryEscape(c.Str("project")), nil); err != nil {
 			return nil, "", true, err
 		}
 		if out.Briefs == nil {
@@ -1816,7 +1819,8 @@ func briefCommands() []*Cmd {
 		{
 			Path:    []string{"brief", "list"},
 			Summary: "List the briefs: things prepared for the user to act on, each with sections, a checklist and attachments.",
-			Opts:    []Opt{{Name: "status", Value: "active|done|archived|all|deleted", Summary: "Which ones. Default active: those still in the inbox. deleted: the trash, which `brief restore` brings back from."}},
+			Opts: []Opt{{Name: "status", Value: "active|done|archived|all|deleted", Summary: "Which ones. Default active: those still in the inbox. deleted: the trash, which `brief restore` brings back from."},
+				{Name: "project", Value: "name", Summary: "Only the briefs that belong to this project."}},
 			Run: func(c *Ctx) (any, string, error) {
 				status := c.Str("status")
 				if status == "" {
@@ -1835,6 +1839,9 @@ func briefCommands() []*Cmd {
 					briefs = listTrash()
 				}
 				for _, x := range briefs {
+					if p := c.Str("project"); p != "" && x.Project != p {
+						continue
+					}
 					list = append(list, x.linked(base).summary())
 				}
 				return map[string]any{"briefs": list}, briefLines(list), nil

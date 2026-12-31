@@ -291,7 +291,7 @@ func newServer(port int) http.Handler {
 	}
 	// Every page address serves the same page, which then opens what the
 	// address names; see route() in index.html.
-	for _, p := range []string{"GET /{$}", "GET /day/{date}", "GET /journal", "GET /journal/{date}", "GET /project/{name...}", "GET /review/{period}", "GET /status", "GET /settings", "GET /search", "GET /analysis", "GET /inbox", "GET /brief/{id}", "GET /boards", "GET /boards/{part}", "GET /board/{id}"} {
+	for _, p := range []string{"GET /{$}", "GET /day/{date}", "GET /journal", "GET /journal/{date}", "GET /project/{name...}", "GET /review/{period}", "GET /status", "GET /settings", "GET /search", "GET /analysis", "GET /inbox", "GET /brief/{id}", "GET /boards", "GET /boards/{part}", "GET /board/{id}", "GET /tags", "GET /tag/{tag}"} {
 		hub.shell(p, page)
 	}
 	for _, p := range []string{"GET /theme.css", "GET /favicon.png", "GET /sw.js", "GET /manifest.webmanifest"} {

@@ -1140,7 +1140,8 @@ func journalTools() []mcpTool {
 			Name:  "get_journal_day",
 			Title: "Read a day of the journal",
 			Description: "A day of the user's journal: the entry as it stands (with its version), every piece of material with its files, which pieces are not in the entry yet (pending), and how the user wants it written (style: their instructions and earlier entries as examples). " +
-				"With days:read as well, and unless the user switched it off, the day's work report comes along as context. Read this before write_journal.",
+				"With days:read as well, and unless the user switched it off, the day's work report comes along as context. With briefs:read, briefs lists the briefs whose dates cover the day " +
+				"(the plan of a trip, for one): read one with get_brief when it helps to say what the day was. Read this before write_journal.",
 			Scopes:   []string{"journal:read"},
 			ReadOnly: true,
 			Schema:   schemaObject(props{"date": dateArg}),
@@ -1166,6 +1167,13 @@ func journalTools() []mcpTool {
 				default:
 					res["work_report"] = map[string]any{"included": true, "text_md": cut(string(raw), 8000),
 						"use": "context only: a sentence or two if work mattered to the day; never a list of it"}
+				}
+				// What was planned for the day: the briefs whose dates cover
+				// it, a trip's plan for one. Only for a token that reads briefs.
+				if c.tok.can("briefs:read") {
+					if on := briefsOn(date); len(on) > 0 {
+						res["briefs"] = on
+					}
 				}
 				return res, nil
 			},
