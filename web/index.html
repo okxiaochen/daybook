@@ -36,13 +36,11 @@
   .sb-btn { border: 0; background: none; color: var(--dim); width: 30px; height: 30px; padding: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .sb-btn:hover { background: var(--line); color: var(--text); }
   #side-hide { position: absolute; top: 15px; right: 10px; }
-  #side-show { display: none; position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 8px; z-index: 20; }
+  #side-show { display: none; }
   @media (min-width: 901px) {
     html.nosb body:not(.shared) { grid-template-columns: 1fr; }
     html.nosb body:not(.shared) aside { display: none; }
     html.nosb body:not(.shared) #side-show { display: inline-flex; }
-    /* Room beside the text for that button, the same on both sides. */
-    html.nosb body:not(.shared) main { padding: 0 28px; }
   }
   .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
   nav.days { overflow-y: auto; flex: 1; padding: 4px 8px; }
@@ -72,7 +70,8 @@
   .share-row > span { flex: 1; min-width: 0; }
   body.shared { display: block; }
   body.shared aside, body.shared #topbar, body.shared #scrim, body.shared #side-show, body.shared #update-banner { display: none !important; }
-  body.shared main { height: 100%; }
+  body.shared main { height: 100%; --head: 0px; }
+  @media (min-width: 901px) { body.shared .wrap { padding-top: 56px; } }
   .shared-foot { margin: 40px 0 24px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
   .areas { margin: 0; }
   .areas .seg { padding: 2px 10px; font-size: 12px; }
@@ -277,8 +276,30 @@
   .fix { font: 12px ui-monospace, Menlo, monospace; color: var(--dim); margin-top: 3px; word-break: break-all; }
   .help { color: var(--dim); font-size: 12px; }
   td input[type=text] { padding: 6px 9px; font-size: 13px; }
-  /* Tablets and phones: the sidebar becomes a drawer opened from a top bar. */
-  #topbar { display: none; }
+  /* The bar over every page: where the page belongs and, once its heading has
+     scrolled away, which one it is, with what is done to it most. --head is
+     the height of what sticks to the top, kept by the script. */
+  main { --head: 48px; }
+  /* What is jumped to stops below the bar. On the targets, not as padding of
+     the scroller: that would count the bar's own buttons as covered, and
+     reaching one with the keyboard would move the page. */
+  #view [id^="sec-"], #side-journal { scroll-margin-top: calc(var(--head) + 12px); }
+  main:has(.jed-tools) { scroll-padding-top: calc(var(--head) + 48px); }
+  #pagehead { position: sticky; top: 0; z-index: 10; }
+  #topbar { display: flex; align-items: center; gap: 6px; height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .15s; }
+  #topbar.lifted { border-bottom-color: var(--line); }
+  #menu-btn { display: none; border: 0; background: none; color: var(--text); font-size: 22px; line-height: 1; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+  .crumbs { flex: 1; min-width: 0; display: flex; align-items: center; font-size: 13px; color: var(--dim); white-space: nowrap; }
+  .crumbs button { flex: none; border: 0; background: none; color: inherit; font: inherit; padding: 4px 7px; border-radius: 6px; cursor: pointer; }
+  .crumbs button:hover { background: var(--line); color: var(--text); }
+  .crumbs button.now { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+  .crumbs i { flex: none; font-style: normal; opacity: .55; margin: 0 2px; }
+  .crumbs i:first-child { display: none; }
+  /* With the sidebar beside it, the name of the app is there already. */
+  @media (min-width: 901px) { html:not(.nosb) .crumbs .root, html:not(.nosb) .crumbs .root + i { display: none; } }
+  #bar-acts { flex: none; display: flex; gap: 6px; }
+  #bar-acts:empty { display: none; }
+  /* Tablets and phones: the sidebar becomes a drawer opened from the bar. */
   #scrim { display: none; }
   @media (max-width: 900px) {
     html, body { height: 100dvh; }
@@ -286,14 +307,15 @@
     aside { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 0 40px rgba(0,0,0,.3); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
     body.drawer aside { transform: none; }
     body.drawer #scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.35); }
-    #topbar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 10; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
-    #topbar button { border: 0; background: none; color: var(--text); font-size: 22px; line-height: 1; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
-    #topbar span { font-weight: 650; }
+    #topbar { padding-left: 10px; padding-right: 10px; border-bottom-color: var(--line); }
+    #menu-btn { display: block; }
     .wrap { padding: 20px 20px 90px; }
     /* iOS zooms into fields with text under 16px. */
     input, textarea, select { font-size: 16px !important; }
   }
   @media (max-width: 640px) {
+    /* A phone has room for the title or for the way to it, not for both. */
+    #topbar.over .crumbs .root, #topbar.over .crumbs .root + i { display: none; }
     .wrap { padding: 16px 14px 90px; }
     header.day { gap: 6px; }
     header.day h1 { font-size: 24px; }
@@ -406,7 +428,7 @@
   .bsec .md-table th, .bsec .md-table td { padding: 10px 26px 10px 0; }
   .bsec .md-table th { color: var(--accent); border-bottom-color: var(--dim); }
   .bsec .md blockquote { margin: 16px 0; padding: 8px 16px; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--accent-soft); color: var(--text); }
-  .bsec [id^="bh-"] { scroll-margin-top: 22px; }
+  .bsec [id^="bh-"] { scroll-margin-top: calc(var(--head) + 22px); }
   header.day.btitle { margin-bottom: 10px; }
   header.day.btitle h1 { font-size: 30px; line-height: 1.25; color: var(--accent); }
   /* The contents of a long brief, beside its text where there is room. */
@@ -421,21 +443,21 @@
   @media (min-width: 1240px) {
     .wrap.bwide { max-width: 1250px; }
     .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 56px; align-items: start; }
-    .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    .bpage.has-nav > .bnav { display: block; position: sticky; top: calc(var(--head) + 4px); max-height: calc(100vh - var(--head) - 24px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
     .bpage.has-nav .toc { display: none; }
   }
   /* With the app's sidebar put away the room is there sooner. */
   @media (min-width: 1060px) and (max-width: 1239px) {
     html.nosb .wrap.bwide { max-width: 1250px; }
     html.nosb .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 48px; align-items: start; }
-    html.nosb .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    html.nosb .bpage.has-nav > .bnav { display: block; position: sticky; top: calc(var(--head) + 4px); max-height: calc(100vh - var(--head) - 24px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
     html.nosb .bpage.has-nav .toc { display: none; }
   }
   /* A shared page has no sidebar of the app's, so the room is there sooner. */
   @media (min-width: 1020px) and (max-width: 1239px) {
     body.shared .wrap.bwide { max-width: 1250px; }
     body.shared .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 48px; align-items: start; }
-    body.shared .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    body.shared .bpage.has-nav > .bnav { display: block; position: sticky; top: calc(var(--head) + 4px); max-height: calc(100vh - var(--head) - 24px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
     body.shared .bpage.has-nav .toc { display: none; }
   }
   .bedit .lb { display: block; font-size: 12px; color: var(--dim); margin: 14px 0 4px; }
@@ -471,7 +493,7 @@
   #show .md h1, #show .md h2, #show .md h3 { font-size: 1.15em; margin: .6em 0 .3em; color: inherit; }
   #show .md code { font-size: .9em; }
   #show .x { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 14px; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
-  #offline { position: sticky; top: 0; z-index: 11; padding: 7px 14px; background: var(--warn-soft); color: var(--warn); font-size: 13px; text-align: center; }
+  #offline { padding: 7px 14px; background: var(--warn-soft); color: var(--warn); font-size: 13px; text-align: center; }
   #offline[hidden] { display: none; }
   .token-new { align-items: center; }
   .token-new input { max-width: 220px; font-family: inherit; padding: 6px 10px; }
@@ -499,8 +521,6 @@
   .bedit .span2 { display: flex; align-items: center; gap: 6px; }
   .bedit .span2 input, .bedit input[type=date] { font: inherit; font-size: 14px; padding: 8px 10px; width: 100%; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
   .tagrow .help { display: inline !important; margin-left: 10px; font-weight: 400; }
-  a.back { display: inline-block; margin: 0 0 10px; font-size: 13px; color: var(--dim); text-decoration: none; }
-  a.back:hover { color: var(--accent); }
   /* On a phone the row of headings is one line that scrolls sideways. */
   @media (max-width: 640px) { nav.toc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; } nav.toc::-webkit-scrollbar { display: none; } nav.toc button { flex: none; white-space: nowrap; } }
   .wrap.wide { max-width: 1120px; }
@@ -651,7 +671,7 @@
   .jed .grow { flex: 1; min-width: 0; }
   .jed-top { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
   .jed-name { font-size: 14px; font-weight: 600; }
-  .jed-tools { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 0; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .jed-tools { position: sticky; top: var(--head); z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 0; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   .jed-tools::-webkit-scrollbar { display: none; }
   .jed-tools .tb { flex: none; min-width: 34px; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
   .jed-tools .tb:hover { background: var(--panel); }
@@ -759,8 +779,7 @@ try { document.documentElement.classList.toggle('nosb', localStorage.getItem('da
   </div>
 </aside>
 <div id="scrim"></div>
-<button id="side-show" class="sb-btn" type="button"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.25"/><path d="M7.5 4v12"/></svg></button>
-<main><div id="offline" hidden></div><div id="topbar"><button id="menu-btn" aria-label="Menu">☰</button><span>Daybook</span></div><div class="wrap" id="view"></div></main>
+<main><div id="pagehead"><div id="offline" hidden></div><div id="topbar"><button id="menu-btn" aria-label="Menu">☰</button><button id="side-show" class="sb-btn" type="button"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.25"/><path d="M7.5 4v12"/></svg></button><nav class="crumbs" id="crumbs"></nav><div class="acts" id="bar-acts"></div></div></div><div class="wrap" id="view"></div></main>
 <div id="brief" hidden></div>
 <div id="hist" hidden></div>
 <div id="share" hidden></div>
@@ -1190,7 +1209,7 @@ const EN = {
   '它的命令行可以操作': 'Its command line may use', '已更改，{0} 下一次连上就按这个来': 'Changed; it holds for {0} from its next request',
   '现在采集': 'Collect now', '设备的名字，比如 devbox': 'A name for the device, e.g. devbox', '添加设备': 'Add device', '交给设备的操作': 'Jobs handed to devices',
   '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}.',
-  '话题': 'Topics', '收起侧边栏': 'Hide sidebar', '显示侧边栏': 'Show sidebar', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
+  '话题': 'Topics', '收起侧边栏': 'Hide sidebar', '回到顶部': 'Back to the top', '显示侧边栏': 'Show sidebar', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
   '没有符合筛选的日子。': 'No days match.', '写日记': 'Write the entry', '编辑日记': 'Edit the entry', '标题（可以不写）': 'Title (optional)', '今天发生了什么…': 'What happened today…', '加粗': 'Bold', '高亮': 'Highlight',
   '删除线': 'Strikethrough', '有序列表': 'Numbered list', '无序列表': 'Bulleted list', '引用': 'Quote', '分割线': 'Divider', '链接': 'Link', '链接地址': 'Link address',
   '直接改 Markdown 原文': 'Edit the Markdown itself', '{0} 字': '{0} words', '写一句说明（可以不写）': 'A caption, if you like', '从文中拿掉': 'Take out of the text',
@@ -2371,7 +2390,7 @@ function briefContents() {
 function briefSpy() {
   const nav = $('#brief-nav');
   if (!nav || nav.hidden || !nav.offsetParent) return;
-  const main = $('main'), line = main.getBoundingClientRect().top + 96, items = [...nav.querySelectorAll('[data-toc]')];
+  const main = $('main'), line = main.getBoundingClientRect().top + $('#pagehead').offsetHeight + 60, items = [...nav.querySelectorAll('[data-toc]')];
   let on = null;
   for (const a of items) { const h = document.getElementById('bh-' + a.dataset.toc); if (h && h.getBoundingClientRect().top <= line) on = a; }
   if (main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 2) on = items[items.length - 1];
@@ -2381,8 +2400,8 @@ function briefSpy() {
   if (r.top < n.top || r.bottom > n.bottom) nav.scrollTop += r.top - n.top - n.height / 2;
 }
 let spyTick = 0;
-$('main').addEventListener('scroll', () => { if (!spyTick) spyTick = requestAnimationFrame(() => { spyTick = 0; briefSpy(); }); }, { passive: true });
-window.addEventListener('resize', () => briefSpy());
+$('main').addEventListener('scroll', () => { if (!spyTick) spyTick = requestAnimationFrame(() => { spyTick = 0; briefSpy(); barSync(); }); }, { passive: true });
+window.addEventListener('resize', () => { briefSpy(); barSync(); });
 $('#view').addEventListener('click', e => {
   const t = e.target.closest('[data-toc]'), h = t && document.getElementById('bh-' + t.dataset.toc);
   if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2837,7 +2856,7 @@ function renderTags() {
 }
 function renderTag() {
   const t = state.tag, n = t.journal.length, m = t.briefs.length;
-  $('#view').innerHTML = `<a class="back" href="/tags" data-tags>‹ ${L('全部话题')}</a><header class="day"><h1>#${esc(t.tag)}</h1><span class="meta">${[n ? L('{0} 篇日记', n) : '', m ? L('{0} 份资料', m) : ''].filter(Boolean).join(' · ')}</span></header>
+  $('#view').innerHTML = `<header class="day"><h1>#${esc(t.tag)}</h1><span class="meta">${[n ? L('{0} 篇日记', n) : '', m ? L('{0} 份资料', m) : ''].filter(Boolean).join(' · ')}</span></header>
     ${(t.tags || []).length ? tagCloud(t.tags, t.tag) : ''}
     ${t.loading ? `<p class="help">${L('正在读取…')}</p>` : !n && !m ? `<div class="empty"><p>${L('没有带这个话题的日记或资料。')}</p></div>` : ''}
     ${n ? `<h2 class="sec">${L('日记')}</h2>${t.journal.map(jdayRow).join('')}` : ''}
@@ -3704,10 +3723,13 @@ addEventListener('resize', () => {
 // lands where it was: /day/2026-12-19, /project/<name>, /review/<period>,
 // /status, /settings. "/" is the home page.
 let routing = false;
+const leftAt = {};   // how far down each page was when another was opened from it
 function go(path) {
   document.body.classList.remove('drawer');   // a choice in the drawer closes it
   if (routing || location.pathname === path) return;
+  leftAt[location.pathname] = $('main').scrollTop;
   history.pushState(null, '', path);
+  $('main').scrollTop = 0;
 }
 async function route() {
   routing = true;
@@ -3739,7 +3761,12 @@ async function route() {
     else { state.side = 'days'; await openHome(); }
   } finally { routing = false; }
 }
-window.addEventListener('popstate', () => { if (leaving()) route(); });
+window.addEventListener('popstate', async () => {
+  if (!leaving()) return;
+  $('main').scrollTop = 0;
+  await route();
+  if (leftAt[location.pathname]) $('main').scrollTop = leftAt[location.pathname];
+});
 
 async function openDay(date, toJournal) {
   if (!leaving()) return;
@@ -4403,7 +4430,7 @@ $('#view').addEventListener('click', async e => {
     case 'brief-show': return showSection(+t.dataset.i);
     case 'brief-new': return openBriefNew();
     case 'be-pick': return $('#be-file').click();
-    case 'brief-edit': state.briefDraft = briefDraft(state.brief); state.editing = true; renderBrief(); projectChoices(); return window.scrollTo(0, 0);
+    case 'brief-edit': state.briefDraft = briefDraft(state.brief); state.editing = true; renderBrief(); projectChoices(); $('main').scrollTop = 0; return;
     case 'be-add': {
       readBriefForm();
       const d = state.briefDraft, what = t.dataset.what;
@@ -4463,7 +4490,7 @@ $('#view').addEventListener('click', async e => {
       state.briefDraft = null; state.editing = false;
       if (!b.id) go('/brief/' + state.brief.id);
       toast(L('已保存')); briefChanged();
-      renderBrief(); return window.scrollTo(0, 0);
+      renderBrief(); $('main').scrollTop = 0; return;
     }
     case 'brief-delete': {
       const b = state.brief;
@@ -5036,6 +5063,46 @@ document.addEventListener('keydown', e => {
   if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !$('#hist').hidden || !$('#zoom').hidden || !$('#show').hidden || !$('#share').hidden) return;
   e.preventDefault(); toggleSidebar();
 });
+// ---- the bar over a page ----
+// At rest it says which part of Daybook the page belongs to, and goes there: to
+// the page of all of them, or, for what is listed only in the sidebar, to that
+// list. Once the heading has scrolled away it holds the title, which goes back
+// up, and a brief's Edit and Share. Those press the page's own buttons.
+async function sideList(tab) {
+  await $(tab).onclick();
+  if (drawerMode.matches) document.body.classList.add('drawer');
+  else if (document.documentElement.classList.contains('nosb')) setSidebar(false);
+}
+const barParts = {
+  day: ['日期', () => sideList('#tab-days')], summary: ['总结', () => sideList('#tab-summaries')], analysis: ['总结', () => sideList('#tab-summaries')],
+  brief: ['资料', () => openInbox()], tag: ['话题', () => openTags()], project: ['项目', () => sideList('#tab-projects')],
+};
+let barKey = '';
+function barSync() {
+  if (document.body.classList.contains('shared')) return;
+  const h = $('#view header.day h1'), head = $('#pagehead').getBoundingClientRect();
+  const over = !!h && h.getBoundingClientRect().bottom <= head.bottom, page = state.page || 'day';
+  const acts = over && page === 'brief' ? ['brief-edit', 'share-open'].filter(a => $(`#view [data-act="${a}"]`)) : [];
+  $('#topbar').classList.toggle('lifted', $('main').scrollTop > 4);
+  const title = over ? h.textContent.trim() : '', key = [LANG, page, title, acts].join('|');
+  if (key === barKey) return;
+  barKey = key;
+  $('#topbar').classList.toggle('over', over);
+  const part = barParts[page];
+  $('#crumbs').innerHTML = `<button class="root" data-bar="home">Daybook</button>` + (part ? `<i>/</i><button data-bar="part">${L(part[0])}</button>` : '') +
+    (over ? `<i>/</i><button class="now" data-bar="top" title="${esc(L('回到顶部'))}">${esc(title)}</button>` : '');
+  $('#bar-acts').innerHTML = acts.map(a => `<button class="btn small" data-press="${a}">${a === 'brief-edit' ? L('编辑') : L('分享')}</button>`).join('');
+}
+$('#topbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-bar], [data-press]');
+  if (!b) return;
+  if (b.dataset.press) { const own = $(`#view [data-act="${b.dataset.press}"]`); if (own) own.click(); return; }
+  if (b.dataset.bar === 'home') return state.limited ? openInbox('active') : openHome();
+  if (b.dataset.bar === 'part') return barParts[state.page || 'day'][1]();
+  $('main').scrollTo({ top: 0, behavior: 'smooth' });
+});
+new MutationObserver(barSync).observe($('#view'), { childList: true });
+new ResizeObserver(() => $('main').style.setProperty('--head', $('#pagehead').offsetHeight + 'px')).observe($('#pagehead'));
 $('#nav-home').onclick = openHome;
 $('#tab-briefs').onclick = () => openInbox('active');
 $('#nav-boards').onclick = () => openBoards(state.boardPart);

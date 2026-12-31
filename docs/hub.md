@@ -725,6 +725,9 @@ days are listed. It is the first line of the report, after the date:
   the right opens it. A swipe from the very edge of an iPad's screen goes
   back a page instead: that gesture is the system's, and a page cannot turn
   it off.
+- A bar runs above every page. It says which part the page belongs to and
+  goes there; once the heading has scrolled away it holds the title, and on
+  a brief Edit and Share. A shared page has no such bar.
 - The parts point at each other. A day names, under its date, the briefs
   that cover it (`date_range`) or were closed on it. A brief links to its
   days and to its project; a project's page lists its briefs; a topic's page
