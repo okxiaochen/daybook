@@ -95,6 +95,8 @@ the release notes and does not publish a version without one.
 - 侧边栏分成两组：“按天”（日期、总结）和“按主题”（资料、话题、项目）。点“资料”或“话题”，下面的列表就换成资料或话题，和日期、项目一样点一下就打开；受邀只读的浏览器也能在这里看到它能看的资料。
 - 日子、资料和项目互相连起来了。资料可以写明是哪几天的事（编辑页的“是哪几天的事”，或者 AI 写的 `date_range`），那几天的页面在日期下面列出这份资料，资料页上也列出其中有日记或日报的日子，点一下就过去。资料还可以归到一个项目（编辑页的“属于哪个项目”，或 `project`）：资料页有到项目的链接，项目页最上面列出它的资料。
 - AI 和命令行可以按项目找资料：`list_briefs` 的 `project`，`daybook brief list --project <名字>`。AI 读某一天的日记（`get_journal_day`）时，会一并知道覆盖这一天的资料（需要资料的读权限）。
+- 正文栏加宽了：文字从大约 720 像素宽加到大约 900 像素，带目录的长资料和日记、日报并排的那一页在大窗口上也跟着变宽。窗口不够宽时和以前一样。
+- 侧边栏可以收起来：点侧边栏右上角的按钮收起，页面左上角会留一个小按钮把它叫回来，浏览器会记住你的选择；没在打字的时候按 `[` 也行。收起之后，带目录的长资料和并排的日记、日报在窄一些的窗口上也排得下。平板和手机上侧边栏本来就是抽屉，这个按钮用来关上它；在 iPad 上，贴着屏幕左边缘向右滑是系统的“后退”手势，页面关不掉它，要拉出侧边栏请从屏幕中间起手，或者点左上角的 ☰。
 - 每篇日记上的“作为文风参考”按钮去掉了。文风参考在“设置 → 日记”里贴；以前标记过的日记也列在那里，可以移除。
 - 正文里可以用 `==高亮==`。
 - 修复：接进来的 AI 会以为只能写今天和昨天的日记（日报和笔记也一样）。其实任何一天都能写，是工具说明里“YYYY-MM-DD, today or yesterday”这句被读成了限制。现在说明里写清楚：哪一天都可以，today 和 yesterday 只是两个可以直接用的词。
@@ -189,6 +191,8 @@ the release notes and does not publish a version without one.
 - The sidebar is in two groups: By day (Days, Reviews) and By subject (Briefs, Topics, Projects). Briefs and Topics put their list underneath, so one opens with a click the way a day or a project does; an invited read-only browser sees the briefs it may read there too.
 - Days, briefs and projects point at each other. A brief can say which days it is about ("The days it is about" in its form, or `date_range` from an AI): those days name the brief under their date, and the brief lists the ones among them that have a journal or a report, one click away. A brief can also belong to a project ("Its project", or `project`): its page links to the project, and the project's page lists its briefs first.
 - An AI and the command line can find briefs by project: `project` of `list_briefs`, `daybook brief list --project <name>`. An AI that reads a day's journal (`get_journal_day`) is also told which briefs cover that day, when it may read briefs.
+- The reading column is wider: the text goes from about 720 to about 900 pixels across, and a long brief with its contents, and a day with journal and report side by side, take more of a large window as well. A window without the room looks as it did.
+- The sidebar can be put away: the button at its top right hides it, a small one left in the corner of the page brings it back, and the browser remembers; so does the key `[` while nothing is being typed. With it away, a long brief with its contents and a day with journal and report side by side fit a narrower window. On a tablet or a phone, where the sidebar is a drawer, the button closes it; on an iPad a swipe from the very left edge of the screen is the system's own gesture for going back, which a page cannot turn off, so swipe from further in or use ☰ at the top left.
 - The "Use as an example of my voice" button on each entry is gone. Examples are pasted under Settings → Journal; entries marked before are listed there and can be taken off.
 - `==highlight==` is understood in text.
 - Fixed: a connected AI took it that only today's and yesterday's journal could be written (the same for reports and notes). Any day can: the tools described a date as "YYYY-MM-DD, today or yesterday", which read as a limit. They now say that any day will do and that today and yesterday are two words that are understood.

@@ -719,6 +719,12 @@ days are listed. It is the first line of the report, after the date:
   Briefs, Topics and Projects. Each puts its list underneath, so a brief or
   a topic is one click away like a day is. An invited browser has Briefs and
   Boards, with its briefs listed.
+- The sidebar can be put away with the button at its top right (or the key
+  `[`), and brought back with the one left in the corner of the page; the
+  browser remembers. On a window under 900px it is a drawer: ☰ or a swipe to
+  the right opens it. A swipe from the very edge of an iPad's screen goes
+  back a page instead: that gesture is the system's, and a page cannot turn
+  it off.
 - The parts point at each other. A day names, under its date, the briefs
   that cover it (`date_range`) or were closed on it. A brief links to its
   days and to its project; a project's page lists its briefs; a topic's page

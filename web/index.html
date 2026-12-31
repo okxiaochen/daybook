@@ -29,7 +29,21 @@
     display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 100%;
   }
   aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .brand { padding: 18px 18px 10px; font-weight: 650; font-size: 17px; letter-spacing: .2px; }
+  .brand { position: relative; padding: 18px 18px 10px; font-weight: 650; font-size: 17px; letter-spacing: .2px; }
+  /* The sidebar's own button puts it away, the one left in the corner of the
+     page brings it back. On a narrow window, where it is a drawer, the first
+     closes the drawer. */
+  .sb-btn { border: 0; background: none; color: var(--dim); width: 30px; height: 30px; padding: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .sb-btn:hover { background: var(--line); color: var(--text); }
+  #side-hide { position: absolute; top: 15px; right: 10px; }
+  #side-show { display: none; position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 8px; z-index: 20; }
+  @media (min-width: 901px) {
+    html.nosb body:not(.shared) { grid-template-columns: 1fr; }
+    html.nosb body:not(.shared) aside { display: none; }
+    html.nosb body:not(.shared) #side-show { display: inline-flex; }
+    /* Room beside the text for that button, the same on both sides. */
+    html.nosb body:not(.shared) main { padding: 0 28px; }
+  }
   .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
   nav.days { overflow-y: auto; flex: 1; padding: 4px 8px; }
   nav.days button {
@@ -57,7 +71,7 @@
   .share-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
   .share-row > span { flex: 1; min-width: 0; }
   body.shared { display: block; }
-  body.shared aside, body.shared #topbar, body.shared #scrim, body.shared #update-banner { display: none !important; }
+  body.shared aside, body.shared #topbar, body.shared #scrim, body.shared #side-show, body.shared #update-banner { display: none !important; }
   body.shared main { height: 100%; }
   .shared-foot { margin: 40px 0 24px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
   .areas { margin: 0; }
@@ -191,7 +205,10 @@
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: middle; }
 
   main { overflow-y: auto; min-width: 0; }
-  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 32px 80px; }
+  /* The reading column: about 900px of text. Pages that hold more than one
+     column (a day with journal and report, a brief with its contents, the
+     boards) widen it below. */
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 32px 80px; }
   header.day { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   header.day h1 { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
   header.day .meta { color: var(--dim); font-size: 13px; }
@@ -402,14 +419,21 @@
   .bnav button.on { border-left-color: var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; }
   .bnav button.sub.on { color: var(--text); }
   @media (min-width: 1240px) {
-    .wrap.bwide { max-width: 1070px; }
+    .wrap.bwide { max-width: 1250px; }
     .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 56px; align-items: start; }
     .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
     .bpage.has-nav .toc { display: none; }
   }
+  /* With the app's sidebar put away the room is there sooner. */
+  @media (min-width: 1060px) and (max-width: 1239px) {
+    html.nosb .wrap.bwide { max-width: 1250px; }
+    html.nosb .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 48px; align-items: start; }
+    html.nosb .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
+    html.nosb .bpage.has-nav .toc { display: none; }
+  }
   /* A shared page has no sidebar of the app's, so the room is there sooner. */
   @media (min-width: 1020px) and (max-width: 1239px) {
-    body.shared .wrap.bwide { max-width: 1070px; }
+    body.shared .wrap.bwide { max-width: 1250px; }
     body.shared .bpage.has-nav { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 48px; align-items: start; }
     body.shared .bpage.has-nav > .bnav { display: block; position: sticky; top: 4px; max-height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; scrollbar-width: thin; }
     body.shared .bpage.has-nav .toc { display: none; }
@@ -667,12 +691,20 @@
   details.mat summary { cursor: pointer; color: var(--dim); font-size: 13px; }
   details.mat summary .chip { margin-left: 6px; }
   details.mat pre.material { margin-top: 12px; }
-  .wrap.duo { max-width: 1380px; }
+  .wrap.duo { max-width: 1640px; }
   .day-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .day-cols > .side:first-child { padding-right: 44px; }
   .day-cols > .side + .side { margin-top: 0; padding-left: 44px; border-left: 1px solid var(--line); }
+  /* One above the other where two columns would be cramped: sooner with the
+     sidebar taking its share of the window than with it put away. */
   @media (max-width: 1239px) {
-    .wrap.duo { max-width: 780px; }
+    html:not(.nosb) .wrap.duo { max-width: 960px; }
+    html:not(.nosb) .day-cols { display: block; }
+    html:not(.nosb) .day-cols > .side:first-child { padding-right: 0; }
+    html:not(.nosb) .day-cols > .side + .side { margin-top: 48px; padding-left: 0; border-left: 0; }
+  }
+  @media (max-width: 1059px) {
+    .wrap.duo { max-width: 960px; }
     .day-cols { display: block; }
     .day-cols > .side:first-child { padding-right: 0; }
     .day-cols > .side + .side { margin-top: 48px; padding-left: 0; border-left: 0; }
@@ -702,11 +734,13 @@ function applyAppearance(a) {
 }
 applyAppearance();
 darkQuery.addEventListener('change', () => applyAppearance());
+// The sidebar put away by its button stays away: also before first paint.
+try { document.documentElement.classList.toggle('nosb', localStorage.getItem('daybook-sidebar') === 'hidden'); } catch (_) {}
 </script>
 </head>
 <body>
 <aside>
-  <div class="brand">Daybook<small id="host"></small></div>
+  <div class="brand">Daybook<button id="side-hide" class="sb-btn" type="button"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.25"/><path d="M7.5 4v12"/></svg></button><small id="host"></small></div>
   <button id="nav-home"></button>
   <div class="side-grp" id="grp-time"><div class="glbl" id="lbl-time"></div>
     <div class="side-tabs"><button id="tab-days" class="on"></button><button id="tab-summaries"></button></div></div>
@@ -725,6 +759,7 @@ darkQuery.addEventListener('change', () => applyAppearance());
   </div>
 </aside>
 <div id="scrim"></div>
+<button id="side-show" class="sb-btn" type="button"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.25"/><path d="M7.5 4v12"/></svg></button>
 <main><div id="offline" hidden></div><div id="topbar"><button id="menu-btn" aria-label="Menu">☰</button><span>Daybook</span></div><div class="wrap" id="view"></div></main>
 <div id="brief" hidden></div>
 <div id="hist" hidden></div>
@@ -1155,7 +1190,7 @@ const EN = {
   '它的命令行可以操作': 'Its command line may use', '已更改，{0} 下一次连上就按这个来': 'Changed; it holds for {0} from its next request',
   '现在采集': 'Collect now', '设备的名字，比如 devbox': 'A name for the device, e.g. devbox', '添加设备': 'Add device', '交给设备的操作': 'Jobs handed to devices',
   '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}.',
-  '话题': 'Topics', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
+  '话题': 'Topics', '收起侧边栏': 'Hide sidebar', '显示侧边栏': 'Show sidebar', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
   '没有符合筛选的日子。': 'No days match.', '写日记': 'Write the entry', '编辑日记': 'Edit the entry', '标题（可以不写）': 'Title (optional)', '今天发生了什么…': 'What happened today…', '加粗': 'Bold', '高亮': 'Highlight',
   '删除线': 'Strikethrough', '有序列表': 'Numbered list', '无序列表': 'Bulleted list', '引用': 'Quote', '分割线': 'Divider', '链接': 'Link', '链接地址': 'Link address',
   '直接改 Markdown 原文': 'Edit the Markdown itself', '{0} 字': '{0} words', '写一句说明（可以不写）': 'A caption, if you like', '从文中拿掉': 'Take out of the text',
@@ -1184,6 +1219,7 @@ function applyStaticText() {
   $('#nav-status-text').textContent = L('来源状态'); $('#nav-config').textContent = L('设置'); $('#nav-out').textContent = L('退出');
   $('#search').placeholder = L('搜索日报和资料…');
   $('#offline').textContent = L('离线：这是上次联网时的内容。勾选和归档要等联网后再做。');
+  for (const [id, text] of [['#side-hide', L('收起侧边栏')], ['#side-show', L('显示侧边栏')]]) { $(id).title = text + '  [ '; $(id).setAttribute('aria-label', text); }
 }
 
 async function api(method, path, body) {
@@ -4978,6 +5014,28 @@ document.addEventListener('touchend', e => {
   document.body.classList.toggle('drawer', dx > 0);
 }, { passive: true });
 document.addEventListener('touchcancel', () => { swipe = null; });
+// The sidebar's button. Docked (a wide window), it puts the sidebar away and
+// the browser remembers; as a drawer, it closes the drawer. What is laid out
+// by the width it has (charts, the brief's contents) is told the width changed.
+function setSidebar(hidden) {
+  document.documentElement.classList.toggle('nosb', hidden);
+  try { localStorage.setItem('daybook-sidebar', hidden ? 'hidden' : ''); } catch (_) {}
+  dispatchEvent(new Event('resize'));
+}
+function toggleSidebar() {
+  if (document.body.classList.contains('shared')) return;
+  if (drawerMode.matches) document.body.classList.toggle('drawer');
+  else setSidebar(!document.documentElement.classList.contains('nosb'));
+}
+$('#side-hide').onclick = toggleSidebar;
+$('#side-show').onclick = () => setSidebar(false);
+// The key [ does the same, when nothing is being typed and nothing is open over the page.
+document.addEventListener('keydown', e => {
+  if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  const t = e.target;
+  if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !$('#hist').hidden || !$('#zoom').hidden || !$('#show').hidden || !$('#share').hidden) return;
+  e.preventDefault(); toggleSidebar();
+});
 $('#nav-home').onclick = openHome;
 $('#tab-briefs').onclick = () => openInbox('active');
 $('#nav-boards').onclick = () => openBoards(state.boardPart);
