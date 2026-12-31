@@ -1,0 +1,10 @@
+# What the image is not built from.
+.git
+.paseo
+.claude
+/daybook
+/dist/
+/build/
+/menubar/.build/
+/docs/*.png
+/deploy/.fly.generated.toml

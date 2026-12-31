@@ -50,7 +50,8 @@ got=$("$out/daybook-darwin-$(uname -m | sed 's/x86_64/amd64/')" --version)
 [ "$got" = "$version" ] || { echo "Built binary says $got, expected $version." >&2; exit 1; }
 
 files=""
-for f in "$out/Daybook-$version-macOS.zip" "$out/daybook-$version-macos-arm64.tar.gz" "$out/daybook-$version-macos-amd64.tar.gz"; do
+for f in "$out/Daybook-$version-macOS.zip" "$out/daybook-$version-macos-arm64.tar.gz" "$out/daybook-$version-macos-amd64.tar.gz" \
+  "$out/daybook-$version-linux-arm64.tar.gz" "$out/daybook-$version-linux-amd64.tar.gz"; do
   swift scripts/sign-release.swift sign "$f"
   files="$files $f $f.sig"
 done

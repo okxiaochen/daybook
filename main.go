@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	// The time zones travel with the binary: a small server image has none.
+	_ "time/tzdata"
 )
 
 // Version is overridden at release time with -ldflags "-X main.Version=...".
@@ -28,6 +30,9 @@ type CLIError struct {
 	Msg  string
 	Hint string
 	Code int
+	// HTTP is the status the API answers with, when the usual one (400 for a
+	// malformed request, 500 for a failure) says too little.
+	HTTP int
 }
 
 func (e *CLIError) Error() string { return e.Msg }
@@ -288,6 +293,8 @@ func printJSON(w *os.File, v any) {
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(argv []string) int {
+	// A hub on a server cuts its days in the user's time zone, not the server's.
+	useZone(loadConfig())
 	cmds := commands()
 	wantJSON := false
 	for _, a := range argv {
@@ -325,6 +332,9 @@ func run(argv []string) int {
 			fmt.Print(group)
 			return 0
 		}
+		if argv[0] == "todo" {
+			return report(usageErr("add it in your task manager; for something that happened, `daybook note \"...\"`", "Daybook no longer files to-dos."))
+		}
 		return report(usageErr("run `daybook --help` or `daybook schema`", "unknown command %q.", argv[0]))
 	}
 	ctx, err := parse(cmd, rest)
@@ -334,6 +344,9 @@ func run(argv []string) int {
 	if ctx.Has("help") {
 		fmt.Print(helpCmd(cmd))
 		return 0
+	}
+	if err := rootInAnothersFolder(os.Geteuid(), homeDir()); err != nil {
+		return report(err)
 	}
 	res, text, err := cmd.Run(ctx)
 	if err != nil {

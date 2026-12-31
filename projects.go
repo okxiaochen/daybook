@@ -459,8 +459,12 @@ func projectFixCommands() []*Cmd {
 			Args:     []Arg{{Name: "name", Summary: "Current name."}, {Name: "new", Summary: "New name, or the name of a project to merge into."}},
 			Examples: []string{"daybook project rename proj-main paseo"},
 			Run: func(c *Ctx) (any, string, error) {
-				if err := renameProject(loadConfig(), c.Arg(0), c.Arg(1)); err != nil {
+				if handled, err := onHub("rename_project", map[string]any{"name": c.Arg(0), "new_name": c.Arg(1)}, nil); err != nil {
 					return nil, "", err
+				} else if !handled {
+					if err := renameProject(loadConfig(), c.Arg(0), c.Arg(1)); err != nil {
+						return nil, "", err
+					}
 				}
 				return map[string]any{"ok": true, "from": c.Arg(0), "to": c.Arg(1)}, fmt.Sprintf("%s is now %s.", c.Arg(0), c.Arg(1)), nil
 			},
@@ -474,8 +478,12 @@ func projectFixCommands() []*Cmd {
 			Examples:   []string{"daybook project hide notes-empty", "daybook project hide notes-empty --undo"},
 			Run: func(c *Ctx) (any, string, error) {
 				undo := c.Has("undo")
-				if err := hideProject(loadConfig(), c.Arg(0), undo); err != nil {
+				if handled, err := onHub("hide_project", map[string]any{"name": c.Arg(0), "undo": undo}, nil); err != nil {
 					return nil, "", err
+				} else if !handled {
+					if err := hideProject(loadConfig(), c.Arg(0), undo); err != nil {
+						return nil, "", err
+					}
 				}
 				msg := c.Arg(0) + " is hidden. `daybook project hide " + c.Arg(0) + " --undo` brings it back."
 				if undo {

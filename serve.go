@@ -1,15 +1,19 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -22,11 +26,18 @@ var touchIconPNG []byte
 //go:embed web/favicon.png
 var faviconPNG []byte
 
+//go:embed web/sw.js
+var serviceWorkerJS []byte
+
 // The page is served on localhost only. Two things keep other web pages in
 // the same browser from using it: the Host header must name localhost (so a
 // rebound DNS name is refused), and every write must carry a custom header,
 // which a cross-site form or simple request cannot set.
-func guard(port int, next http.Handler) http.Handler {
+//
+// A request that brings a token is an agent or a script, not the page. It is
+// let in wherever it comes from, but only to the routes that name a scope,
+// and only when the token holds it.
+func guard(port int, mux *hubMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Fetched by the system for the home screen, not by the page.
 		if r.Method == http.MethodGet && r.URL.Path == touchIconPath {
@@ -35,29 +46,159 @@ func guard(port int, next http.Handler) http.Handler {
 			_, _ = w.Write(touchIconPNG)
 			return
 		}
+		// The icon of the page that asks for the way in; it tells nothing.
+		if r.Method == http.MethodGet && r.URL.Path == "/favicon.ico" {
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Cache-Control", "max-age=86400")
+			_, _ = w.Write(faviconPNG)
+			return
+		}
+		if r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, uploadPrefix) {
+			serveUpload(w, r)
+			return
+		}
+		_, pattern := mux.Handler(r)
+		// What needs no sign-in: signing in itself, and what an OAuth client
+		// has to read before it has anything to show.
+		if mux.opened[pattern] {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		if secret, ok := bearer(r); ok {
+			tok, ok := findToken(secret)
+			if !ok {
+				refuseToken(w, r, http.StatusUnauthorized, "this token is not known here, or has expired.", "the user makes one in Settings → Agents, or with `daybook token add`")
+				return
+			}
+			scope, open := mux.scopes[pattern]
+			if !open {
+				refuseToken(w, r, http.StatusForbidden, "a token cannot reach this address.", "tokens reach /mcp and the routes listed in docs/hub.md")
+				return
+			}
+			if !tok.can(scope) {
+				refuseToken(w, r, http.StatusForbidden, "this token lacks the scope "+scope+".", "the user can make one that has it")
+				return
+			}
+			if tok.Area != "" {
+				if err := sidedGate(pattern, r, tok.Area); err != nil {
+					sendErr(w, err)
+					return
+				}
+			}
+			mux.ServeHTTP(w, withToken(r, tok))
+			return
+		}
 		host, _, err := net.SplitHostPort(r.Host)
 		if err != nil {
 			host = r.Host
 		}
-		// This computer, by name localhost: always. Anything else (another
-		// device, or a page that rebound a DNS name) needs network access
-		// switched on and the access code; the code's cookie is bound to the
-		// address it was given for, so a rebound name never has it.
-		if !(isLocalHost(host) && fromLoopback(r)) && !lanAllowed(w, r) {
+		cfg := loadConfig()
+		// This computer, by name localhost: let in, unless listen is public,
+		// where a proxy on this machine makes everybody look like that.
+		// Anything else (another device, or a page that rebound a DNS name)
+		// needs a session, or network access switched on and the access
+		// code; the code's cookie is bound to the address it was given for,
+		// so a rebound name never has it.
+		via := viaLocal
+		if cfg.Listen == "public" || !(isLocalHost(host) && fromLoopback(r)) {
+			via = ""
+			if hasLocalKey(r) {
+				// A program on this machine that read the key in the data
+				// folder: the menu bar app.
+				via = viaLocal
+			} else if cfg.Listen != "local" {
+				if code := r.URL.Query().Get("invite"); code != "" && r.Method == http.MethodGet {
+					if secret, ok := redeemInvite(code, r.UserAgent()); ok {
+						setSessionCookie(w, r, secret)
+						http.Redirect(w, r, "/inbox", http.StatusFound)
+						return
+					}
+				}
+				if s, ok := sessionOf(r); ok {
+					via = viaSession
+					if s.limited() {
+						// A limited session is held to its scopes the way a
+						// token is, and may load the page that shows them.
+						scope, scoped := mux.scopes[pattern]
+						guest := Token{ID: s.ID, Name: s.Name, Scopes: s.Scopes, Area: s.Area}
+						switch {
+						case mux.shells[pattern]:
+						case !scoped || scope == "" || !guest.can(scope):
+							sendJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "this browser was let in to read the briefs and the boards only."})
+							return
+						}
+						if r.Method != http.MethodGet && r.Header.Get("X-Daybook") != "1" {
+							http.Error(w, "missing X-Daybook header", http.StatusForbidden)
+							return
+						}
+						if guest.Area != "" && !mux.shells[pattern] {
+							if err := sidedGate(pattern, r, guest.Area); err != nil {
+								sendErr(w, err)
+								return
+							}
+						}
+						mux.ServeHTTP(w, withVia(withToken(r, guest), viaGuest))
+						return
+					}
+				} else if lanAllowed(w, r) {
+					via = viaCode
+				}
+			}
+		}
+		if via == "" {
 			if w.Header().Get("Location") != "" {
 				return // lanAllowed redirected after taking the code
 			}
+			if r.URL.Path == "/mcp" {
+				refuseToken(w, r, http.StatusUnauthorized, "the MCP endpoint needs a token.", "send `Authorization: Bearer <token>`")
+				return
+			}
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				sendJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "this needs the access link, a passkey or a token."})
+				return
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte(lockedPage))
+			_, _ = w.Write([]byte(lockedPageFor(cfg)))
 			return
 		}
-		if r.Method != http.MethodGet && r.Header.Get("X-Daybook") != "1" {
+		// The MCP endpoint answers for itself: it asks for a token even here.
+		if r.Method != http.MethodGet && r.Header.Get("X-Daybook") != "1" && r.URL.Path != "/mcp" {
 			http.Error(w, "missing X-Daybook header", http.StatusForbidden)
 			return
 		}
-		next.ServeHTTP(w, r)
+		mux.ServeHTTP(w, withVia(r, via))
 	})
+}
+
+// hubMux is the routes, and for each one a token may call, the scope it
+// needs. A route registered without a scope is the page's own.
+type hubMux struct {
+	*http.ServeMux
+	scopes map[string]string
+	shells map[string]bool // what a limited session may load besides its scopes: the page itself
+	opened map[string]bool // what needs no sign-in at all
+}
+
+// shell registers a route every signed-in browser may call, a limited one
+// included.
+func (m *hubMux) shell(pattern string, h http.HandlerFunc) {
+	m.shells[pattern] = true
+	m.HandleFunc(pattern, h)
+}
+
+// open registers a route that needs no sign-in. Its handler is on its own.
+func (m *hubMux) open(pattern string, h http.HandlerFunc) {
+	m.opened[pattern] = true
+	m.HandleFunc(pattern, h)
+}
+
+// scoped registers a route that tokens may call. An empty scope lets any
+// token in; the handler then decides by itself.
+func (m *hubMux) scoped(pattern, scope string, h http.HandlerFunc) {
+	m.scopes[pattern] = scope
+	m.HandleFunc(pattern, h)
 }
 
 func sendJSON(w http.ResponseWriter, status int, v any) {
@@ -76,6 +217,9 @@ func sendErr(w http.ResponseWriter, err error) {
 		body["hint"] = ce.Hint
 		if ce.Code == exitUsage {
 			status = http.StatusBadRequest
+		}
+		if ce.HTTP != 0 {
+			status = ce.HTTP
 		}
 	}
 	sendJSON(w, status, body)
@@ -98,7 +242,9 @@ func pathDate(r *http.Request) (string, error) {
 }
 
 func newServer(port int) http.Handler {
-	mux := http.NewServeMux()
+	localKey() // made here, so that it is there for the menu bar app to read
+	hub := &hubMux{ServeMux: http.NewServeMux(), scopes: map[string]string{}, shells: map[string]bool{}, opened: map[string]bool{}}
+	mux := hub.ServeMux
 	// One build at a time: two would call the model twice for the same day.
 	var building sync.Mutex
 
@@ -110,24 +256,55 @@ func newServer(port int) http.Handler {
 	proposalRoutes(mux)
 	uploadRoutes(mux)
 	lanRoutes(mux, port)
+	tokenRoutes(mux)
+	backupRoutes(mux)
+	accessRoutes(hub)
+	oauthRoutes(hub)
+	briefRoutes(hub)
+	journalRoutes(hub)
+	shareRoutes(hub)
+	deviceRoutes(hub)
+	stateRoutes(hub)
+	metricRoutes(hub)
+	boardRoutes(hub)
+	mcpRoutes(hub)
+	// For whatever keeps the server up (a container platform, a proxy) to ask
+	// whether it is answering. It says nothing else, to anybody.
+	hub.open("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(serviceWorkerJS)
+	})
 	page := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		// Nothing on the page, a theme included, may reach the internet: a
 		// stylesheet could otherwise send what is on the page elsewhere.
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", pageCSP())
 		_, _ = w.Write(indexHTML)
 	}
 	// Every page address serves the same page, which then opens what the
 	// address names; see route() in index.html.
-	for _, p := range []string{"GET /{$}", "GET /day/{date}", "GET /project/{name...}", "GET /review/{period}", "GET /status", "GET /settings", "GET /search", "GET /analysis"} {
-		mux.HandleFunc(p, page)
+	for _, p := range []string{"GET /{$}", "GET /day/{date}", "GET /journal", "GET /journal/{date}", "GET /project/{name...}", "GET /review/{period}", "GET /status", "GET /settings", "GET /search", "GET /analysis", "GET /inbox", "GET /brief/{id}", "GET /boards", "GET /boards/{part}", "GET /board/{id}"} {
+		hub.shell(p, page)
+	}
+	for _, p := range []string{"GET /theme.css", "GET /favicon.png", "GET /sw.js", "GET /manifest.webmanifest"} {
+		hub.shells[p] = true
 	}
 
 	mux.HandleFunc("GET /api/days", func(w http.ResponseWriter, r *http.Request) {
+		// This list is the user's own: it carries the title of each day's
+		// journal entry next to the report's. No token and no guest reaches it.
 		type day struct {
-			Date   string `json:"date"`
-			Report bool   `json:"report"`
+			Date         string `json:"date"`
+			Report       bool   `json:"report"`
+			Title        string `json:"title,omitempty"`
+			JournalTitle string `json:"journal_title,omitempty"`
 		}
 		today := time.Now().Format(dateFmt)
 		days := []day{}
@@ -136,13 +313,14 @@ func newServer(port int) http.Handler {
 			if d == today {
 				seenToday = true
 			}
-			days = append(days, day{d, fileExists(reportPath(d))})
+			days = append(days, day{d, fileExists(reportPath(d)), dayTitle(d), journalDayTitle(d)})
 		}
 		if !seenToday {
-			days = append([]day{{today, false}}, days...)
+			days = append([]day{{Date: today, JournalTitle: journalDayTitle(today)}}, days...)
 		}
 		cfg := loadConfig()
-		sendJSON(w, 200, map[string]any{"today": today, "days": days, "host": cfg.Host, "version": Version, "uiLanguage": cfg.UILanguage, "appearance": cfg.Appearance, "binary": selfForUpdate(), "project": projectURL(cfg)})
+		sendJSON(w, 200, map[string]any{"today": today, "days": days, "host": cfg.Host, "version": Version, "uiLanguage": cfg.UILanguage, "appearance": cfg.Appearance, "binary": selfForUpdate(), "project": projectURL(cfg), "briefs": briefCounts(), "hub": hubCounts(), "role": cfg.Role, "hubURL": cfg.HubURL,
+			"writer": reportWriter(cfg), "journalWriter": journalWriter(cfg)})
 	})
 
 	mux.HandleFunc("GET /api/day/{date}", func(w http.ResponseWriter, r *http.Request) {
@@ -181,30 +359,44 @@ func newServer(port int) http.Handler {
 		sendJSON(w, 200, dayInfo(loadConfig(), date))
 	})
 
-	mux.HandleFunc("POST /api/day/{date}/notes", func(w http.ResponseWriter, r *http.Request) {
+	// The day's title. It is not an edit of the report: the report goes on
+	// being rewritten as material comes in, and the title is kept.
+	mux.HandleFunc("PUT /api/day/{date}/title", func(w http.ResponseWriter, r *http.Request) {
 		date, err := pathDate(r)
 		var body struct {
-			Text string `json:"text"`
+			Title string `json:"title"`
 		}
 		if err == nil {
 			err = readBody(r, &body)
 		}
-		if err == nil && strings.TrimSpace(body.Text) == "" {
-			err = usageErr("", "the note is empty.")
+		if err == nil {
+			err = retitle(date, body.Title, byYou)
 		}
 		if err != nil {
 			sendErr(w, err)
 			return
 		}
-		n := Note{ID: newID(), Time: time.Now(), Text: strings.TrimSpace(body.Text)}
-		if date != n.Time.Format(dateFmt) {
-			n.Date = date
+		sendJSON(w, 200, dayInfo(loadConfig(), date))
+	})
+
+	mux.HandleFunc("POST /api/day/{date}/notes", func(w http.ResponseWriter, r *http.Request) {
+		date, err := pathDate(r)
+		var body struct {
+			Text  string   `json:"text"`
+			Files []string `json:"files"`
 		}
-		if err := appendJSONL(notesPath(), n); err != nil {
+		if err == nil {
+			err = readBody(r, &body)
+		}
+		var id string
+		if err == nil {
+			id, _, err = addNote(date, body.Text, body.Files, "", byYou)
+		}
+		if err != nil {
 			sendErr(w, err)
 			return
 		}
-		sendJSON(w, 200, map[string]any{"ok": true, "id": n.ID})
+		sendJSON(w, 200, map[string]any{"ok": true, "id": id})
 	})
 
 	mux.HandleFunc("DELETE /api/day/{date}/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -224,12 +416,14 @@ func newServer(port int) http.Handler {
 	mux.HandleFunc("GET /api/glance", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()
 		today := time.Now().Format(dateFmt)
-		sendJSON(w, 200, map[string]any{
-			"today":     today,
-			"activity":  todayActivity(cfg),
-			"carryover": carryover(today),
-			"notes":     dayNotes(cfg, today),
-		})
+		g := map[string]any{"today": today, "notes": dayNotes(cfg, today)}
+		if cfg.joined() {
+			// The reports are on the hub: here there is only how sending goes.
+			g["collector"] = collectorGlance(cfg)
+		} else {
+			g["activity"], g["carryover"] = todayActivity(cfg), carryover(today)
+		}
+		sendJSON(w, 200, g)
 	})
 
 	mux.HandleFunc("POST /api/carryover/{date}/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -273,25 +467,6 @@ func newServer(port int) http.Handler {
 			return
 		}
 		sendJSON(w, 200, map[string]any{"ok": true, "result": res})
-	})
-
-	mux.HandleFunc("POST /api/todo", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Text string `json:"text"`
-		}
-		err := readBody(r, &body)
-		if err == nil && strings.TrimSpace(body.Text) == "" {
-			err = usageErr("", "the to-do is empty.")
-		}
-		var res map[string]any
-		if err == nil {
-			res, err = addTodo(loadConfig(), strings.TrimSpace(body.Text))
-		}
-		if err != nil {
-			sendErr(w, err)
-			return
-		}
-		sendJSON(w, 200, res)
 	})
 
 	mux.HandleFunc("GET /api/projects", func(w http.ResponseWriter, r *http.Request) {
@@ -466,7 +641,12 @@ func newServer(port int) http.Handler {
 
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()
-		sendJSON(w, 200, map[string]any{"checks": doctor(cfg, false), "home": homeDir()})
+		sendJSON(w, 200, map[string]any{"checks": doctor(cfg, false), "home": homeDir(), "host": cfg.Host, "role": cfg.Role})
+	})
+	// Asks the model one word, from this process: on a server it is the
+	// only place that has what the AI command line signs in with.
+	mux.HandleFunc("POST /api/status/model", func(w http.ResponseWriter, r *http.Request) {
+		sendJSON(w, 200, map[string]any{"check": modelCheck(loadConfig())})
 	})
 
 	mux.HandleFunc("GET /api/instructions", func(w http.ResponseWriter, r *http.Request) {
@@ -533,7 +713,7 @@ func newServer(port int) http.Handler {
 		sendJSON(w, 200, map[string]any{"ok": true, "settings": configKeys(cfg)})
 	})
 
-	return guard(port, mux)
+	return guard(port, hub)
 }
 
 func cmdServe(c *Ctx) (any, string, error) {
@@ -547,13 +727,8 @@ func cmdServe(c *Ctx) (any, string, error) {
 		}
 		port = n
 	}
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	if cfg.Listen == "lan" || port < 1024 {
-		// macOS lets anyone listen on a low port only on every address; the
-		// guard still refuses other devices unless network access is on.
-		addr = fmt.Sprintf(":%d", port)
-	}
-	if cfg.Listen == "lan" {
+	addr := listenAddr(cfg, port)
+	if cfg.Listen != "local" {
 		ensureToken(&cfg)
 	}
 	ln, err := net.Listen("tcp", addr)
@@ -562,8 +737,32 @@ func cmdServe(c *Ctx) (any, string, error) {
 			"cannot listen on port %d: %v", port, err)
 	}
 	fmt.Fprintf(os.Stderr, "daybook is serving %s\n", pageURL(port))
-	if cfg.Listen == "lan" {
+	switch cfg.Listen {
+	case "lan":
 		fmt.Fprintf(os.Stderr, "and on the network: %s (with the access code; see Settings)\n", strings.Join(lanAddresses(port), ", "))
+	case "public":
+		fmt.Fprintf(os.Stderr, "for everyone who has the access link: `daybook access` prints it\n")
 	}
-	return nil, "", http.Serve(ln, newServer(port))
+	go tend()
+	srv := &http.Server{Handler: newServer(port)}
+	// Told to stop (docker stop, systemd, launchd, Ctrl-C), it finishes what
+	// it is answering, for a few seconds at most. Files are replaced whole, so
+	// being cut off loses nothing either; this is for the ones waiting.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	stopped := make(chan struct{})
+	go func() {
+		<-stop
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if srv.Shutdown(ctx) != nil {
+			_ = srv.Close()
+		}
+		close(stopped)
+	}()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return nil, "", err
+	}
+	<-stopped
+	return nil, "", nil
 }

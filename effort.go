@@ -184,6 +184,7 @@ func fmtMinutes(m int) string {
 // DayBrief is what the list of days shows when the pointer rests on a day.
 type DayBrief struct {
 	Date     string          `json:"date"`
+	Title    string          `json:"title,omitempty"`
 	Summary  string          `json:"summary"`
 	Projects []ProjectEffort `json:"projects"`
 }
@@ -192,6 +193,7 @@ func dayBrief(cfg Config, date string) DayBrief {
 	b := DayBrief{Date: date, Projects: dayEffort(cfg, date).Projects}
 	if raw, err := os.ReadFile(reportPath(date)); err == nil {
 		b.Summary = cut(strings.Join(strings.Fields(summaryOf(string(raw))), " "), 220)
+		b.Title = reportTitle(string(raw))
 	}
 	return b
 }
@@ -250,7 +252,7 @@ func searchReports(query string, limit int) []SearchHit {
 func searchCommand() *Cmd {
 	return &Cmd{
 		Path:     []string{"search"},
-		Summary:  "Find the reports that mention all of the given words, newest first.",
+		Summary:  "Find the reports and briefs that mention all of the given words, newest first.",
 		Args:     []Arg{{Name: "words", Summary: "Words to look for; case does not matter.", Rest: true}},
 		Opts:     []Opt{{Name: "limit", Value: "n", Summary: "At most this many days. Default 50."}},
 		Examples: []string{"daybook search rate limit", "daybook search 评审 --json"},
@@ -263,18 +265,34 @@ func searchCommand() *Cmd {
 				}
 				limit = n
 			}
-			hits := searchReports(strings.Join(c.Args, " "), limit)
+			var found struct {
+				Days   []SearchHit `json:"days"`
+				Briefs []BriefHit  `json:"briefs"`
+			}
+			if handled, err := onHub("search_entries", map[string]any{"query": strings.Join(c.Args, " "), "limit": min(limit, 100)}, &found); err != nil {
+				return nil, "", err
+			} else if !handled {
+				found.Days = searchReports(strings.Join(c.Args, " "), limit)
+				found.Briefs = searchBriefs(strings.Join(c.Args, " "), limit)
+			}
+			hits, briefs := found.Days, found.Briefs
 			var b strings.Builder
+			for _, h := range briefs {
+				fmt.Fprintf(&b, "%s  %s  [%s]\n", h.ID, h.Title, h.Status)
+				for _, l := range h.Lines {
+					fmt.Fprintf(&b, "    %s\n", l)
+				}
+			}
 			for _, h := range hits {
 				fmt.Fprintf(&b, "%s\n", h.Date)
 				for _, l := range h.Lines {
 					fmt.Fprintf(&b, "    %s\n", l)
 				}
 			}
-			if len(hits) == 0 {
-				b.WriteString("No report mentions that.\n")
+			if len(hits)+len(briefs) == 0 {
+				b.WriteString("No report or brief mentions that.\n")
 			}
-			return map[string]any{"ok": true, "hits": hits}, b.String(), nil
+			return map[string]any{"ok": true, "hits": hits, "briefs": briefs}, b.String(), nil
 		},
 	}
 }
@@ -292,7 +310,8 @@ func effortRoutes(mux *http.ServeMux) {
 		sendJSON(w, 200, map[string]any{"days": effortHistory(loadConfig(), "", "")})
 	})
 	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
-		sendJSON(w, 200, map[string]any{"hits": searchReports(r.URL.Query().Get("q"), 100)})
+		sendJSON(w, 200, map[string]any{"hits": searchReports(r.URL.Query().Get("q"), 100), "briefs": searchBriefs(r.URL.Query().Get("q"), 50),
+			"journal": searchJournal(r.URL.Query().Get("q"), 50, "")})
 	})
 }
 
@@ -353,21 +372,21 @@ func statsCommand() *Cmd {
 		},
 		Examples: []string{"daybook stats", "daybook stats --from 2026-10-01 --to 2026-12-31 --json"},
 		Run: func(c *Ctx) (any, string, error) {
-			now := time.Now()
-			from, to := c.Str("from"), c.Str("to")
-			if from == "" {
-				q := (int(now.Month()) - 1) / 3
-				from = time.Date(now.Year(), time.Month(q*3+1), 1, 0, 0, 0, 0, time.Local).Format(dateFmt)
+			// Every machine's records are on the hub: a collector asks it, so
+			// that the figures are the whole of the work and not this machine's.
+			var got struct {
+				From string      `json:"from"`
+				To   string      `json:"to"`
+				Days []EffortDay `json:"days"`
 			}
-			if to == "" {
-				to = now.Format(dateFmt)
-			}
-			for _, d := range []string{from, to} {
-				if _, err := time.Parse(dateFmt, d); err != nil {
-					return nil, "", usageErr("", "dates are YYYY-MM-DD, not %q.", d)
+			if handled, err := onHub("get_effort", map[string]any{"from": c.Str("from"), "to": c.Str("to")}, &got); err != nil {
+				return nil, "", err
+			} else if !handled {
+				if got.From, got.To, got.Days, err = effortBetween(loadConfig(), c.Str("from"), c.Str("to")); err != nil {
+					return nil, "", err
 				}
 			}
-			days := effortHistory(loadConfig(), from, to)
+			from, to, days := got.From, got.To, got.Days
 			total := map[string]int{}
 			active := map[string]int{}
 			meetings, notes, all := 0, 0, 0

@@ -29,8 +29,30 @@ enum Daybook {
 
     static var baseURL: URL { URL(string: "http://127.0.0.1:\(port)")! }
 
+    /// A secret that only programs on this Mac can read, kept in the data
+    /// folder by the server. Sending it is what lets this app in where the
+    /// server lets nobody in for coming from this machine (`listen public`).
+    static var localKey: String? {
+        guard let text = try? String(contentsOf: home.appendingPathComponent("local.key"), encoding: .utf8) else { return nil }
+        let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.isEmpty ? nil : key
+    }
+
     /// Where the page opens in the browser: a name instead of a number.
     static var pageURL: URL { URL(string: port == 80 ? "http://daybook.localhost" : "http://daybook.localhost:\(port)")! }
+
+    /// The hub this Mac sends to, when it joined one (`daybook join`): the
+    /// reports, briefs and boards are there, not on the local page.
+    static var hubURL: URL? {
+        let config = home.appendingPathComponent("config.json")
+        guard let data = try? Data(contentsOf: config),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              obj["role"] as? String == "collector",
+              let text = obj["hub_url"] as? String,
+              let url = URL(string: text),
+              url.scheme == "https" || url.scheme == "http" else { return nil }
+        return url
+    }
 
     /// The command-line tool: the copy inside the app bundle, else the one on disk.
     static var binary: URL? {
@@ -63,6 +85,21 @@ enum Daybook {
             }
         } catch {}
         return ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+    }
+
+    /// Runs the command-line tool and waits for it; true when it succeeded.
+    @discardableResult
+    static func run(_ arguments: [String]) -> Bool {
+        guard let bin = binary else { return false }
+        let p = Process()
+        p.executableURL = bin
+        p.arguments = arguments
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
     }
 
     /// Runs `daybook init`, which registers the daily run and the web server
@@ -123,18 +160,24 @@ enum UI {
     }
 
     static let en: [String: String] = [
-        "素材": "Note", "To do": "To-do", "上次": "Earlier", "昨天": "Yesterday",
+        "上次": "Earlier", "昨天": "Yesterday",
         "%d 次对话": "%d prompts", "%d 次提交": "%d commits",
         "已记下，会写进今天的日报": "Noted; it goes into today's report",
-        "已加入 Cadence": "Added to Cadence", "已加入 to do": "Added to to-dos", "失败：%@": "Failed: %@",
+        "失败：%@": "Failed: %@",
         "已复制%@的摘要": "Copied the summary (%@)",
-        "补充一条：开了什么会、做了什么…": "Add a note: a meeting, something you did…", "记一个 to do…": "Add a to-do…",
+        "补充一条：开了什么会、做了什么…": "Add a note: a meeting, something you did…",
         "今天": "Today", "还没有活动。": "Nothing yet.", "另有 %d 个项目": "%d more projects",
-        "%@遗留": "Left open (%@)", "加入 to do": "Add as a to-do", "不再显示": "Dismiss",
+        "%@遗留": "Left open (%@)", "不再显示": "Dismiss",
         "Daybook 服务没有在运行。": "Daybook is not running.", "启动": "Start",
         "%d 个来源有问题，打开页面查看": "%d sources have a problem; open the page",
         "新版本 %@": "Version %@ is out", "更新": "Update", "正在更新，稍后会自动重新打开…": "Updating; the app reopens by itself…",
         "打开日报": "Open reports", "复制%@摘要": "Copy summary (%@)", "退出": "Quit",
+        "发往 %@": "Sending to %@", "连不上：%@": "Cannot reach it: %@", "上次发送 %@": "Last sent %@",
+        "上次成功 %@": "Last worked %@", "还没有发送过。": "Nothing sent yet.",
+        "没有后台程序在定时发送。在终端运行 daybook join 可以重新登记。": "Nothing sends on a schedule. Run daybook join in a terminal to register it again.",
+        "日报、资料和面板在 hub 上看。": "Reports, briefs and boards are on the hub.",
+        "等你点头": "Waiting for your answer", "允许": "Allow", "拒绝": "Deny", "已允许": "Allowed", "已拒绝": "Denied",
+        "另有 %d 个": "%d more", "打开 hub": "Open the hub",
     ]
 }
 
@@ -157,6 +200,7 @@ enum API {
         req.timeoutInterval = timeout
         req.setValue("1", forHTTPHeaderField: "X-Daybook")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let key = Daybook.localKey { req.setValue(key, forHTTPHeaderField: "X-Daybook-Local") }
         if let body { req.httpBody = try JSONSerialization.data(withJSONObject: body) }
         let (data, resp) = try await URLSession.shared.data(for: req)
         let obj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
@@ -168,11 +212,6 @@ enum API {
 }
 
 // MARK: - State
-
-enum Capture: CaseIterable {
-    case note, todo
-    var label: String { self == .note ? L("素材") : L("To do") }
-}
 
 struct Activity: Identifiable {
     let id: String
@@ -187,6 +226,21 @@ struct CarryItem: Identifiable {
     let text: String
 }
 
+/// A Mac that joined a hub, as the menu bar shows it: where it sends and how
+/// the last try went. The reports are on the hub, and are read there.
+struct HubStatus {
+    let host: String
+    let okAt: Date?
+    let error: String
+    let sending: Bool
+}
+
+/// Something the hub asked this Mac to do, waiting for a yes or no here.
+struct WaitingJob: Identifiable {
+    let id: String
+    let what: String
+}
+
 @MainActor
 final class Model: ObservableObject {
     @Published var online = false
@@ -195,12 +249,13 @@ final class Model: ObservableObject {
     @Published var carry: [CarryItem] = []
     @Published var summary = ""
     @Published var pendingNotes: [String] = []
+    @Published var hub: HubStatus?
+    @Published var waiting: [WaitingJob] = []
     @Published var problems: [String] = []
     @Published var latestVersion = ""
     @Published var updating = false
     @Published var message = ""
     @Published var draft = ""
-    @Published var capture: Capture = .note
 
     private var messageToken = 0
 
@@ -238,12 +293,23 @@ final class Model: ObservableObject {
         return f
     }()
 
+    private static func date(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        return iso.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+
     private static func clock(_ s: String?) -> String {
-        guard let s else { return "" }
-        let date = iso.date(from: s) ?? ISO8601DateFormatter().date(from: s)
-        guard let date else { return "" }
+        guard let date = date(s) else { return "" }
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
+        return f.string(from: date)
+    }
+
+    /// "14:32" for today, "12月29日 14:32" for an earlier day.
+    static func when(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: UI.english ? "en_US" : "zh_CN")
+        f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : (UI.english ? "MMM d HH:mm" : "M月d日 HH:mm")
         return f.string(from: date)
     }
 
@@ -253,6 +319,16 @@ final class Model: ObservableObject {
             return
         }
         online = true
+        if let c = g["collector"] as? [String: Any] {
+            hub = HubStatus(host: c["hub_host"] as? String ?? "", okAt: Self.date(c["ok_at"] as? String),
+                            error: c["error"] as? String ?? "", sending: c["sending"] as? Bool ?? false)
+            waiting = (c["waiting"] as? [[String: Any]] ?? []).map {
+                WaitingJob(id: $0["id"] as? String ?? "", what: $0["what"] as? String ?? "")
+            }
+        } else {
+            hub = nil
+            waiting = []
+        }
         activity = (g["activity"] as? [[String: Any]] ?? []).map { a in
             let prompts = a["prompts"] as? Int ?? 0
             let commits = a["commits"] as? Int ?? 0
@@ -310,14 +386,8 @@ final class Model: ObservableObject {
         guard !text.isEmpty else { return }
         let today = Self.today()
         do {
-            switch capture {
-            case .note:
-                _ = try await API.call("POST", "api/day/\(today)/notes", body: ["text": text])
-                flash(L("已记下，会写进今天的日报"))
-            case .todo:
-                let res = try await API.call("POST", "api/todo", body: ["text": text])
-                flash((res["where"] as? String) == "cadence" ? L("已加入 Cadence") : L("已加入 to do"))
-            }
+            _ = try await API.call("POST", "api/day/\(today)/notes", body: ["text": text])
+            flash(L("已记下，会写进今天的日报"))
             draft = ""
             await refresh()
         } catch {
@@ -331,16 +401,28 @@ final class Model: ObservableObject {
         return f.string(from: Date())
     }
 
-    func resolve(_ item: CarryItem, action: String) async {
+    /// An item the last report left open is a reminder: all there is to do
+    /// with it here is to stop showing it.
+    func dismiss(_ item: CarryItem) async {
         do {
-            let res = try await API.call("POST", "api/carryover/\(carryDate)/\(item.id)", body: ["action": action])
+            _ = try await API.call("POST", "api/carryover/\(carryDate)/\(item.id)", body: ["action": "dismiss"])
             carry.removeAll { $0.id == item.id }
-            if action == "todo" {
-                flash((res["where"] as? String) == "cadence" ? L("已加入 Cadence") : L("已加入 to do"))
-            }
         } catch {
             flash(L("失败：%@", error.localizedDescription))
         }
+    }
+
+    /// The answer of the person at this Mac to a job the hub asked for. The
+    /// command-line tool records it; nothing here runs the job.
+    func decide(_ job: WaitingJob, allow: Bool) async {
+        let ok = await Task.detached { Daybook.run(["job", allow ? "allow" : "deny", job.id]) }.value
+        if ok {
+            waiting.removeAll { $0.id == job.id }
+            flash(allow ? L("已允许") : L("已拒绝"))
+        } else {
+            flash(L("失败：%@", job.id))
+        }
+        await refresh()
     }
 
     func copySummary() {
@@ -351,7 +433,7 @@ final class Model: ObservableObject {
     }
 
     func openPage() {
-        NSWorkspace.shared.open(Daybook.pageURL)
+        NSWorkspace.shared.open(Daybook.hubURL ?? Daybook.pageURL)
     }
 }
 
@@ -376,7 +458,13 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 0) {
             capture
             Divider()
-            if model.online {
+            if model.online, let hub = model.hub {
+                sending(hub)
+                if !model.waiting.isEmpty {
+                    Divider()
+                    jobs
+                }
+            } else if model.online {
                 today
                 if !model.carry.isEmpty {
                     Divider()
@@ -394,17 +482,8 @@ struct PopoverView: View {
 
     private var capture: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(model.todayTitle).font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Picker("", selection: $model.capture) {
-                    ForEach(Capture.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-            TextField(model.capture == .note ? L("补充一条：开了什么会、做了什么…") : L("记一个 to do…"), text: $model.draft)
+            Text(model.todayTitle).font(.system(size: 13, weight: .semibold))
+            TextField(L("补充一条：开了什么会、做了什么…"), text: $model.draft)
                 .textFieldStyle(.roundedBorder)
                 .focused($inputFocused)
                 .onSubmit { Task { await model.submit() } }
@@ -447,6 +526,56 @@ struct PopoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// On a Mac that joined a hub: one glance at whether it is sending.
+    private func sending(_ hub: HubStatus) -> some View {
+        let bad = !hub.error.isEmpty || !hub.sending
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionTitle(text: L("发往 %@", hub.host))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Circle().fill(bad ? Color.orange : (hub.okAt == nil ? Color.secondary : Color.green))
+                    .frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                if !hub.error.isEmpty {
+                    Text(L("连不上：%@", hub.error)).font(.system(size: 12))
+                        .fixedSize(horizontal: false, vertical: true).lineLimit(3)
+                } else if let at = hub.okAt {
+                    Text(L("上次发送 %@", Model.when(at))).font(.system(size: 12))
+                } else {
+                    Text(L("还没有发送过。")).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            if !hub.error.isEmpty, let at = hub.okAt {
+                Text(L("上次成功 %@", Model.when(at))).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            if !hub.sending {
+                Text(L("没有后台程序在定时发送。在终端运行 daybook join 可以重新登记。"))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Text(L("日报、资料和面板在 hub 上看。")).font(.system(size: 11)).foregroundStyle(.tertiary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What the hub asked this Mac to do and nobody answered yet.
+    private var jobs: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle(text: L("等你点头"))
+            ForEach(model.waiting.prefix(4)) { job in
+                HStack(alignment: .top, spacing: 6) {
+                    Text(job.what).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 6)
+                    Button(L("允许")) { Task { await model.decide(job, allow: true) } }.controlSize(.small)
+                    Button(L("拒绝")) { Task { await model.decide(job, allow: false) } }.controlSize(.small)
+                }
+            }
+            if model.waiting.count > 4 {
+                Text(L("另有 %d 个", model.waiting.count - 4)).font(.system(size: 11)).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var carryover: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(text: L("%@遗留", model.carryTitle))
@@ -454,11 +583,7 @@ struct PopoverView: View {
                 HStack(alignment: .top, spacing: 6) {
                     Text(inline(item.text)).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
-                    Button { Task { await model.resolve(item, action: "todo") } } label: {
-                        Image(systemName: "plus.circle")
-                    }
-                    .buttonStyle(.borderless).help(L("加入 to do"))
-                    Button { Task { await model.resolve(item, action: "dismiss") } } label: {
+                    Button { Task { await model.dismiss(item) } } label: {
                         Image(systemName: "xmark.circle")
                     }
                     .buttonStyle(.borderless).help(L("不再显示"))
@@ -501,7 +626,7 @@ struct PopoverView: View {
                     .help(model.problems.joined(separator: "\n"))
             }
             HStack {
-                Button(L("打开日报")) { model.openPage() }.disabled(!model.online)
+                Button(model.hub == nil ? L("打开日报") : L("打开 hub")) { model.openPage() }.disabled(!model.online)
                 if !model.summary.isEmpty {
                     Button(L("复制%@摘要", model.carryTitle)) { model.copySummary() }
                 }
@@ -556,7 +681,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func updateIcon() {
-        let name = (!model.online || !model.problems.isEmpty) ? "book.closed.fill" : "book.closed"
+        // Filled when something wants a look: the server is down, a source
+        // fails, the hub cannot be reached, or a job waits for an answer.
+        let hubTrouble = model.hub.map { !$0.error.isEmpty || !$0.sending } ?? false
+        let name = (!model.online || !model.problems.isEmpty || hubTrouble || !model.waiting.isEmpty) ? "book.closed.fill" : "book.closed"
         statusItem.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "Daybook")
     }
 

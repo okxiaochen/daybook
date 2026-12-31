@@ -28,6 +28,8 @@ type BuildMeta struct {
 	// Edited stays true once a person's changes were found, so every later
 	// update appends and none rewrites.
 	Edited bool `json:"edited,omitempty"`
+	// KeptTitle is a title the user gave the day. A rewrite keeps it.
+	KeptTitle string `json:"keptTitle,omitempty"`
 }
 
 func hashOf(b []byte) string {
@@ -241,7 +243,11 @@ func renderMaterial(date string, records []Bundle, self string, promptChars, max
 				section("Notes written by the user")
 				first = false
 			}
-			fmt.Fprintf(&b, "- %s%s\n", n.Text, hostTag(r.Host))
+			text := n.Text
+			if len(n.Files) > 0 {
+				text = strings.TrimSpace(fmt.Sprintf("%s [with %d photo(s) or file(s)]", text, len(n.Files)))
+			}
+			fmt.Fprintf(&b, "- %s%s\n", text, hostTag(r.Host))
 		}
 	}
 	first = true
@@ -452,8 +458,9 @@ func reportPrompt(cfg Config, material string) string {
 	return internalMarker + ` Write a personal daily work report from the activity log below.
 
 Rules:
-- Output only the report body in Markdown. No preamble, no closing remarks, no top-level title.
-- ` + languageRule(cfg) + ` Section headings too.
+- The first line is "Title: " followed by a title for the day: the one or two things the day was about, as a phrase one would say to a colleague, not a sentence and not a list of projects. At most 16 Chinese characters or 8 words. No date, no Markdown, no full stop. It names what was done ("Checkout page out to 10%"), never how the day felt ("A productive day").
+- Then a blank line, then the report body in Markdown. No preamble, no closing remarks, no top-level heading.
+- ` + languageRule(cfg) + ` The title and the section headings too.
 - Sections, in this order, leaving out any that would be empty:
   1. a summary of the day in two to four sentences;
   2. the work done, grouped by project, as bullets that state outcomes;
@@ -492,8 +499,26 @@ New activity:
 ` + material
 }
 
+// reportWriter says who writes the reports here: "here" for this machine's
+// own AI command line, the name of a device that lends its own, "" when
+// nobody does and a report is a plain outline of what was gathered.
+func reportWriter(cfg Config) string {
+	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
+		return cfg.SummarizerDevice
+	}
+	if strings.TrimSpace(cfg.SummarizerCmd) == "none" {
+		return ""
+	}
+	return "here"
+}
+
 // summarize sends a prompt to the configured command and returns its output.
 func summarize(cfg Config, prompt string) (string, error) {
+	// A hub on a server may have no AI command line of its own, and a device
+	// that does: that one writes, from the text it is sent.
+	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
+		return modelOnDevice(cfg, prompt)
+	}
 	cmdline := strings.TrimSpace(cfg.SummarizerCmd)
 	if cmdline == "" {
 		cmdline = defaultSummarizer
@@ -596,10 +621,10 @@ func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error)
 		}
 		return res, nil
 	}
-	useModel := !noModel && strings.TrimSpace(cfg.SummarizerCmd) != "none"
+	// A hub in a container has no AI command line of its own (summarizer_cmd
+	// none) and may still have a writer: a device that lends its own.
+	useModel := !noModel && reportWriter(cfg) != ""
 
-	d, _ := time.ParseInLocation(dateFmt, date, time.Local)
-	title := fmt.Sprintf("# %s %s\n\n", date, d.Weekday())
 	write := func(body, action string, edited bool) (BuildResult, error) {
 		by := byAI
 		if !useModel {
@@ -609,10 +634,13 @@ func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error)
 			return res, err
 		}
 		name := cfg.SummarizerCmd
+		if w := reportWriter(cfg); w != "" && w != "here" {
+			name = "device:" + w
+		}
 		if !useModel {
 			name = "none"
 		}
-		if err := writeJSON(buildPath(date), BuildMeta{BuiltAt: time.Now(), ReportHash: hashOf([]byte(body)), Items: ids, Summarizer: name, Edited: edited}); err != nil {
+		if err := writeJSON(buildPath(date), BuildMeta{BuiltAt: time.Now(), ReportHash: hashOf([]byte(body)), Items: ids, Summarizer: name, Edited: edited, KeptTitle: meta.KeptTitle}); err != nil {
 			return res, err
 		}
 		res.Action = action
@@ -620,15 +648,19 @@ func buildDay(cfg Config, date string, force, noModel bool) (BuildResult, error)
 	}
 	full := func(action string) (BuildResult, error) {
 		material := fitMaterial(cfg, date, records)
-		body := material
+		body, title := material, ""
 		if useModel {
 			out, err := summarize(cfg, reportPrompt(cfg, material))
 			if err != nil {
 				return res, err
 			}
-			body = out
+			title, body = splitModelTitle(out)
 		}
-		return write(title+strings.TrimSpace(body)+"\n", action, false)
+		// A title the user gave the day outlives the report it was given to.
+		if meta.KeptTitle != "" {
+			title = meta.KeptTitle
+		}
+		return write(reportHead(date, title)+"\n\n"+strings.TrimSpace(body)+"\n", action, false)
 	}
 
 	if !hasReport {

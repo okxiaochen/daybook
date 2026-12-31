@@ -405,7 +405,7 @@ func letterCommand() *Cmd {
 		Summary: "Print or write the letter about a year: a personal one, written freely from everything on record.",
 		Discussion: "Besides the review, which is for looking things up. With no option the letter is printed. --write has the model write it, one call, " +
 			"from moments computed from the records (first commits, the busiest day, the longest run) and the year's reviews; build the quarters first for the best result. " +
-			"It stays on this machine. `daybook history letter:<year>` lists its versions.",
+			"It is kept with the reports, on the hub. `daybook history letter:<year>` lists its versions.",
 		Args: []Arg{{Name: "year", Summary: "2026, this-year or last-year."}},
 		Opts: []Opt{{Name: "write", Summary: "Write it."}, {Name: "force", Summary: "With --write, replace the one there is."},
 			{Name: "note", Value: "TEXT", Summary: "With --write, what you want in it that no record has. Kept for the next time; an empty one removes it."}},
@@ -415,6 +415,27 @@ func letterCommand() *Cmd {
 			p, err := parseYear(c.Arg(0))
 			if err != nil {
 				return nil, "", err
+			}
+			if cfg.joined() {
+				// The letter and what it is written from are on the hub.
+				var v letterView
+				if c.Has("write") {
+					args := map[string]any{"year": p.Name, "force": c.Has("force")}
+					if c.Has("note") {
+						args["note"] = c.Str("note")
+					}
+					if _, err := onHub("generate_letter", args, &v); err != nil {
+						return nil, "", err
+					}
+					return map[string]any{"ok": true, "period": p.Name, "letter": v.Text}, v.Text, nil
+				}
+				if _, err := onHub("get_letter", map[string]any{"year": p.Name}, &v); err != nil {
+					return nil, "", err
+				}
+				if !v.Exists {
+					return nil, "", fail("daybook summary letter "+p.Name+" --write", "there is no letter for %s yet.", p.Name)
+				}
+				return map[string]any{"period": p.Name, "letter": v.Text, "moments": v.Moments}, v.Text, nil
 			}
 			if c.Has("write") {
 				if err := requireHub(cfg); err != nil {

@@ -17,7 +17,7 @@ import (
 // reach for it, so the user only has to say what they want.
 const skillText = `---
 name: daybook
-description: Record a to-do or a work note, or read, write and fix the user's daily work report. Use when the user says things like "记个 todo", "remind me to", "add to my to-do", "note that I…", "记一下", "what did I do today/yesterday", "show/update my daily report", "补一下日报", or asks to set up or troubleshoot Daybook.
+description: Record a work note, or read, write and fix the user's daily work report. Use when the user says things like "note that I…", "记一下", "what did I do today/yesterday", "show/update my daily report", "补一下日报", wants a list, steps or files kept as a brief to use later on their phone ("整理成一份资料", "存到 Daybook", "file a brief"), says who is using a shared resource or asks who is ("序列 Q 被 project-x 占用了", "记一下这个端口我在用", "is sequence Q free", "who has the staging environment"), wants a number kept or charted ("把这个指标记下来", "track this metric"), or asks to set up or troubleshoot Daybook.
 ---
 
 Daybook is the user's work journal. It collects their coding sessions, commits,
@@ -25,8 +25,6 @@ calendar and finished tasks from every machine and writes one report per day.
 
 Every command is non-interactive and takes ` + "`--json`" + `.
 
-- To-do: ` + "`daybook todo \"<text>\"`" + ` — goes to the user's task manager (on a remote
-  machine it is queued and picked up automatically).
 - Note for the report (a meeting, a decision, work done away from the keyboard):
   ` + "`daybook note \"<text>\"`" + `, or ` + "`--date YYYY-MM-DD`" + ` for an earlier day.
 - Read a report: ` + "`daybook show [date]`" + `. List days: ` + "`daybook days`" + `.
@@ -40,7 +38,25 @@ Every command is non-interactive and takes ` + "`--json`" + `.
 - Time per project over a period: ` + "`daybook stats --from <date> --to <date>`" + `.
 - Who changed a report, roadmap or review and when, with every old version: ` + "`daybook history <date|project:<name>|review:<period>>`" + `.
 - Fix a project's name or merge two: ` + "`daybook project rename <name> <new>`" + `; stop counting one: ` + "`daybook project hide <name>`" + `.
-- Find when something happened: ` + "`daybook search <words>`" + ` (days whose report mentions all the words).
+- Find when something happened: ` + "`daybook search <words>`" + ` (days whose report mentions all the words, and briefs).
+- A brief, for something the user will act on away from the keyboard (a shopping list with a page to show the shop
+  assistant, a return with its labels and deadline, travel details, installation steps): ` + "`daybook brief add --help`" + `
+  has the format (sections, a checklist, attachments, a deadline). ` + "`daybook brief list`" + `, ` + "`daybook brief show <id>`" + `,
+  ` + "`daybook brief check <id> <item>`" + `, ` + "`daybook brief status <id> done|archived|active`" + `. Give the user the link it prints.
+- Who is using what, across every machine and project (a shared sequence, a port, an environment, a slot): before
+  taking one, ` + "`daybook state claim <namespace>/<key> --by <project> --note \"<what for>\"`" + `. Exit code 1 means somebody
+  else holds it, and the message says who and since when: tell the user, do not use it. When done,
+  ` + "`daybook state release <namespace>/<key> --by <project>`" + `. ` + "`daybook state list [namespace]`" + ` and
+  ` + "`daybook state get <namespace>/<key>`" + ` answer "is it free" and "who has it"; ` + "`daybook state history`" + ` who had it before.
+  A plain shared value: ` + "`daybook state set <namespace>/<key> '<json>'`" + `. On a machine joined to a hub these all go to the hub.
+- A number worth keeping over time: ` + "`daybook metric report <metric> <value> --project <name>`" + `; several read off a
+  dashboard at once: ` + "`daybook metric snapshot --help`" + `. ` + "`daybook metric series <metric>`" + ` reads them back.
+  A place Daybook should read by itself every day (a dashboard's JSON, a page, a command of the user's):
+  ` + "`daybook metric source add --help`" + ` has the recipe format and ` + "`--try`" + ` reads it once without saving.
+- A chart, a number or a table on the user's home page or a project's page ("put project A's DAU of the last 30 days
+  on my home page as a heatmap"): ` + "`daybook widget add --help`" + ` has the format; check it with
+  ` + "`daybook widget preview '<json>'`" + ` before ` + "`daybook widget add '<json>' --board board_home`" + `. A widget holds no
+  data and redraws itself from new numbers. ` + "`daybook board show board_home`" + ` prints what is there.
 - How reports should be written (template, grouping, what to leave out): ` + "`daybook instructions --set \"<requirements>\"`" + `;
   with no option it prints the current ones.
 - The look of the page: ` + "`daybook theme`" + ` lists themes, ` + "`daybook theme use <id>`" + ` switches, and
@@ -59,7 +75,8 @@ Every command is non-interactive and takes ` + "`--json`" + `.
 - Everything else: ` + "`daybook schema`" + ` prints the whole command surface.
 
 Dates are YYYY-MM-DD, ` + "`today`" + ` or ` + "`yesterday`" + `. Do not paraphrase the user's
-to-do or note beyond tidying it; record what they said.
+note beyond tidying it; record what they said. Daybook keeps no to-do list:
+a reminder belongs in the user's task manager.
 `
 
 func skillPath(cfg Config) string {
@@ -208,7 +225,12 @@ func waitForNetwork(limit time.Duration) {
 // the run, or it would restart itself in the middle of a request.
 func installSchedule(cfg Config, only ...string) error {
 	if runtime.GOOS != "darwin" {
-		return fail("on Linux a hub is not scheduled automatically; run `daybook run` from cron", "scheduling is only set up on macOS.")
+		// One service: the page. It starts the daily run itself at the report
+		// times (see tend), so there is nothing to register for the run.
+		if len(only) > 0 && !contains(only, labelServe) {
+			return nil
+		}
+		return installService(unitServe, "Daybook", []string{selfPath(), "serve"})
 	}
 	dir, real := launchDir()
 	runArgs, runWhen, err := runTrigger(cfg)
@@ -244,6 +266,10 @@ func installSchedule(cfg Config, only ...string) error {
 }
 
 func removeSchedule() {
+	if runtime.GOOS != "darwin" {
+		removeService(unitServe, labelServe)
+		return
+	}
 	dir, real := launchDir()
 	uid := fmt.Sprint(os.Getuid())
 	for _, label := range []string{labelRun, labelServe} {
@@ -255,6 +281,10 @@ func removeSchedule() {
 }
 
 func scheduleInstalled() bool {
+	if runtime.GOOS != "darwin" {
+		dir, _ := systemdDir()
+		return fileExists(filepath.Join(dir, unitServe))
+	}
 	dir, _ := launchDir()
 	return fileExists(filepath.Join(dir, labelRun+".plist"))
 }
@@ -281,7 +311,13 @@ type Check struct {
 	// switch off; Ignored says it is switched off.
 	Source  string `json:"source,omitempty"`
 	Ignored bool   `json:"ignored,omitempty"`
+	// Kind is "source" on the checks of what this machine gathers from, so
+	// the page can tell them from the checks of how it runs.
+	Kind string `json:"kind,omitempty"`
 }
+
+// sourceChecks are the checks of what this machine gathers from.
+var sourceChecks = map[string]bool{"claude sessions": true, "codex sessions": true, "cursor chats": true, "source commands": true, "git": true, "lark calendar": true, "cadence": true}
 
 // optionalSources maps check names to the sources disabled_sources takes.
 var optionalSources = map[string]string{"claude sessions": "claude", "codex sessions": "codex", "cursor chats": "cursor", "git": "git", "lark calendar": "lark", "cadence": "cadence"}
@@ -290,6 +326,9 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 	var out []Check
 	add := func(name, state, detail, fix string) {
 		c := Check{Name: name, State: state, Detail: detail, Fix: fix}
+		if sourceChecks[name] {
+			c.Kind = "source"
+		}
 		if src, ok := optionalSources[name]; ok && cfg.Role == "hub" {
 			c.Source, c.Ignored = src, cfg.disabled(src)
 		}
@@ -301,6 +340,12 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		add("setup", "ok", fmt.Sprintf("%s named %q, data in %s", cfg.Role, cfg.Host, homeDir()), "")
 	} else {
 		add("setup", "problem", "daybook has not been set up on this machine", "daybook init")
+	}
+
+	if others := strangersIn(homeDir(), os.Geteuid(), 3); len(others) > 0 {
+		me := accountName(os.Geteuid())
+		add("data folder", "problem", fmt.Sprintf("another account owns: %s (in %s). Daybook can read what it does not own but not add to it, and the audit log is the first to stop",
+			strings.Join(others, ", "), homeDir()), "sudo chown -R "+me+" "+homeDir())
 	}
 
 	projects := filepath.Join(claudeDir(cfg), "projects")
@@ -380,12 +425,17 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 	case onPath == "":
 		add("path", "problem", "`daybook` is not on PATH, so agents cannot call it by name",
 			link+` && echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`)
-	case resolved(onPath) != self:
+	case resolved(onPath) != self && onPath != os.Getenv("DAYBOOK_WRAPPER"):
+		// DAYBOOK_WRAPPER names a script on PATH that starts this program, as
+		// the container image has: that is this copy, by another door.
 		add("path", "problem", fmt.Sprintf("`daybook` on PATH is %s, a different copy from this one (%s)", onPath, self), link)
 	default:
 		add("path", "ok", onPath, "")
 	}
 
+	if cfg.joined() {
+		out = append(out, collectorChecks(cfg)...)
+	}
 	if !hub {
 		return out
 	}
@@ -393,6 +443,27 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 	// Summarizer.
 	sum := strings.TrimSpace(cfg.SummarizerCmd)
 	switch {
+	case cfg.SummarizerDevice != "":
+		// Another machine writes the reports with its own AI command line.
+		var writer *Device
+		for _, d := range loadDevices() {
+			if d.Name == cfg.SummarizerDevice {
+				writer = &d
+			}
+		}
+		switch {
+		case writer == nil:
+			add("summarizer", "problem", fmt.Sprintf("summarizer_device names %q, which is not a joined device", cfg.SummarizerDevice),
+				"daybook device list   # then: daybook config set summarizer_device <name>, or reset it to write here")
+		case !contains(writer.Can, "model"):
+			add("summarizer", "problem", cfg.SummarizerDevice+" writes the reports but does not lend its AI command line",
+				"on "+cfg.SummarizerDevice+": daybook config set lend_model on")
+		case time.Since(writer.LastSeen) > remoteStaleAfter:
+			add("summarizer", "problem", fmt.Sprintf("%s writes the reports and was last heard from %s; days wait for it as plain outlines", cfg.SummarizerDevice, writer.LastSeen.Local().Format("2006-01-02 15:04")),
+				"start it, or write here instead: daybook config reset summarizer_device")
+		default:
+			add("summarizer", "ok", "reports are written by "+cfg.SummarizerDevice+" with its own AI command line", "")
+		}
 	case sum == "none":
 		add("summarizer", "off", "reports are plain outlines, no model is called", "daybook config set summarizer_cmd '"+defaultSummarizer+"'")
 	default:
@@ -448,7 +519,7 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 	case cfg.disabled("cadence"):
 		add("cadence", "off", "disabled in config", "daybook config rm disabled_sources cadence")
 	case cadenceBin(cfg) == "":
-		add("cadence", "off", "not installed; to-dos go to "+filepath.Join(homeDir(), "todo.md"), "daybook config set cadence_bin <path>   # if it is installed somewhere unusual")
+		add("cadence", "off", "not installed", "daybook config set cadence_bin <path>   # if it is installed somewhere unusual")
 	default:
 		if _, err := runTool(20*time.Second, nil, cadenceBin(cfg), "task", "list", "--limit", "1", "--json"); err != nil {
 			add("cadence", "problem", err.Error(), "daybook config set cadence_bin <path>")
@@ -472,7 +543,19 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 		} else {
 			add("web page", "problem", fmt.Sprintf("nothing is listening on port %d", cfg.Port), "daybook init   # or run `daybook serve` yourself")
 		}
+	} else {
+		// Elsewhere the page is the one thing kept running, and it starts
+		// the daily run itself.
+		switch {
+		case serverUp(cfg.Port) && scheduleInstalled():
+			add("web page", "ok", pageURL(cfg.Port)+", kept running by systemd; reports at "+strings.Join(cfg.ReportTimes, ", "), "")
+		case serverUp(cfg.Port):
+			add("web page", "ok", pageURL(cfg.Port)+"; reports at "+strings.Join(cfg.ReportTimes, ", ")+" for as long as `daybook serve` runs", "")
+		default:
+			add("web page", "problem", fmt.Sprintf("nothing is listening on port %d, so no report is written either", cfg.Port), "daybook init   # or keep `daybook serve` running yourself")
+		}
 	}
+	out = append(out, hubChecks(cfg)...)
 
 	if up := lastCheck(cfg); up.Latest != "" && newerThan(up.Latest, Version) {
 		add("version", "ok", fmt.Sprintf("%s installed; %s is available", Version, up.Latest), "")
@@ -515,7 +598,7 @@ func modelCheck(cfg Config) Check {
 	switch {
 	case err != nil:
 		c.State, c.Detail = "problem", err.Error()
-		c.Fix = "if it is a login problem, run the AI command once and log in; otherwise: daybook config set summarizer_cmd <command>"
+		c.Fix = modelFix(err.Error())
 	case len([]rune(out)) > 200:
 		// A test answer this long means the command prints more than the answer.
 		c.State, c.Detail = "problem", "the command answered, but with "+fmt.Sprint(len([]rune(out)))+" characters for a one-word reply; it prints more than the answer: "+cut(out, 120)
@@ -524,6 +607,22 @@ func modelCheck(cfg Config) Check {
 		c.State, c.Detail = "ok", cfg.SummarizerCmd+" answered: "+cut(strings.ReplaceAll(out, "\n", " "), 60)
 	}
 	return c
+}
+
+// modelFix says what to do about a model command that failed. A sign-in that
+// failed where a plan token was handed over gets its own answer: nobody can
+// log in by hand on a server, and there are two reasons it happens.
+func modelFix(detail string) string {
+	low := strings.ToLower(detail)
+	login := strings.Contains(low, "not logged in") || strings.Contains(low, "/login") || strings.Contains(low, "authentication") ||
+		strings.Contains(low, "unauthorized") || strings.Contains(low, "invalid api key") || strings.Contains(low, "oauth")
+	if login && os.Getenv("CLAUDE_CODE_OAUTH_TOKEN") != "" && os.Getenv("ANTHROPIC_API_KEY") == "" {
+		return "the command line was handed a plan token (CLAUDE_CODE_OAUTH_TOKEN) and did not sign in with it. " +
+			"Either the token ran out (it lasts a year; `claude setup-token` makes a new one), " +
+			"or this version of Claude Code does not read it for `claude -p` (its bare mode never does): " +
+			"go back to the version Daybook's image fixes, or sign in with ANTHROPIC_API_KEY. docs/self-hosting.md says how"
+	}
+	return "if it is a login problem, run the AI command once and log in; otherwise: daybook config set summarizer_cmd <command>"
 }
 
 func checkRemote(r Remote) Check {
@@ -557,4 +656,195 @@ func resolved(p string) string {
 		return r
 	}
 	return p
+}
+
+// serverNextSteps is what is left to do by hand on a hub that is a server:
+// nobody sits at it, so it has to be reachable, and reachable safely.
+func serverNextSteps(cfg Config, goos string) string {
+	if goos == "darwin" || cfg.Role != "hub" {
+		return ""
+	}
+	if cfg.Listen == "public" && strings.HasPrefix(cfg.PublicURL, "https://") {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("This hub is a server. To open it from your phone and let agents and collectors in:\n")
+	fmt.Fprintf(&b, "  1. Put HTTPS in front of port %d (Caddy, Tailscale Serve, a tunnel): docs/self-hosting.md\n", cfg.Port)
+	b.WriteString("  2. daybook config set public_url https://<the address>\n")
+	b.WriteString("  3. daybook config set bind 127.0.0.1    # when the proxy runs on this machine\n")
+	b.WriteString("  4. daybook config set listen public\n")
+	b.WriteString("  5. daybook access                       # the link to open once; then add a passkey in Settings\n")
+	if cfg.SummarizerCmd == "" || cfg.SummarizerCmd == "none" {
+		b.WriteString("No AI command line was found here to write the reports. Log in to one on this machine, or let a machine of yours write them:\n")
+		b.WriteString("  daybook device add <name>, join it with --lend-model, then: daybook config set summarizer_device <name>\n")
+	}
+	return b.String()
+}
+
+// hubChecks look at what other machines and agents rely on this one for.
+func hubChecks(cfg Config) []Check {
+	var out []Check
+	now := time.Now()
+	access := loadAccess()
+	switch cfg.Listen {
+	case "public":
+		u := strings.TrimSpace(cfg.PublicURL)
+		switch {
+		case u == "":
+			out = append(out, Check{Name: "network access", State: "problem", Detail: "listen is public but public_url is empty, so the links handed to agents and devices name this machine itself",
+				Fix: "daybook config set public_url https://<the address people reach it at>"})
+		case !strings.HasPrefix(u, "https://"):
+			out = append(out, Check{Name: "network access", State: "problem", Detail: "public_url is not HTTPS: passkeys, offline copies and apps that sign in by themselves all need it",
+				Fix: "put a proxy that speaks HTTPS in front (docs/self-hosting.md has two), then: daybook config set public_url https://…"})
+		case len(access.Passkeys) == 0:
+			out = append(out, Check{Name: "network access", State: "ok", Detail: "public at " + u + "; signing in is by the access link only",
+				Fix: "add a passkey on the page: Settings → Sign-in"})
+		default:
+			out = append(out, Check{Name: "network access", State: "ok", Detail: fmt.Sprintf("public at %s; %d passkey(s), %d browser(s) signed in", u, len(access.Passkeys), len(access.Sessions))})
+		}
+	case "lan":
+		out = append(out, Check{Name: "network access", State: "ok", Detail: "devices on the same network, with the access link"})
+	default:
+		out = append(out, Check{Name: "network access", State: "ok", Detail: "this computer only"})
+	}
+
+	devices := loadDevices()
+	if len(devices) == 0 {
+		out = append(out, Check{Name: "devices", State: "off", Detail: "no other machine sends here", Fix: "daybook device add <name>"})
+	} else {
+		var quiet []string
+		for _, d := range devices {
+			if d.LastSeen.IsZero() || now.Sub(d.LastSeen) > remoteStaleAfter {
+				quiet = append(quiet, d.Name)
+			}
+		}
+		detail := fmt.Sprintf("%d joined", len(devices))
+		if len(quiet) > 0 {
+			detail += "; not heard from in two days: " + strings.Join(quiet, ", ")
+		}
+		waiting := 0
+		for _, j := range loadJobs() {
+			if j.Status == jobAwaiting && now.Before(j.Expires) {
+				waiting++
+			}
+		}
+		if waiting > 0 {
+			detail += fmt.Sprintf("; %d job(s) wait for a yes at their machine", waiting)
+		}
+		out = append(out, Check{Name: "devices", State: "ok", Detail: detail})
+	}
+
+	sources := loadMetricSources()
+	if len(sources) > 0 {
+		var failing, late []string
+		proposed := 0
+		for _, s := range sources {
+			switch s.freshness(now) {
+			case "error":
+				failing = append(failing, s.Name+": "+cut(s.LastRun.Error, 120))
+			case "stale":
+				late = append(late, s.Name)
+			case "proposed":
+				proposed++
+			}
+		}
+		c := Check{Name: "metric sources", State: "ok", Detail: fmt.Sprintf("%d configured", len(sources))}
+		if proposed > 0 {
+			c.Detail += fmt.Sprintf("; %d proposed by an agent and waiting for you", proposed)
+			c.Fix = "look at them on the page: Boards → Sources"
+		}
+		if len(late) > 0 {
+			c.State, c.Detail = "problem", c.Detail+"; not read when due: "+strings.Join(late, ", ")
+			c.Fix = "daybook metric source list   # a source read by a device waits for that device"
+		}
+		if len(failing) > 0 {
+			c.State, c.Detail = "problem", c.Detail+"; failing: "+strings.Join(failing, "; ")
+			c.Fix = "daybook metric source run <id>   # shows what the address answers now"
+		}
+		out = append(out, c)
+	}
+
+	tokens := 0
+	for _, t := range loadTokens() {
+		if t.Grant == "" && !contains(t.Scopes, "device:write") {
+			tokens++
+		}
+	}
+	if apps := len(loadOAuth().Grants); tokens+apps > 0 {
+		out = append(out, Check{Name: "agents", State: "ok", Detail: fmt.Sprintf("%d token(s), %d app(s) that signed in; `daybook audit` shows what they changed", tokens, apps)})
+	}
+	out = append(out, storageChecks(cfg)...)
+	return out
+}
+
+// storageChecks says how much room the files of briefs and notes take, once
+// there are any, and makes a problem of room that is about to run out.
+func storageChecks(cfg Config) []Check {
+	n, used := filesKept()
+	limit := int64(cfg.AttachmentsMaxMB) << 20
+	free, known := diskFree()
+	detail := fmt.Sprintf("%d file(s), %d MB", n, used>>20)
+	if limit > 0 {
+		detail += fmt.Sprintf(" of %d MB", cfg.AttachmentsMaxMB)
+	}
+	if known {
+		detail += fmt.Sprintf("; %d MB free on the disk", free>>20)
+	}
+	if t := len(listTrash()); t > 0 {
+		detail += fmt.Sprintf("; %d deleted brief(s) in the trash", t)
+	}
+	c := Check{Name: "files", State: "ok", Detail: detail}
+	switch {
+	case known && free < 2*minFreeDisk:
+		c.State, c.Detail = "problem", detail+". The disk is nearly full: uploads are refused below "+fmt.Sprint(minFreeDisk>>20)+" MB, and the reports need room too"
+		c.Fix = "delete briefs you no longer need on the page (their files go with them), or give the hub a larger disk"
+	case limit > 0 && used > limit*9/10:
+		c.State, c.Detail = "problem", detail+". Uploads are refused once the limit is reached"
+		c.Fix = "delete briefs you no longer need on the page, or: daybook config set attachments_max_mb <more>"
+	case n == 0:
+		return nil
+	}
+	return []Check{c}
+}
+
+// collectorChecks look at a machine that sends to a hub: that the hub still
+// knows it, that something keeps it sending, and whether a job waits here.
+func collectorChecks(cfg Config) []Check {
+	var out []Check
+	var res map[string]any
+	if err := hubCall(cfg, "POST", "/api/device/hello", myHello(cfg), &res, 15*time.Second); err != nil {
+		fix := "check the address and the network: daybook config get hub_url"
+		if strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "token") {
+			fix = "the hub no longer knows this machine; on the hub: daybook device add " + cfg.Host + ", then here: daybook join <address> --token <token>"
+		}
+		out = append(out, Check{Name: "hub", State: "problem", Detail: cut(err.Error(), 240), Fix: fix})
+	} else {
+		out = append(out, Check{Name: "hub", State: "ok", Detail: "sends to " + cfg.HubURL + " (" + cfg.PushDetail + ")"})
+	}
+	if pusherInstalled() {
+		out = append(out, Check{Name: "sending", State: "ok", Detail: "`daybook push --watch` is kept running; it sends every quarter of an hour and takes the hub's jobs"})
+	} else {
+		out = append(out, Check{Name: "sending", State: "problem", Detail: "nothing keeps `daybook push --watch` running, so the hub hears from this machine only when you run `daybook push`",
+			Fix: "daybook join " + cfg.HubURL + "   # registers it again with the token already here"})
+	}
+	waiting := 0
+	for _, j := range loadLocalJobs() {
+		if j.Status == jobAwaiting && j.Decision == "" && time.Now().Before(j.Expires) {
+			waiting++
+		}
+	}
+	if waiting > 0 {
+		out = append(out, Check{Name: "jobs", State: "ok", Detail: fmt.Sprintf("%d job(s) from the hub wait for your yes or no", waiting), Fix: "daybook job list"})
+	}
+	return out
+}
+
+// pusherInstalled says something was registered to keep the collector sending.
+func pusherInstalled() bool {
+	if runtime.GOOS != "darwin" {
+		dir, _ := systemdDir()
+		return fileExists(filepath.Join(dir, unitPush))
+	}
+	dir, _ := launchDir()
+	return fileExists(filepath.Join(dir, labelPush+".plist"))
 }

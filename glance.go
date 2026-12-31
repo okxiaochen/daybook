@@ -190,8 +190,8 @@ type CarryItem struct {
 	Text string `json:"text"`
 }
 
-// carryover is what the previous report left open and has not been filed as
-// a to-do or dismissed since.
+// carryover is what the previous report left open and has not been
+// dismissed since.
 func carryover(today string) map[string]any {
 	res := map[string]any{"date": "", "items": []CarryItem{}, "summary": ""}
 	date, report, ok := lastReportBefore(today)
@@ -212,8 +212,7 @@ func carryover(today string) map[string]any {
 	return res
 }
 
-// resolveCarry files an open item as a to-do, or dismisses it. Either way it
-// stops being shown.
+// resolveCarry dismisses an open item: it stops being shown.
 func resolveCarry(cfg Config, date, id, action string) (map[string]any, error) {
 	raw, err := os.ReadFile(reportPath(date))
 	if err != nil {
@@ -228,20 +227,10 @@ func resolveCarry(cfg Config, date, id, action string) (map[string]any, error) {
 	if text == "" {
 		return nil, fail("", "that item is no longer in the report for %s.", date)
 	}
-	res := map[string]any{"ok": true, "action": action}
-	switch action {
-	case "todo":
-		// Markdown emphasis means nothing in a task title.
-		plain := strings.NewReplacer("**", "", "`", "").Replace(text)
-		added, err := addTodo(cfg, plain)
-		if err != nil {
-			return nil, err
-		}
-		res["where"] = added["where"]
-	case "dismiss":
-	default:
-		return nil, usageErr("", "action is todo or dismiss, not %q.", action)
+	if action != "dismiss" {
+		return nil, usageErr("", "action is dismiss, not %q.", action)
 	}
+	res := map[string]any{"ok": true, "action": action}
 	var handled []string
 	if raw, err := os.ReadFile(carriedPath(date)); err == nil {
 		_ = json.Unmarshal(raw, &handled)
@@ -254,12 +243,13 @@ func resolveCarry(cfg Config, date, id, action string) (map[string]any, error) {
 
 // DayNote is a note as the page shows it.
 type DayNote struct {
-	ID      string    `json:"id"`
-	Time    time.Time `json:"t"`
-	Text    string    `json:"text"`
-	Host    string    `json:"host,omitempty"`
-	Pending bool      `json:"pending"` // added, but not yet in the report
-	Local   bool      `json:"local"`   // written on this machine, so it can be removed here
+	ID      string          `json:"id"`
+	Time    time.Time       `json:"t"`
+	Text    string          `json:"text"`
+	Host    string          `json:"host,omitempty"`
+	Files   []AttachmentRef `json:"files,omitempty"`
+	Pending bool            `json:"pending"` // added, but not yet in the report
+	Local   bool            `json:"local"`   // written on this machine, so it can be removed here
 }
 
 // dayNotes lists a day's notes: those written here, read straight from the
@@ -276,7 +266,7 @@ func dayNotes(cfg Config, date string) []DayNote {
 	out := []DayNote{}
 	for _, n := range readJSONL[Note](notesPath()) {
 		if noteDate(n) == date {
-			out = append(out, DayNote{ID: n.ID, Time: n.Time, Text: n.Text, Pending: !inReport["n:"+n.ID], Local: true})
+			out = append(out, DayNote{ID: n.ID, Time: n.Time, Text: n.Text, Files: n.Files, Pending: !inReport["n:"+n.ID], Local: true})
 		}
 	}
 	for _, r := range readRecords(date, cfg.Host) {

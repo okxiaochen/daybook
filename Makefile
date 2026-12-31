@@ -16,7 +16,9 @@ test:
 	go test ./...
 
 # One archive per Mac architecture. Each carries the Linux collectors too,
-# because the hub is what installs them on remotes.
+# because the hub is what installs them on remotes. And one per Linux
+# architecture, for a machine that is installed by itself: a hub on a server,
+# or a collector that joins one.
 dist: test
 	mkdir -p $(OUT)
 	for p in $(PLATFORMS); do \
@@ -27,6 +29,11 @@ dist: test
 		cp $(OUT)/daybook-darwin-$$a $$d/daybook && \
 		cp $(OUT)/daybook-linux-amd64 $(OUT)/daybook-linux-arm64 install.sh $$d/ && \
 		tar -C $(OUT) -czf $$d.tar.gz daybook-macos-$$a || exit 1; \
+	done
+	for a in arm64 amd64; do \
+		d=$(OUT)/linux/daybook-linux-$$a && mkdir -p $$d && \
+		cp $(OUT)/daybook-linux-$$a $$d/daybook && cp install.sh $$d/ && \
+		tar -C $(OUT)/linux -czf $(OUT)/daybook-linux-$$a.tar.gz daybook-linux-$$a || exit 1; \
 	done
 	ls -lh $(OUT)/*.tar.gz
 
@@ -54,5 +61,6 @@ release: app
 	ditto -c -k --keepParent $(APP) $(OUT)/Daybook-$(VERSION)-macOS.zip
 	for a in arm64 amd64; do \
 		cp $(OUT)/daybook-macos-$$a.tar.gz $(OUT)/daybook-$(VERSION)-macos-$$a.tar.gz || exit 1; \
+		cp $(OUT)/daybook-linux-$$a.tar.gz $(OUT)/daybook-$(VERSION)-linux-$$a.tar.gz || exit 1; \
 	done
 	ls -lh $(OUT)/*$(VERSION)*

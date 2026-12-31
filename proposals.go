@@ -145,7 +145,7 @@ func proposeCommands() []*Cmd {
 		{
 			Path:    []string{"propose", "run"},
 			Summary: "Ask the user to approve running a command on this computer.",
-			Discussion: "For what daybook and cadence cannot do: installing a tool (brew install ...), logging a tool in, checking something with git or the shell. " +
+			Discussion: "For what daybook cannot do: installing a tool (brew install ...), logging a tool in, checking something with git or the shell. " +
 				"The command shows up in the chat box as a card; it runs only when the user clicks Run, in their login shell from the home folder, for up to 10 minutes. " +
 				"Its output comes back to you as the next message, so you can carry on. Propose one command at a time, as short and plain as possible, and never " +
 				"anything that deletes, uploads or sends data unless the user asked for exactly that.",

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -93,7 +94,59 @@ func tailscaleName() string {
 	return name
 }
 
+// forwardHeaders are what a reverse proxy or a tunnel adds to a request it
+// passes on.
+var forwardHeaders = []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-Ip", "Forwarded", "Cf-Connecting-Ip", "Fly-Client-Ip", "Tailscale-User-Login"}
+
+// fromLoopback reports whether a request was made on this computer. One that
+// a proxy or a tunnel on this computer passed on was not: it only arrives
+// from here.
+// localKeyPath holds a secret that only programs on this machine can read.
+// The menu bar app sends it, so that it is let in where `listen public`
+// lets nobody in for coming from this machine. It is worth what reading the
+// data folder is worth, which a program here can do anyway. It stays on the
+// machine: no backup has it, and it is taken only from a connection that
+// came from here and carries no sign of having been passed on.
+func localKeyPath() string { return filepath.Join(homeDir(), "local.key") }
+
+// localKey reads the key, making it the first time.
+func localKey() string {
+	if raw, err := os.ReadFile(localKeyPath()); err == nil {
+		if k := strings.TrimSpace(string(raw)); len(k) >= 32 {
+			return k
+		}
+	}
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return ""
+	}
+	k := hex.EncodeToString(buf)
+	if err := os.MkdirAll(homeDir(), 0o700); err != nil {
+		return ""
+	}
+	if err := os.WriteFile(localKeyPath(), []byte(k+"\n"), 0o600); err != nil {
+		return ""
+	}
+	return k
+}
+
+// hasLocalKey says whether a request is from a program on this machine that
+// read the key.
+func hasLocalKey(r *http.Request) bool {
+	got := r.Header.Get("X-Daybook-Local")
+	if got == "" || !fromLoopback(r) {
+		return false
+	}
+	want := localKey()
+	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
 func fromLoopback(r *http.Request) bool {
+	for _, h := range forwardHeaders {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return false
@@ -108,8 +161,10 @@ func fromLoopback(r *http.Request) bool {
 // screen, a link in a message), which showed the lock page as if the code
 // had run out. Writes still need the X-Daybook header, which no other site
 // can send.
-func setAccessCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", HttpOnly: true,
+func setAccessCookie(w http.ResponseWriter, r *http.Request, token string) {
+	// Over https the cookie never travels in the clear again.
+	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", HttpOnly: true, Secure: secure,
 		SameSite: http.SameSiteLaxMode, MaxAge: 400 * 24 * 3600})
 }
 
@@ -117,14 +172,14 @@ func setAccessCookie(w http.ResponseWriter, token string) {
 // the cookie when it brought the code in the address.
 func lanAllowed(w http.ResponseWriter, r *http.Request) bool {
 	cfg := loadConfig()
-	if cfg.Listen != "lan" || cfg.AccessToken == "" {
+	if cfg.Listen == "local" || cfg.AccessToken == "" {
 		return false
 	}
 	ok := func(v string) bool {
 		return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(cfg.AccessToken)) == 1
 	}
 	if r.Method == http.MethodGet && ok(r.URL.Query().Get("code")) {
-		setAccessCookie(w, cfg.AccessToken)
+		setAccessCookie(w, r, cfg.AccessToken)
 		// Drop the code from the address bar and history.
 		q := r.URL.Query()
 		q.Del("code")
@@ -137,7 +192,7 @@ func lanAllowed(w http.ResponseWriter, r *http.Request) bool {
 		// Each page load starts the 400 days again, so a device in use
 		// never has to bring the code back.
 		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
-			setAccessCookie(w, cfg.AccessToken)
+			setAccessCookie(w, r, cfg.AccessToken)
 		}
 		return true
 	}
@@ -177,7 +232,8 @@ func lanAddresses(port int) []string {
 // restartServer makes launchd start the server again, so a new listen
 // setting takes effect. It only exits when launchd will bring it back.
 func restartServer() bool {
-	if os.Getenv("XPC_SERVICE_NAME") != labelServe {
+	// launchd on a Mac, systemd on a server.
+	if os.Getenv("XPC_SERVICE_NAME") != labelServe && os.Getenv("INVOCATION_ID") == "" {
 		return false
 	}
 	go func() {
@@ -195,7 +251,7 @@ func lanRoutes(mux *http.ServeMux, port int) {
 		cfg := loadConfig()
 		res := map[string]any{"listen": cfg.Listen, "port": port, "addresses": []string{}}
 		// The code is shown only on this computer, never to another device.
-		if cfg.Listen == "lan" && fromLoopback(r) {
+		if cfg.Listen == "lan" && atTheComputer(r) {
 			ensureToken(&cfg)
 			links := []string{}
 			for _, a := range lanAddresses(port) {
@@ -216,7 +272,7 @@ func lanRoutes(mux *http.ServeMux, port int) {
 			return
 		}
 		// Only from this computer: another device must not widen or keep its own access.
-		if !fromLoopback(r) {
+		if !atTheComputer(r) {
 			sendErr(w, fail("", "network access is changed on the computer Daybook runs on."))
 			return
 		}
@@ -250,7 +306,8 @@ func lanRoutes(mux *http.ServeMux, port int) {
 // let in can read this, and a renewed code shuts the icon out like the rest.
 func webManifest(cfg Config, r *http.Request) map[string]any {
 	start := "/"
-	if !fromLoopback(r) && cfg.AccessToken != "" {
+	// A limited session is not handed the code that lets everything in.
+	if via := viaOf(r); (via == viaCode || via == viaSession) && cfg.AccessToken != "" {
 		start = "/?code=" + cfg.AccessToken
 	}
 	return map[string]any{
@@ -273,10 +330,47 @@ form{display:flex;gap:8px;margin:24px 0}input{flex:1;min-width:0;font:inherit;pa
 <p class="zh">需要访问链接。请在运行 Daybook 的电脑上打开 设置 → 局域网访问，复制那里的链接，在这台设备上打开，或粘贴到这里。</p>
 <form action="/" method="get"><input name="code" aria-label="Access link" placeholder="http://…/?code=…" autocomplete="off" autocapitalize="off" spellcheck="false" required><button>Open · 打开</button></form>
 <p id="bad" hidden>That link was not accepted; the code may have been renewed. 这个链接无效，访问码可能已经重置。</p>
+<!--passkey-->
 <script>
-document.querySelector('form').onsubmit = e => {
+const form = document.querySelector('form'), asked = new URLSearchParams(location.search);
+document.getElementById('bad').hidden = !asked.has('code');
+asked.delete('code');
+// An app waiting to be approved: signing in comes back to its request.
+if (location.pathname === '/oauth/authorize') {
+  form.action = location.pathname;
+  for (const [k, v] of asked) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: k, value: v }));
+}
+form.onsubmit = e => {
   const box = e.target.elements.code, m = box.value.match(/code=([^&#\s]+)/);
   box.value = m ? m[1] : box.value.trim();
 };
-document.getElementById('bad').hidden = !new URLSearchParams(location.search).has('code');
 </script>`
+
+// passkeyButton is added to the locked page once a passkey exists.
+const passkeyButton = `<p><button id="pk" type="button" style="width:100%;padding:10px 14px">Sign in with a passkey · 用通行密钥登录</button></p><p id="pkerr" style="color:#c0392b" hidden></p>
+<script>
+(() => {
+  const btn = document.getElementById('pk'), err = document.getElementById('pkerr');
+  if (!window.PublicKeyCredential) { btn.hidden = true; return; }
+  const dec = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const enc = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Daybook': '1' }, body: JSON.stringify(body || {}) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); return d; });
+  btn.onclick = async () => {
+    err.hidden = true;
+    try {
+      const o = await post('/api/passkey/login/begin');
+      const c = await navigator.credentials.get({ publicKey: { challenge: dec(o.challenge), rpId: o.rpId, userVerification: o.userVerification, timeout: o.timeout } });
+      await post('/api/passkey/login/finish', { id: c.id, clientData: enc(c.response.clientDataJSON), authData: enc(c.response.authenticatorData), signature: enc(c.response.signature) });
+      const q = new URLSearchParams(location.search); q.delete('code'); location.replace(location.pathname + (location.pathname === '/oauth/authorize' && q.toString() ? '?' + q : ''));
+    } catch (e) { if (e.name !== 'NotAllowedError') { err.textContent = e.message; err.hidden = false; } }
+  };
+})();
+</script>`
+
+// lockedPageFor is the page shown to a browser that is not let in.
+func lockedPageFor(cfg Config) string {
+	if cfg.Listen == "local" || len(loadAccess().Passkeys) == 0 {
+		return lockedPage
+	}
+	return strings.Replace(lockedPage, "<!--passkey-->", passkeyButton, 1)
+}

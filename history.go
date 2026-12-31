@@ -191,6 +191,12 @@ func docPath(cfg Config, doc string) (string, error) {
 			return "", err
 		}
 		return summaryPath(p.Name), nil
+	case strings.HasPrefix(doc, "journal:"):
+		date, err := parseDate(strings.TrimPrefix(doc, "journal:"))
+		if err != nil {
+			return "", err
+		}
+		return journalPath(date), nil
 	case strings.HasPrefix(doc, "letter:"):
 		p, err := parseYear(strings.TrimPrefix(doc, "letter:"))
 		if err != nil {
@@ -200,7 +206,7 @@ func docPath(cfg Config, doc string) (string, error) {
 	}
 	date, err := parseDate(doc)
 	if err != nil {
-		return "", usageErr("a document is a date, project:<name>, review:<period> or letter:<year>", "%q is not a document.", doc)
+		return "", usageErr("a document is a date, project:<name>, review:<period>, letter:<year> or journal:<date>", "%q is not a document.", doc)
 	}
 	return reportPath(date), nil
 }
@@ -220,6 +226,9 @@ func historyCommand() *Cmd {
 		Examples: []string{"daybook history 2026-12-16", "daybook history project:daybook", "daybook history today --restore report-20261219-183100.000.md"},
 		Run: func(c *Ctx) (any, string, error) {
 			cfg := loadConfig()
+			if cfg.joined() {
+				return historyOnHub(c)
+			}
 			path, err := docPath(cfg, c.Arg(0))
 			if err != nil {
 				return nil, "", err
@@ -242,16 +251,61 @@ func historyCommand() *Cmd {
 				return map[string]any{"ok": true, "restored": v}, "Restored " + v, nil
 			}
 			changes := readHistory(path)
-			var b strings.Builder
-			for _, ch := range changes {
-				fmt.Fprintf(&b, "%s  %-9s %-10s %6d chars  %s\n", ch.Time.Local().Format("2006-01-02 15:04"), ch.By, ch.Action, ch.Chars, ch.Version)
-			}
-			if len(changes) == 0 {
-				b.WriteString("No changes logged yet. The log starts with the next change.\n")
-			}
-			return map[string]any{"doc": c.Arg(0), "changes": changes}, b.String(), nil
+			return map[string]any{"doc": c.Arg(0), "changes": changes}, changesText(changes), nil
 		},
 	}
+}
+
+// changesText is the list of changes, one to a line.
+func changesText(changes []Change) string {
+	var b strings.Builder
+	for _, ch := range changes {
+		fmt.Fprintf(&b, "%s  %-9s %-10s %6d chars  %s\n", ch.Time.Local().Format("2006-01-02 15:04"), ch.By, ch.Action, ch.Chars, ch.Version)
+	}
+	if len(changes) == 0 {
+		b.WriteString("No changes logged yet. The log starts with the next change.\n")
+	}
+	return b.String()
+}
+
+// historyOnHub is `daybook history` on a collector: the documents and their
+// versions are on the hub. Restoring is reading the version and writing it
+// back with the tool for that kind of document.
+func historyOnHub(c *Ctx) (any, string, error) {
+	doc := c.Arg(0)
+	version := c.Str("show")
+	if version == "" {
+		version = c.Str("restore")
+	}
+	var res struct {
+		Changes []Change `json:"changes"`
+		Text    string   `json:"text"`
+	}
+	if _, err := onHub("get_document_history", map[string]any{"doc": doc, "version": version}, &res); err != nil {
+		return nil, "", err
+	}
+	switch {
+	case c.Str("show") != "":
+		return map[string]any{"version": version, "text": res.Text}, res.Text, nil
+	case c.Str("restore") == "":
+		if res.Changes == nil {
+			res.Changes = []Change{}
+		}
+		return map[string]any{"doc": doc, "changes": res.Changes}, changesText(res.Changes), nil
+	}
+	tool, args := "update_report", map[string]any{"date": doc, "report_md": res.Text}
+	switch {
+	case strings.HasPrefix(doc, "project:"):
+		tool, args = "write_roadmap", map[string]any{"name": strings.TrimPrefix(doc, "project:"), "roadmap_md": res.Text}
+	case strings.HasPrefix(doc, "review:"):
+		tool, args = "write_summary", map[string]any{"period": strings.TrimPrefix(doc, "review:"), "summary_md": res.Text}
+	case strings.HasPrefix(doc, "journal:"), strings.HasPrefix(doc, "letter:"):
+		return nil, "", notAllowedHere("an entry of the journal or a letter is restored on the hub or on its page.")
+	}
+	if _, err := onHub(tool, args, nil); err != nil {
+		return nil, "", err
+	}
+	return map[string]any{"ok": true, "restored": version}, "Restored " + version, nil
 }
 
 func historyRoutes(mux *http.ServeMux) {

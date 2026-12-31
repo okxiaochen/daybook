@@ -1063,7 +1063,8 @@ func sessionDir(s Session) string {
 // ---- everything on this machine ----
 
 // gatherLocal reads every source available on this machine for [from, to).
-// A hub also reads the calendar and Cadence; a collector does not.
+// A hub also reads the calendar and Cadence, and so does a collector that
+// sends to a hub; a collector that is pulled from over ssh does not.
 func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	b := Bundle{Host: cfg.Host, Version: Version, From: from, To: to, Sources: map[string]SourceStatus{}}
 	var st SourceStatus
@@ -1100,7 +1101,9 @@ func gatherLocal(cfg Config, from, to time.Time) Bundle {
 	}
 	b.Todos = readJSONL[Todo](todosPath())
 
-	if cfg.Role == "hub" {
+	// A collector that sends to a hub is the only machine that can read these
+	// for it; one a hub pulls from over ssh leaves them to the hub.
+	if cfg.Role == "hub" || cfg.joined() {
 		b.Events, st = collectLark(cfg, from, to)
 		b.Sources["lark"] = st
 		b.Tasks, st = collectCadence(cfg, from, to)

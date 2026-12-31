@@ -1,0 +1,42 @@
+# Daybook as a hub on Fly.io, in your own account: one small machine that
+# stays on and one volume. Fly ends HTTPS itself, so nothing else is needed
+# in front.
+#
+#   deploy/fly.sh <name> [region]      # does all of it; see the top of that file
+#
+# The app's name, its address and the time zone are given by that script, so
+# this file is the same for everybody. By hand it is:
+#
+#   fly apps create <name>
+#   fly deploy . --app <name> --config deploy/fly.toml --dockerfile deploy/Dockerfile \
+#     --ha=false --env DAYBOOK_PUBLIC_URL=https://<name>.fly.dev --env TZ=<zone>
+#   fly ssh console --app <name> -C "daybook access"    # the link to open once
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[mounts]
+  source = "daybook_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 7788
+  force_https = true
+  # The hub writes the reports and reads the metric sources by the clock,
+  # and collectors wait on it: it has to stay up.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

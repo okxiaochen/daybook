@@ -207,29 +207,16 @@ func loadState() State {
 	return s
 }
 
-// addTodo files a to-do: in Cadence when it is installed, otherwise in a
-// plain todo.md.
-func addTodo(cfg Config, text string) (map[string]any, error) {
-	if bin := cadenceBin(cfg); bin != "" && !cfg.disabled("cadence") {
-		out, err := runTool(30*time.Second, nil, bin, "task", "add", text, "--json")
-		if err != nil {
-			return nil, fail("check Cadence with `daybook doctor`", "Cadence did not take the to-do: %v", err)
-		}
-		var doc struct {
-			Task struct {
-				ID    string `json:"id"`
-				Title string `json:"title"`
-			} `json:"task"`
-		}
-		_ = json.Unmarshal(out, &doc)
-		return map[string]any{"ok": true, "where": "cadence", "id": doc.Task.ID, "title": doc.Task.Title}, nil
+// keepOldTodo keeps a to-do sent by a collector older than 0.1.26, which
+// still had `daybook todo`. Daybook files no to-dos any more, so it becomes a
+// note of the day it was written on: in sight, and in that day's report.
+func keepOldTodo(host string, t Todo) error {
+	date := time.Now().Format(dateFmt)
+	if !t.Time.IsZero() {
+		date = t.Time.Local().Format(dateFmt)
 	}
-	path := filepath.Join(homeDir(), "todo.md")
-	old, _ := os.ReadFile(path)
-	if err := writeFile(path, append(old, []byte("- [ ] "+strings.ReplaceAll(text, "\n", " ")+"\n")...)); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "where": path}, nil
+	_, _, err := addNote(date, "To-do: "+strings.TrimSpace(t.Text), nil, "todo:"+host+":"+t.ID, byDaybook)
+	return err
 }
 
 // SyncResult reports one round of collection.
@@ -335,7 +322,10 @@ func syncDates(cfg Config, dates []string) SyncResult {
 			if _, done := state.ImportedTodos[key]; done {
 				continue
 			}
-			if _, err := addTodo(cfg, t.Text); err == nil {
+			if strings.TrimSpace(t.Text) == "" {
+				continue
+			}
+			if err := keepOldTodo(r.Name, t); err == nil {
 				state.ImportedTodos[key] = time.Now()
 				res.TodosImported++
 			}

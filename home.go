@@ -14,7 +14,7 @@ import (
 
 // Attention is one thing that went wrong or is waiting. The page words it.
 type Attention struct {
-	Kind   string    `json:"kind"`             // build, overdue, remote, review
+	Kind   string    `json:"kind"`             // build, overdue, remote, review, proposed, source, device, job
 	Name   string    `json:"name,omitempty"`   // the remote, or the period
 	Detail string    `json:"detail,omitempty"` // the error
 	Since  time.Time `json:"since,omitzero"`
@@ -46,6 +46,34 @@ func attention(cfg Config, now time.Time) []Attention {
 	for _, p := range endedPeriods(now) {
 		if !fileExists(summaryPath(p.Name)) && len(p.reportDays()) > 0 {
 			out = append(out, Attention{Kind: "review", Name: p.Name})
+		}
+	}
+	return append(out, hubAttention(now)...)
+}
+
+// hubAttention is what the hub's own parts are waiting for: a number source
+// that somebody proposed and nobody enabled, one that stopped answering, a
+// device not heard from for days, a job somebody has to allow at its machine.
+func hubAttention(now time.Time) []Attention {
+	out := []Attention{}
+	for _, s := range loadMetricSources() {
+		switch s.freshness(now) {
+		case "proposed":
+			out = append(out, Attention{Kind: "proposed", Name: s.Name, Detail: s.ID})
+		case "error":
+			out = append(out, Attention{Kind: "source", Name: s.Name, Detail: cut(s.LastRun.Error, 300), Since: s.LastOK})
+		case "stale":
+			out = append(out, Attention{Kind: "source", Name: s.Name, Since: s.LastOK})
+		}
+	}
+	for _, d := range loadDevices() {
+		if !d.LastSeen.IsZero() && now.Sub(d.LastSeen) > remoteStaleAfter {
+			out = append(out, Attention{Kind: "device", Name: d.Name, Since: d.LastSeen})
+		}
+	}
+	for _, j := range loadJobs() {
+		if j.Status == jobAwaiting && now.Before(j.Expires) {
+			out = append(out, Attention{Kind: "job", Name: j.Device, Detail: cut(describeJob(j), 300), Since: j.Created})
 		}
 	}
 	return out
@@ -96,6 +124,7 @@ func nextDue(times []string, now time.Time) time.Time {
 // RecentDay is one of the last reports, in a line or two.
 type RecentDay struct {
 	Date    string `json:"date"`
+	Title   string `json:"title,omitempty"`
 	Summary string `json:"summary"`
 }
 
@@ -109,7 +138,20 @@ func recentReports(n int) []RecentDay {
 		if err != nil {
 			continue
 		}
-		out = append(out, RecentDay{d, cut(strings.Join(strings.Fields(summaryOf(string(raw))), " "), 220)})
+		// Only a title the report carries: one made of the summary's first
+		// words would say the line next to it twice.
+		out = append(out, RecentDay{d, givenTitle(string(raw)), cut(strings.Join(strings.Fields(summaryOf(string(raw))), " "), 220)})
+	}
+	return out
+}
+
+// homeBriefs are the briefs kept on the home page: in progress and pinned.
+func homeBriefs() []BriefSummary {
+	out := []BriefSummary{}
+	for _, b := range listBriefs(briefActive) {
+		if b.Pinned && !b.Standing {
+			out = append(out, b.summary())
+		}
 	}
 	return out
 }
@@ -123,6 +165,7 @@ func homeInfo(cfg Config, now time.Time) map[string]any {
 		"notes":     dayNotes(cfg, today),
 		"report":    fileExists(reportPath(today)),
 		"recent":    recentReports(5),
+		"briefs":    homeBriefs(),
 	}
 	if scheduleInstalled() {
 		res["nextRun"] = nextDue(cfg.ReportTimes, now)

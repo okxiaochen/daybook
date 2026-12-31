@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -18,7 +19,9 @@ func commands() []*Cmd {
 			Path:    []string{"init"},
 			Summary: "Set this machine up. Safe to run again.",
 			Discussion: "Asks nothing. On a Mac it sets up a hub: the daily run and the web page are registered with launchd. " +
-				"On Linux it sets up a collector, which only gathers and waits for a hub to pull.\n\n" +
+				"On Linux it sets up a collector, which only gathers: a hub pulls from it over ssh, or it sends to one after `daybook join`. " +
+				"`--role hub` on Linux makes a server of it instead: the page is kept running by systemd and writes the reports at the report times; " +
+				"docs/self-hosting.md has the rest (HTTPS in front, public_url, listen public, daybook access).\n\n" +
 				"Also installs a Claude Code skill so agents on this machine know when to call daybook.",
 			Opts: []Opt{
 				{Name: "role", Value: "hub|collector", Summary: "Override the role chosen from the platform."},
@@ -26,7 +29,7 @@ func commands() []*Cmd {
 				{Name: "time", Value: "HH:MM", Summary: "When the daily run happens; several times are separated by commas. Default 18:30."},
 				{Name: "port", Value: "n", Summary: "Port of the web page. Default 7788."},
 				{Name: "summarizer", Value: "command", Summary: "Command that reads the prompt on stdin and prints the report. Default: claude, when it is installed."},
-				{Name: "no-schedule", Summary: "Do not register anything with launchd."},
+				{Name: "no-schedule", Summary: "Do not register anything with launchd or systemd."},
 				{Name: "no-skill", Summary: "Do not install the Claude Code skill."},
 			},
 			Examples: []string{"daybook init", "daybook init --time 19:00 --json"},
@@ -41,14 +44,6 @@ func commands() []*Cmd {
 				{Name: "model", Summary: "Also send the summarizer a one-line prompt, to prove the command and its login work. Costs a few tokens."},
 			},
 			Run: cmdDoctor,
-		},
-		{
-			Path:       []string{"todo"},
-			Summary:    "File a to-do.",
-			Discussion: "On a hub it goes straight to Cadence (or todo.md when Cadence is absent). On a collector it is queued and the hub files it on its next pull.",
-			Args:       []Arg{{Name: "text", Summary: "The to-do. Cadence's quick-capture grammar works: #tag @project !high ~45m \"tomorrow 2pm\"."}},
-			Examples:   []string{`daybook todo "Review the migration PR tomorrow 10am"`},
-			Run:        cmdTodo,
 		},
 		{
 			Path:     []string{"note"},
@@ -73,18 +68,20 @@ func commands() []*Cmd {
 		{
 			Path:    []string{"edit"},
 			Summary: "Change a day's report.",
-			Discussion: "Give exactly one of --file, --append, or --find with --replace. An edited report is never rewritten by later runs; " +
-				"material that arrives afterwards is appended to it.",
+			Discussion: "Give exactly one of --file, --append, --title, or --find with --replace. An edited report is never rewritten by later runs; " +
+				"material that arrives afterwards is appended to it. A title is the exception: giving the day one leaves the report free to be rewritten, and the title is kept.",
 			Args: []Arg{dateArg},
 			Opts: []Opt{
 				{Name: "file", Value: "path", Summary: "Replace the whole report with this file. `-` reads stdin."},
 				{Name: "append", Value: "markdown", Summary: "Add this to the end."},
 				{Name: "find", Value: "text", Summary: "Exact text to replace. It must occur once."},
 				{Name: "replace", Value: "text", Summary: "What --find is replaced with."},
+				{Name: "title", Value: "text", Summary: "The day's title, a few words shown in every list of days. \"\" hands it back to whoever writes the report."},
 			},
 			Examples: []string{
 				`daybook edit --append "## Offline\n- Whiteboard session on the sync design"`,
 				`daybook edit yesterday --find "fixed the login bug" --replace "found the cause of the login bug; fix is not merged"`,
+				`daybook edit yesterday --title "Checkout page out to 10%"`,
 				`daybook show --json | jq -r .report | sed 's/foo/bar/' | daybook edit --file -`,
 			},
 			Run: cmdEdit,
@@ -108,7 +105,7 @@ func commands() []*Cmd {
 		{
 			Path:       []string{"collect"},
 			Summary:    "Gather material without writing a report. Calls no model.",
-			Discussion: "On a hub this also pulls every remote and files the to-dos queued there.",
+			Discussion: "On a hub this also pulls every remote.",
 			Args:       []Arg{dateArg},
 			Opts: []Opt{
 				{Name: "from", Value: "date", Summary: "First day of a range."},
@@ -380,6 +377,17 @@ func commands() []*Cmd {
 	all = append(all, proposeCommands()...)
 	all = append(all, sourceCommands()...)
 	all = append(all, letterCommand())
+	all = append(all, briefCommands()...)
+	all = append(all, journalCommands()...)
+	all = append(all, toolCommands()...)
+	all = append(all, shareCommands()...)
+	all = append(all, tokenCommands()...)
+	all = append(all, accessCommands()...)
+	all = append(all, deviceCommands()...)
+	all = append(all, stateCommands()...)
+	all = append(all, metricCommands()...)
+	all = append(all, boardCommands()...)
+	all = append(all, backupCommands()...)
 	return all
 }
 
@@ -440,6 +448,13 @@ func cmdInit(c *Ctx) (any, string, error) {
 			}
 		}
 	}
+	// A collector that sends to a hub: start what sends again, so that after
+	// an update it is the new version that runs.
+	if cfg.joined() && pusherInstalled() && !c.Has("no-schedule") {
+		if err := installPusher(); err != nil {
+			warnings = append(warnings, "sending not restarted: "+err.Error())
+		}
+	}
 	checks := doctor(cfg, false)
 	res := map[string]any{
 		"ok": true, "role": cfg.Role, "host": cfg.Host, "home": homeDir(), "version": Version,
@@ -460,6 +475,10 @@ func cmdInit(c *Ctx) (any, string, error) {
 		res["url"] = pageURL(cfg.Port)
 		res["summarizer"] = cfg.SummarizerCmd
 		text += fmt.Sprintf("\nReports: %s   First report: daybook build\n", pageURL(cfg.Port))
+		if next := serverNextSteps(cfg, runtime.GOOS); next != "" {
+			res["next"] = next
+			text += "\n" + next
+		}
 	}
 	for _, w := range warnings {
 		text += "warning: " + w + "\n"
@@ -501,27 +520,6 @@ func cmdDoctor(c *Ctx) (any, string, error) {
 	return res, renderChecks(checks), nil
 }
 
-func cmdTodo(c *Ctx) (any, string, error) {
-	cfg := loadConfig()
-	text := strings.TrimSpace(c.Arg(0))
-	if text == "" {
-		return nil, "", usageErr("", "the to-do is empty.")
-	}
-	if cfg.Role == "hub" {
-		res, err := addTodo(cfg, text)
-		if err != nil {
-			return nil, "", err
-		}
-		return res, fmt.Sprintf("Filed in %v.", res["where"]), nil
-	}
-	t := Todo{ID: newID(), Time: time.Now(), Text: text}
-	if err := appendJSONL(todosPath(), t); err != nil {
-		return nil, "", err
-	}
-	return map[string]any{"ok": true, "where": "queue", "id": t.ID, "detail": "the hub files it on its next pull"},
-		"Queued. The hub files it on its next pull.", nil
-}
-
 func cmdNote(c *Ctx) (any, string, error) {
 	text := strings.TrimSpace(c.Arg(0))
 	if text == "" {
@@ -542,6 +540,24 @@ func cmdNote(c *Ctx) (any, string, error) {
 	if err := appendJSONL(notesPath(), n); err != nil {
 		return nil, "", err
 	}
+	// On a machine that joined a hub a note travels in the machine's record
+	// of the day. That is sent now, so that the note is on the hub at once;
+	// with the hub out of reach it goes with the next push, as before.
+	if cfg := loadConfig(); cfg.joined() {
+		day, _ := time.ParseInLocation(dateFmt, date, time.Local)
+		back := int(time.Since(day).Hours()/24) + 1
+		sent := false
+		if back <= 60 {
+			_, err := pushOnce(cfg, max(back, 1))
+			sent = err == nil
+		}
+		if !sent {
+			return map[string]any{"ok": true, "id": n.ID, "date": date, "sent": false, "detail": "the hub was not reached; it goes with the next push"},
+				"Noted for " + date + ". The hub was not reached just now; it goes with the next push.", nil
+		}
+		return map[string]any{"ok": true, "id": n.ID, "date": date, "sent": true, "detail": "it is on the hub, and reaches the report when that is next written"},
+			"Noted for " + date + ", and sent to the hub. It reaches the report when that is next written.", nil
+	}
 	return map[string]any{"ok": true, "id": n.ID, "date": date, "detail": "it reaches the report at the next build or scheduled run"},
 		"Noted for " + date + ". It reaches the report at the next build.", nil
 }
@@ -552,6 +568,8 @@ func dayInfo(cfg Config, date string) map[string]any {
 	if raw, err := os.ReadFile(reportPath(date)); err == nil {
 		info["exists"] = true
 		info["report"] = string(raw)
+		info["title"] = reportTitle(string(raw))
+		info["titleGiven"] = givenTitle(string(raw)) != ""
 		if meta, ok := readBuildMeta(date); ok {
 			info["builtAt"] = meta.BuiltAt
 			info["edited"] = meta.Edited || meta.ReportHash != hashOf(raw)
@@ -578,13 +596,46 @@ func dayInfo(cfg Config, date string) map[string]any {
 	}
 	info["material"] = hosts
 	info["notes"] = dayNotes(cfg, date)
+	info["briefs"] = briefsOn(date)
 	return info
+}
+
+// onHub calls one of the hub's tools from a collector and reads its answer
+// into out. handled is false on a hub, where the command goes on by itself.
+func onHub(tool string, args, out any) (handled bool, err error) {
+	cfg := loadConfig()
+	if !cfg.joined() {
+		return false, nil
+	}
+	raw, err := hubTool(cfg, tool, args)
+	if err != nil || out == nil {
+		return true, err
+	}
+	return true, json.Unmarshal(raw, out)
 }
 
 func cmdShow(c *Ctx) (any, string, error) {
 	date, err := parseDate(c.Arg(0))
 	if err != nil {
 		return nil, "", err
+	}
+	// The reports are on the hub: a collector asks it.
+	var day struct {
+		Has    bool   `json:"has_report"`
+		Report string `json:"report_md"`
+		Title  string `json:"title"`
+		Notes  any    `json:"notes"`
+		URL    string `json:"url"`
+	}
+	if handled, err := onHub("get_day", map[string]any{"date": date}, &day); handled {
+		if err != nil {
+			return nil, "", err
+		}
+		info := map[string]any{"date": date, "exists": day.Has, "report": day.Report, "title": day.Title, "notes": day.Notes, "url": day.URL}
+		if !day.Has && !c.JSON {
+			return nil, "", fail("it is written on the hub: "+day.URL, "there is no report for %s yet.", date)
+		}
+		return info, day.Report, nil
 	}
 	info := dayInfo(loadConfig(), date)
 	if info["exists"] != true {
@@ -601,25 +652,29 @@ func cmdDays(c *Ctx) (any, string, error) {
 	if v := c.Str("limit"); v != "" {
 		fmt.Sscan(v, &limit)
 	}
-	type day struct {
-		Date   string `json:"date"`
-		Report bool   `json:"report"`
+	var res struct {
+		Days []map[string]any `json:"days"`
 	}
-	var out []day
+	if handled, err := onHub("list_days", map[string]any{"limit": limit}, &res); err != nil {
+		return nil, "", err
+	} else if !handled {
+		res.Days = dayList(limit)
+	}
 	var b strings.Builder
-	for _, d := range listDays() {
-		if len(out) >= limit {
-			break
-		}
-		has := fileExists(reportPath(d))
-		out = append(out, day{Date: d, Report: has})
+	for _, d := range res.Days {
 		mark := "report"
-		if !has {
+		if d["report"] != true {
 			mark = "material only"
 		}
-		fmt.Fprintf(&b, "%s  %s\n", d, mark)
+		if t, _ := d["title"].(string); t != "" {
+			mark = t
+		}
+		fmt.Fprintf(&b, "%v  %s\n", d["date"], mark)
 	}
-	return map[string]any{"days": out}, b.String(), nil
+	if res.Days == nil {
+		res.Days = []map[string]any{}
+	}
+	return map[string]any{"days": res.Days}, b.String(), nil
 }
 
 func cmdEdit(c *Ctx) (any, string, error) {
@@ -628,19 +683,21 @@ func cmdEdit(c *Ctx) (any, string, error) {
 		return nil, "", err
 	}
 	modes := 0
-	for _, m := range []string{"file", "append", "find"} {
+	for _, m := range []string{"file", "append", "find", "title"} {
 		if c.Has(m) {
 			modes++
 		}
 	}
 	if modes != 1 || c.Has("find") != c.Has("replace") {
-		return nil, "", usageErr("see `daybook edit --help`", "give exactly one of --file, --append, or --find together with --replace.")
+		return nil, "", usageErr("see `daybook edit --help`", "give exactly one of --file, --append, --title, or --find together with --replace.")
 	}
-	old, _ := os.ReadFile(reportPath(date))
-	body := string(old)
 	// Shells pass "\n" literally; turn it into a line break so one-line commands can carry Markdown.
-	unescape := func(s string) string { return strings.ReplaceAll(s, `\n`, "\n") }
+	unescape := func(s string) *string { s = strings.ReplaceAll(s, `\n`, "\n"); return &s }
+	var e reportEdit
 	switch {
+	case c.Has("title"):
+		t := c.Str("title")
+		e.Title = &t
 	case c.Has("file"):
 		var raw []byte
 		if c.Str("file") == "-" {
@@ -651,29 +708,34 @@ func cmdEdit(c *Ctx) (any, string, error) {
 		if err != nil {
 			return nil, "", fail("", "cannot read the new report: %v", err)
 		}
-		if strings.TrimSpace(string(raw)) == "" {
-			return nil, "", fail("", "the new report is empty; nothing was changed.")
-		}
-		body = string(raw)
+		text := string(raw)
+		e.Text = &text
 	case c.Has("append"):
-		if body == "" {
-			d, _ := time.ParseInLocation(dateFmt, date, time.Local)
-			body = fmt.Sprintf("# %s %s\n", date, d.Weekday())
-		}
-		body = strings.TrimRight(body, "\n") + "\n\n" + strings.TrimSpace(unescape(c.Str("append"))) + "\n"
+		e.Append = unescape(c.Str("append"))
 	default:
-		find := unescape(c.Str("find"))
-		if n := strings.Count(body, find); n != 1 {
-			return nil, "", fail("run `daybook show "+date+"` and copy the exact text, with more of it if it occurs more than once",
-				"--find matched %d places in the report; it has to match exactly one.", n)
+		e.Find, e.Replace = unescape(c.Str("find")), unescape(c.Str("replace"))
+	}
+	// On a collector the report is the hub's, and is changed there.
+	var saved struct {
+		Title string `json:"title"`
+		URL   string `json:"url"`
+	}
+	args := map[string]any{"date": date}
+	raw, _ := json.Marshal(e)
+	_ = json.Unmarshal(raw, &args)
+	args["date"] = date
+	if handled, err := onHub("update_report", args, &saved); handled {
+		if err != nil {
+			return nil, "", err
 		}
-		body = strings.Replace(body, find, unescape(c.Str("replace")), 1)
+		return map[string]any{"ok": true, "date": date, "title": saved.Title, "url": saved.URL}, "Saved on the hub: " + saved.URL, nil
 	}
-	if !strings.HasSuffix(body, "\n") {
-		body += "\n"
-	}
-	if err := saveTracked(reportPath(date), body, cliAuthor(), "edited", ""); err != nil {
+	if err := editReport(date, e, cliAuthor()); err != nil {
 		return nil, "", err
+	}
+	if e.Title != nil {
+		title := dayTitle(date)
+		return map[string]any{"ok": true, "date": date, "title": title}, date + "  " + title, nil
 	}
 	return map[string]any{"ok": true, "date": date, "path": reportPath(date)}, "Saved " + reportPath(date), nil
 }
@@ -708,7 +770,7 @@ func rangeOf(c *Ctx) ([]string, error) {
 
 func requireHub(cfg Config) error {
 	if cfg.Role != "hub" {
-		return fail("reports are written on the hub; here use `daybook note` and `daybook todo`", "this machine is a collector.")
+		return fail("reports are written on the hub; here use `daybook note`", "this machine is a collector.")
 	}
 	return nil
 }
@@ -849,7 +911,8 @@ func cmdExport(c *Ctx) (any, string, error) {
 	}
 	cfg.Role = "collector" // export never reads the hub-only sources
 	b := gatherLocal(cfg, from, to)
-	// To-dos older than two months were imported long ago or never will be.
+	// To-dos queued here by a version that still had `daybook todo`; the hub
+	// keeps them as notes. Older than two months, they went long ago.
 	cutoff := time.Now().AddDate(0, -2, 0)
 	var todos []Todo
 	for _, t := range b.Todos {
@@ -943,13 +1006,18 @@ func cmdConfigChange(c *Ctx, op string) (any, string, error) {
 		return nil, "", err
 	}
 	note := ""
-	// The run carries the times and the server the port, so they are re-registered.
+	// The run carries the times, and the server the port and the address it
+	// listens on, so they are re-registered.
 	done, err := refreshSchedule(cfg, key)
-	if key == "port" && cfg.Role == "hub" && scheduleInstalled() {
+	restarted := false
+	if (key == "port" || key == "listen" || key == "bind") && cfg.Role == "hub" && scheduleInstalled() {
 		done, err = true, installSchedule(cfg)
+		restarted = key != "port"
 	}
 	if err != nil {
 		note = " (schedule not updated: " + err.Error() + ")"
+	} else if restarted {
+		note = " (the page was started again to listen there)"
 	} else if done {
 		note = " (schedule updated)"
 	}
@@ -1005,7 +1073,19 @@ func cmdInstructions(c *Ctx) (any, string, error) {
 }
 
 func cmdProjectList(c *Ctx) (any, string, error) {
-	projects := listProjects(loadConfig())
+	// The projects are made from the reports, which are on the hub.
+	var res struct {
+		Projects []ProjectSummary `json:"projects"`
+	}
+	if handled, err := onHub("list_projects", nil, &res); err != nil {
+		return nil, "", err
+	} else if !handled {
+		res.Projects = listProjects(loadConfig())
+	}
+	projects := res.Projects
+	if projects == nil {
+		projects = []ProjectSummary{}
+	}
 	var b strings.Builder
 	for _, p := range projects {
 		mark := ""
@@ -1021,16 +1101,17 @@ func cmdProjectList(c *Ctx) (any, string, error) {
 }
 
 func cmdProjectShow(c *Ctx) (any, string, error) {
-	d, ok := projectDetail(loadConfig(), c.Arg(0))
-	if !ok {
-		return nil, "", noProject(c.Arg(0))
-	}
 	limit := 30
 	if v := c.Str("days"); v != "" {
 		fmt.Sscan(v, &limit)
 	}
-	if limit > 0 && len(d.Timeline) > limit {
-		d.Timeline = d.Timeline[:limit]
+	var d ProjectDetail
+	if handled, err := onHub("get_project", map[string]any{"name": c.Arg(0), "days": limit}, &d); err != nil {
+		return nil, "", err
+	} else if !handled {
+		if d, err = projectView(loadConfig(), c.Arg(0), limit); err != nil {
+			return nil, "", err
+		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n%d days, %s → %s, %d prompts, %d commits\n", d.Name, d.Days, d.First, d.Last, d.Prompts, d.Commits)
@@ -1058,9 +1139,29 @@ func cmdProjectShow(c *Ctx) (any, string, error) {
 func cmdProjectRoadmap(c *Ctx) (any, string, error) {
 	cfg := loadConfig()
 	name := c.Arg(0)
-	d, ok := projectDetail(cfg, name)
-	if !ok {
-		return nil, "", noProject(name)
+	var d ProjectDetail
+	if cfg.joined() {
+		// The roadmap is kept on the hub, with the reports it is drawn from.
+		if _, err := onHub("get_project", map[string]any{"name": name, "days": 1}, &d); err != nil {
+			return nil, "", err
+		}
+	} else {
+		var ok bool
+		if d, ok = projectDetail(cfg, name); !ok {
+			return nil, "", noProject(name)
+		}
+	}
+	// save puts a roadmap in place, here or on the hub.
+	save := func(text, by, action string) error {
+		if cfg.joined() {
+			args := map[string]any{"name": name, "roadmap_md": text}
+			if strings.TrimSpace(text) == "" {
+				args = map[string]any{"name": name, "clear": true}
+			}
+			_, err := onHub("write_roadmap", args, nil)
+			return err
+		}
+		return saveRoadmap(cfg, name, text, by, action)
 	}
 	modes := 0
 	for _, m := range []string{"file", "draft", "clear"} {
@@ -1075,7 +1176,7 @@ func cmdProjectRoadmap(c *Ctx) (any, string, error) {
 	text := d.Roadmap
 	switch {
 	case c.Has("clear"):
-		if err := saveRoadmap(cfg, name, "", cliAuthor(), "cleared"); err != nil {
+		if err := save("", cliAuthor(), "cleared"); err != nil {
 			return nil, "", err
 		}
 		text, res["saved"] = "", true
@@ -1093,13 +1194,21 @@ func cmdProjectRoadmap(c *Ctx) (any, string, error) {
 		if strings.TrimSpace(string(raw)) == "" {
 			return nil, "", usageErr("use --clear to remove it", "the roadmap is empty.")
 		}
-		if err := saveRoadmap(cfg, name, string(raw), cliAuthor(), "edited"); err != nil {
+		if err := save(string(raw), cliAuthor(), "edited"); err != nil {
 			return nil, "", err
 		}
 		text, res["saved"] = string(raw), true
 	case c.Has("draft"):
-		if err := requireHub(cfg); err != nil {
-			return nil, "", err
+		if cfg.joined() {
+			// The hub's own model drafts it, from the history it holds.
+			var out struct {
+				Text string `json:"roadmap_md"`
+			}
+			if _, err := onHub("draft_roadmap", map[string]any{"name": name, "save": c.Has("save")}, &out); err != nil {
+				return nil, "", err
+			}
+			text, res["saved"] = out.Text, c.Has("save")
+			break
 		}
 		draft, err := draftRoadmap(cfg, name)
 		if err != nil {
@@ -1123,7 +1232,18 @@ func cmdProjectRoadmap(c *Ctx) (any, string, error) {
 }
 
 func cmdSummaryList(c *Ctx) (any, string, error) {
-	periods := listPeriods()
+	var res struct {
+		Periods []PeriodInfo `json:"periods"`
+	}
+	if handled, err := onHub("list_summaries", nil, &res); err != nil {
+		return nil, "", err
+	} else if !handled {
+		res.Periods = listPeriods()
+	}
+	periods := res.Periods
+	if periods == nil {
+		periods = []PeriodInfo{}
+	}
 	var b strings.Builder
 	for _, p := range periods {
 		state := "not written"
@@ -1139,23 +1259,37 @@ func cmdSummaryList(c *Ctx) (any, string, error) {
 }
 
 func cmdSummaryShow(c *Ctx) (any, string, error) {
-	p, err := parsePeriod(c.Arg(0))
-	if err != nil {
+	var v summaryView
+	if handled, err := onHub("get_summary", map[string]any{"period": c.Arg(0)}, &v); err != nil {
 		return nil, "", err
+	} else if !handled {
+		if v, err = readSummary(c.Arg(0)); err != nil {
+			return nil, "", err
+		}
 	}
-	raw, rerr := os.ReadFile(summaryPath(p.Name))
-	res := map[string]any{"period": p, "exists": rerr == nil, "summary": string(raw), "reports": len(p.reportDays())}
-	if rerr != nil {
+	p := v.Period
+	res := map[string]any{"period": p, "exists": v.Exists, "summary": v.Text, "reports": v.Reports}
+	if !v.Exists {
 		if c.JSON {
 			return res, "", nil
 		}
 		return nil, "", fail("daybook summary build "+p.Name, "there is no summary for %s yet.", p.Name)
 	}
-	return res, string(raw), nil
+	return res, v.Text, nil
 }
 
 func cmdSummaryBuild(c *Ctx) (any, string, error) {
 	cfg := loadConfig()
+	// The reports and the model that reads them are on the hub.
+	var out struct {
+		Period string `json:"period"`
+		Text   string `json:"summary_md"`
+	}
+	if handled, err := onHub("generate_summary", map[string]any{"period": c.Arg(0), "force": c.Has("force")}, &out); err != nil {
+		return nil, "", err
+	} else if handled {
+		return map[string]any{"ok": true, "period": out.Period, "summary": out.Text}, out.Text, nil
+	}
 	if err := requireHub(cfg); err != nil {
 		return nil, "", err
 	}
@@ -1187,10 +1321,12 @@ func cmdSummaryEdit(c *Ctx) (any, string, error) {
 	if err != nil {
 		return nil, "", fail("", "cannot read the new text: %v", err)
 	}
-	if strings.TrimSpace(string(raw)) == "" {
-		return nil, "", usageErr("", "the new text is empty; nothing was changed.")
+	if handled, err := onHub("write_summary", map[string]any{"period": p.Name, "summary_md": string(raw)}, nil); err != nil {
+		return nil, "", err
+	} else if handled {
+		return map[string]any{"ok": true, "period": p.Name}, "Saved the review of " + p.Name + " on the hub.", nil
 	}
-	if err := saveTracked(summaryPath(p.Name), strings.TrimRight(string(raw), "\n")+"\n", cliAuthor(), "edited", ""); err != nil {
+	if _, err := writeSummary(p.Name, string(raw), cliAuthor()); err != nil {
 		return nil, "", err
 	}
 	return map[string]any{"ok": true, "period": p.Name, "path": summaryPath(p.Name)}, "Saved " + summaryPath(p.Name), nil

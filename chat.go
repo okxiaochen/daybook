@@ -18,22 +18,26 @@ import (
 
 // The page's chat box hands a message to the user's own AI command line.
 // It may look at files under the home folder (read-only, secrets excluded),
-// and change things only through two commands: `daybook` and, when it is
-// installed, `cadence`. Both describe themselves through `schema`, so the
-// agent needs no instructions beyond being told they exist.
+// and change things only through one command: `daybook`. It describes itself
+// through `schema`, so the agent needs no instructions beyond being told it
+// exists.
 
 // defaultChatCmd runs Claude Code headless. It can read, list and search
-// the home folder, except keys and credentials, and run only daybook,
-// cadence and ls. It cannot write files or reach the network. Without
+// the home folder, except keys and credentials, and run only daybook and
+// ls. It cannot write files or reach the network. Without
 // showThinkingSummaries Claude Code streams thinking blocks with no text.
 const defaultChatCmd = `claude -p --model {model} --effort {effort} --tools Bash Read Glob Grep --add-dir ~ ` +
-	`--allowedTools "Bash(daybook *)" "Bash(cadence *)" "Bash(ls *)" Read Glob Grep ` +
+	`--allowedTools "Bash(daybook *)" "Bash(ls *)" Read Glob Grep ` +
 	`--disallowedTools "Read(~/.ssh/**)" "Read(~/.aws/**)" "Read(~/.gnupg/**)" "Read(~/.config/gh/**)" "Read(~/.netrc)" "Read(~/.docker/config.json)" "Read(~/.kube/**)" "Read(~/.config/daybook/**)" "Read(~/Library/Keychains/**)" "Read(**/.env*)" "Read(**/*.pem)" "Read(**/*.key)" ` +
 	`--settings '{"showThinkingSummaries":true}' --output-format stream-json --verbose`
 
 // oldChatCmds are earlier defaults; a config still holding one gets the
 // current default, since the user never chose it.
 var oldChatCmds = []string{
+	`claude -p --model {model} --effort {effort} --tools Bash Read Glob Grep --add-dir ~ ` +
+		`--allowedTools "Bash(daybook *)" "Bash(cadence *)" "Bash(ls *)" Read Glob Grep ` +
+		`--disallowedTools "Read(~/.ssh/**)" "Read(~/.aws/**)" "Read(~/.gnupg/**)" "Read(~/.config/gh/**)" "Read(~/.netrc)" "Read(~/.docker/config.json)" "Read(~/.kube/**)" "Read(~/.config/daybook/**)" "Read(~/Library/Keychains/**)" "Read(**/.env*)" "Read(**/*.pem)" "Read(**/*.key)" ` +
+		`--settings '{"showThinkingSummaries":true}' --output-format stream-json --verbose`,
 	`claude -p --model {model} --effort {effort} --tools Bash Read Glob Grep --add-dir ~ ` +
 		`--allowedTools "Bash(daybook *)" "Bash(cadence *)" "Bash(ls *)" Read Glob Grep ` +
 		`--disallowedTools "Read(~/.ssh/**)" "Read(~/.aws/**)" "Read(~/.gnupg/**)" "Read(~/.config/gh/**)" "Read(~/.netrc)" "Read(~/.docker/config.json)" "Read(~/.kube/**)" "Read(~/.config/daybook/**)" "Read(~/Library/Keychains/**)" "Read(**/.env*)" "Read(**/*.pem)" "Read(**/*.key)" ` +
@@ -128,11 +132,8 @@ func chatPreamble(cfg Config, viewing string) string {
 You can look at the user's files: read, list (` + "`ls`" + `) and search anything under their home folder, read-only. Keys and credentials are blocked; do not try to get around that. Use this to answer questions about their folders and projects, or to find a path before changing a setting.
 
 You change things only by running commands:
-- ` + "`daybook`" + ` — reports, notes for a day, to-dos, settings, diagnosis. Run ` + "`daybook schema`" + ` once to learn every command before your first action.
+- ` + "`daybook`" + ` — reports, notes for a day, settings, diagnosis. Run ` + "`daybook schema`" + ` once to learn every command before your first action.
 `)
-	if cadenceBin(cfg) != "" && !cfg.disabled("cadence") {
-		b.WriteString("- `cadence` — the user's task manager: add, list, edit, schedule and complete tasks. Run `cadence schema` once before your first action with it.\n")
-	}
 	b.WriteString(`
 Rules:
 - Reply in the language the user writes in, briefly. After changing something, say in one line what changed.
@@ -148,6 +149,11 @@ Rules:
 - Where the material comes from: ` + "`daybook source list`" + `. Another tool (merge requests, tickets, documents) is added with a script of the user's: ` + "`daybook source add --help`" + ` has the format; adding it or trying a new one is proposed, as below.
 - A project is a git repository (all its worktrees count as one). A wrong name: ` + "`daybook project rename <name> <new>`" + ` (an existing name merges); tests or scratch repos: ` + "`daybook project hide <name>`" + ` (` + "`--undo`" + ` brings it back).
 - To find when something happened, or what was done about it: ` + "`daybook search <words>`" + ` lists the days whose report mentions them, then ` + "`daybook show <date>`" + `.
+- Briefs are things prepared for the user to act on away from the keyboard (a shopping list with a page to show the shop assistant, a return with its labels and deadline, travel details): ` + "`daybook brief list`" + `, ` + "`daybook brief show <id>`" + `, ` + "`daybook brief add --help`" + ` (sections, a checklist, attachments, a deadline), ` + "`daybook brief check <id> <item>`" + `, ` + "`daybook brief status <id> done|archived|active`" + `. After filing one, give its link as a Markdown link. Other agents file briefs over MCP with a token; ` + "`daybook token list`" + ` and ` + "`daybook audit`" + ` show who may and what they did. Making or removing a token is the user's own step, in Settings → Agents.
+- Shared state is who is using what across the user's machines and projects (a shared sequence, a port, an environment): ` + "`daybook state list`" + `, ` + "`daybook state get <namespace>/<key>`" + `, ` + "`daybook state claim <namespace>/<key> --by <who> --note \"...\"`" + ` (it fails and names the holder when somebody has it), ` + "`daybook state release <namespace>/<key> --by <who>`" + `, ` + "`daybook state history <namespace>/<key>`" + `. Never let go of somebody else's claim unless the user says so.
+- Numbers from the user's dashboards: ` + "`daybook metric list`" + ` and ` + "`daybook metric series <metric> --project <name>`" + ` read what there is. To add a dashboard, find the JSON it loads its numbers from, write a recipe (` + "`daybook metric source add --help`" + ` has the format), try it with ` + "`--try`" + `, then save it. Saved by you it is switched off: show the user the numbers it read and say it waits for them under Boards → Sources. You cannot enable it. A cookie or key never goes into a recipe: name it as {env:NAME} and have the user run ` + "`daybook secret set NAME`" + ` in a terminal on the machine that reads the source. A dashboard only another machine can reach is read by that device: "runner": "<device>".
+- Boards show widgets: ` + "`daybook board list`" + `, ` + "`daybook board show <id>`" + `. To make one, read ` + "`daybook widget add --help`" + ` once, try it with ` + "`daybook widget preview '<json>'`" + ` and read the numbers it prints against what the user asked for, then ` + "`daybook widget add '<json>' --board board_home`" + ` (or a project's board, board_<name>, made with ` + "`daybook board put board_<name> '{\"title\": \"...\", \"project\": \"<name>\"}'`" + `). A chart is an ECharts option in plain JSON, never a function. "Make it a line" or "working days only" changes the same widget: ` + "`daybook widget set <id> '<json>'`" + `. The widget holds no data and keeps up by itself; give the user the link /boards afterwards.
+- Other machines send what they gather to this one: ` + "`daybook device list`" + `. To have one do something (list repositories under a folder, start reading some, collect now): ` + "`daybook job add <device> <capability> --params '<json>'`" + ` (` + "`daybook job add --help`" + ` lists what can be asked; nothing else can). The person at that machine allows it there, and it waits while the machine is off: ` + "`daybook job list`" + `. Adding a device is the user's own step, in Settings → Devices.
 - Building a report takes up to a minute per day; say so before building several days.
 - Never delete a task or rewrite a whole report without the user asking for exactly that.
 - The user wants to do everything here, without a terminal. Two things you cannot do directly, you propose, and the user approves with one click in this chat box:
@@ -304,11 +310,8 @@ func chatCtx(parent context.Context, cfg Config, message, session, viewing strin
 	// The same neutral directory the summarizer uses; sessions started here
 	// are never collected as work.
 	cmd.Dir = homeDir()
-	// The agent calls `daybook` and `cadence` by name, so both must be on PATH.
+	// The agent calls `daybook` by name, so it must be on PATH.
 	path := filepath.Dir(selfPath())
-	if c := cadenceBin(cfg); c != "" {
-		path += string(os.PathListSeparator) + filepath.Dir(c)
-	}
 	env := modelEnv(cfg)
 	cmd.Env = append(env,
 		"PATH="+path+string(os.PathListSeparator)+envValue(env, "PATH"),

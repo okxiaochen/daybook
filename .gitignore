@@ -2,3 +2,4 @@
 /dist/
 /menubar/.build/
 /build/
+deploy/.fly.generated.toml

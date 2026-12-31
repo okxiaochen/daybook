@@ -1,0 +1,15 @@
+# HTTPS in front of a Daybook hub on the same machine. Caddy gets and renews
+# the certificate by itself; the name must point at this server.
+#
+#   daybook config set bind 127.0.0.1
+#   daybook config set public_url https://daybook.example.com
+#   daybook config set listen public
+#
+# See docs/self-hosting.md.
+daybook.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:7788 {
+		# Waiting for a collector's job is one request held open for 25 seconds.
+		flush_interval -1
+	}
+}

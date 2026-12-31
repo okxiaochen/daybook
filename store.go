@@ -5,9 +5,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"os"
+	"os/user"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -17,8 +20,8 @@ import (
 //
 //	config.json
 //	notes.jsonl                    notes written on this machine
-//	todos.jsonl                    to-dos waiting for a hub to import them
-//	state.json                     which remote to-dos were already imported
+//	todos.jsonl                    to-dos queued by a version before 0.1.26; a hub keeps them as notes
+//	state.json                     when each remote was pulled, and which of those to-dos were kept
 //	days/<date>/records/<host>.json   what each machine did that day
 //	days/<date>/report.md             the report
 //	days/<date>/build.json            what the report was built from
@@ -86,6 +89,9 @@ type Note struct {
 	Time time.Time `json:"t"`
 	Date string    `json:"date,omitempty"` // set when the note is filed under a day other than the one it was written on
 	Text string    `json:"text"`
+	// Photos and files that belong to the note. They stay on the machine
+	// the note was written on.
+	Files []AttachmentRef `json:"files,omitempty"`
 }
 
 type Todo struct {
@@ -356,4 +362,73 @@ func lockFile(name string) (release func(), err error) {
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// ---- whose files these are ----
+//
+// Daybook runs as one account. A file left in its folder by another (a
+// command run with sudo, or as root in a container) is one the page can read
+// but no longer add to, and nothing says so: the audit log just stops.
+
+// ownerOf is the account a path belongs to.
+func ownerOf(path string) (int, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return int(st.Uid), true
+}
+
+// accountName is an account's name, or its number when it has none here.
+func accountName(uid int) string {
+	id := strconv.Itoa(uid)
+	if u, err := user.LookupId(id); err == nil && u.Username != "" {
+		return u.Username
+	}
+	return id
+}
+
+// rootInAnothersFolder refuses root in a folder that is somebody's: what it
+// wrote there would be root's. Root in root's own folder is left alone.
+func rootInAnothersFolder(euid int, dir string) error {
+	if euid != 0 {
+		return nil
+	}
+	uid, ok := ownerOf(dir)
+	if !ok || uid == 0 {
+		return nil
+	}
+	name := accountName(uid)
+	return fail("run it as "+name+": `sudo -u "+name+" daybook …`, or `docker exec -u "+name+" …` in a container",
+		"%s belongs to %s and this is root: what a command wrote there as root, the page could not add to afterwards.", dir, name)
+}
+
+// strangersIn lists what under dir belongs to an account other than uid, at
+// most max of them, as paths inside dir.
+func strangersIn(dir string, uid, max int) []string {
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		if st, ok := info.Sys().(*syscall.Stat_t); ok && int(st.Uid) != uid {
+			if rel, err := filepath.Rel(dir, p); err == nil {
+				p = rel
+			}
+			out = append(out, p)
+			if len(out) >= max {
+				return filepath.SkipAll
+			}
+		}
+		return nil
+	})
+	return out
 }

@@ -293,6 +293,11 @@ func assetName(in install, version string) string {
 	if in.Kind == "app" {
 		return "Daybook-" + version + "-macOS.zip"
 	}
+	if runtime.GOOS != "darwin" {
+		// A machine installed by itself: a hub on a server, or a collector
+		// that joined one.
+		return "daybook-" + version + "-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
+	}
 	return "daybook-" + version + "-macos-" + runtime.GOARCH + ".tar.gz"
 }
 
@@ -335,52 +340,108 @@ var postInstall = func(in install, bin string) {
 	}
 }
 
-// applyUpdate downloads, verifies and installs the newest release.
+// applyUpdate downloads, verifies and installs the newest release, and starts
+// again what was running the old one.
 func applyUpdate(cfg Config) (map[string]any, error) {
+	res, done, err := installNewest(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if done != nil {
+		postInstall(done.in, done.bin)
+	}
+	return res, nil
+}
+
+// installed is what an update put in place: what kind of install it was, and
+// the new binary.
+type installed struct {
+	in  install
+	bin string
+}
+
+// installUpdate is applyUpdate for the collector's sender, asked by its hub.
+// It hands back restart rather than calling it: the sender is among what gets
+// restarted, and it has to tell the hub how the update went first.
+func installUpdate(cfg Config) (map[string]any, func(), error) {
+	res, done, err := installNewest(cfg)
+	if err != nil || done == nil {
+		return res, func() {}, err
+	}
+	return res, func() { restartApart(done.in, done.bin) }, nil
+}
+
+// restartApart is postInstall for a caller that the restart stops. Setting up
+// again runs in a session of its own, so that it outlives the sender it
+// replaces (the sender's launchd entry abandons its process group for the same
+// reason; under systemd it is systemd that carries the restart through).
+// A sender nothing keeps running, started by hand or as a container's command,
+// becomes the new version in place.
+var restartApart = func(in install, bin string) {
+	if in.Kind == "app" {
+		_, _ = runTool(10*time.Second, nil, "pkill", "-f", filepath.Join(in.Target, "Contents", "MacOS", "Daybook"))
+		time.Sleep(500 * time.Millisecond)
+		_, _ = runTool(20*time.Second, nil, "open", in.Target)
+	}
+	if !pusherInstalled() {
+		_, _ = runTool(2*time.Minute, nil, bin, "init", "--json")
+		_ = syscall.Exec(bin, append([]string{bin}, os.Args[1:]...), os.Environ())
+		return
+	}
+	cmd := exec.Command(bin, "init", "--json")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	_ = os.MkdirAll(filepath.Join(homeDir(), "logs"), 0o755)
+	if logf, err := os.OpenFile(filepath.Join(homeDir(), "logs", "update.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		cmd.Stdout, cmd.Stderr = logf, logf
+	}
+	_ = cmd.Start()
+}
+
+func installNewest(cfg Config) (map[string]any, *installed, error) {
 	rel, err := latestRelease(cfg)
 	if err != nil {
-		return nil, fail("check the network, or download it from the releases page", "could not reach the release feed: %v", err)
+		return nil, nil, fail("check the network, or download it from the releases page", "could not reach the release feed: %v", err)
 	}
 	if !newerThan(rel.Version, Version) {
-		return map[string]any{"ok": true, "updated": false, "version": Version, "detail": "already up to date"}, nil
+		return map[string]any{"ok": true, "updated": false, "version": Version, "detail": "already up to date"}, nil, nil
 	}
 	in := currentInstall()
 	name := assetName(in, rel.Version)
 	url, sigURL := rel.assets[name], rel.assets[name+".sig"]
 	if url == "" || sigURL == "" {
-		return nil, fail("download it by hand from "+rel.URL, "release %s has no %s with a signature for this kind of install.", rel.Version, name)
+		return nil, nil, fail("download it by hand from "+rel.URL, "release %s has no %s with a signature for this kind of install.", rel.Version, name)
 	}
 	archive, err := httpGet(url, 300<<20)
 	if err != nil {
-		return nil, fail("", "download failed: %v", err)
+		return nil, nil, fail("", "download failed: %v", err)
 	}
 	sig, err := httpGet(sigURL, 4096)
 	if err != nil {
-		return nil, fail("", "could not download the signature: %v", err)
+		return nil, nil, fail("", "could not download the signature: %v", err)
 	}
 	if !verifySignature(archive, sig) {
-		return nil, fail("do not install it; report this", "the download for %s is not signed by the Daybook release key. Nothing was changed.", rel.Version)
+		return nil, nil, fail("do not install it; report this", "the download for %s is not signed by the Daybook release key. Nothing was changed.", rel.Version)
 	}
 
 	work := filepath.Join(homeDir(), "update")
 	_ = os.RemoveAll(work)
 	if err := os.MkdirAll(work, 0o755); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	file := filepath.Join(work, name)
 	if err := os.WriteFile(file, archive, 0o644); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var fresh, newBin string
 	if in.Kind == "app" {
 		if out, err := exec.Command("ditto", "-x", "-k", file, work).CombinedOutput(); err != nil {
-			return nil, fail("", "could not unpack the update: %v: %s", err, out)
+			return nil, nil, fail("", "could not unpack the update: %v: %s", err, out)
 		}
 		fresh = filepath.Join(work, "Daybook.app")
 		newBin = filepath.Join(fresh, "Contents", "Resources", "daybook")
 	} else {
 		if out, err := exec.Command("tar", "-xzf", file, "-C", work).CombinedOutput(); err != nil {
-			return nil, fail("", "could not unpack the update: %v: %s", err, out)
+			return nil, nil, fail("", "could not unpack the update: %v: %s", err, out)
 		}
 		fresh = filepath.Join(work, strings.TrimSuffix(strings.Replace(name, "-"+rel.Version, "", 1), ".tar.gz"))
 		newBin = filepath.Join(fresh, "daybook")
@@ -388,14 +449,14 @@ func applyUpdate(cfg Config) (map[string]any, error) {
 	// The archive must contain what the release said it does.
 	got, err := exec.Command(newBin, "--version").Output()
 	if err != nil || strings.TrimSpace(string(got)) != rel.Version {
-		return nil, fail("", "the update does not contain version %s (it says %q). Nothing was changed.", rel.Version, strings.TrimSpace(string(got)))
+		return nil, nil, fail("", "the update does not contain version %s (it says %q). Nothing was changed.", rel.Version, strings.TrimSpace(string(got)))
 	}
 
 	backup := filepath.Join(homeDir(), "backup", filepath.Base(in.Target)+"-"+Version)
 	finalBin := in.Target
 	if in.Kind == "app" {
 		if err := swapDir(in.Target, fresh, backup); err != nil {
-			return nil, fail("", "%v", err)
+			return nil, nil, fail("", "%v", err)
 		}
 		finalBin = filepath.Join(in.Target, "Contents", "Resources", "daybook")
 		refreshAppIcon(in.Target)
@@ -413,17 +474,16 @@ func applyUpdate(cfg Config) (map[string]any, error) {
 			}
 		}
 		if err := swapDir(in.Target, newBin, backup); err != nil {
-			return nil, fail("", "%v", err)
+			return nil, nil, fail("", "%v", err)
 		}
 	}
 	_ = os.RemoveAll(work)
 	pruneBackups(filepath.Dir(backup), filepath.Base(in.Target))
-	postInstall(in, finalBin)
 
 	state := loadState()
 	state.Update = UpdateInfo{Current: rel.Version, Latest: rel.Version, Channel: updateChannel(cfg), CheckedAt: time.Now()}
 	_ = writeJSON(statePath(), state)
-	return map[string]any{"ok": true, "updated": true, "from": Version, "version": rel.Version, "kept": backup}, nil
+	return map[string]any{"ok": true, "updated": true, "from": Version, "version": rel.Version, "kept": backup}, &installed{in, finalBin}, nil
 }
 
 // keptBackups is how many replaced versions stay on disk; an app is 30 MB.
