@@ -450,13 +450,14 @@ func TestTheCommandLineAndTheToolsCoverTheSame(t *testing.T) {
 	same := map[string]string{
 		"note": "add_note", "show": "get_day", "days": "list_days", "edit": "update_report", "search": "search_entries",
 		"brief.list": "list_briefs", "brief.show": "get_brief", "brief.add": "create_brief", "brief.check": "complete_checklist_item",
-		"brief.status": "archive_brief", "brief.attach": "upload_attachment",
+		"brief.status": "archive_brief", "brief.attach": "upload_attachment", "brief.tag": "update_brief",
 		"journal.add": "add_journal_material", "journal.list": "list_journal", "journal.show": "get_journal_day", "journal.write": "write_journal",
 		"journal.style": "update_journal_style", "journal.sample.add": "update_journal_style", "journal.sample.rm": "update_journal_style",
 		// Over MCP the one who asks is the one who writes: an agent writes the
 		// entry itself with write_journal instead of asking the hub's model.
 		"journal.draft": "write_journal",
-		"state.list":    "list_states", "state.get": "get_state", "state.set": "set_state", "state.claim": "claim_state",
+		"journal.tag":   "set_journal_tags", "tag.list": "list_tags", "tag.show": "get_tag",
+		"state.list": "list_states", "state.get": "get_state", "state.set": "set_state", "state.claim": "claim_state",
 		"state.release": "release_state", "state.transfer": "transfer_state", "state.history": "state_history",
 		"metric.list": "list_metrics", "metric.report": "report_metric", "metric.series": "query_series", "metric.snapshot": "report_snapshot",
 		"metric.source.list": "list_sources", "metric.source.show": "describe_source", "metric.source.add": "propose_source", "metric.source.set": "propose_source",

@@ -66,6 +66,7 @@ type MaterialView struct {
 type journalMeta struct {
 	Used   []string `json:"used,omitempty"`   // the material the text was written from
 	Sample bool     `json:"sample,omitempty"` // the user holds it up as an example of their voice
+	Tags   []string `json:"tags,omitempty"`   // the entry's topics
 }
 
 type JournalEntry struct {
@@ -76,6 +77,7 @@ type JournalEntry struct {
 	Updated   time.Time `json:"updated_at,omitzero"`
 	UpdatedBy string    `json:"updated_by,omitempty"`
 	Sample    bool      `json:"sample,omitempty"`
+	Tags      []string  `json:"tags,omitempty"`
 }
 
 type JournalDay struct {
@@ -98,6 +100,7 @@ type JournalSummary struct {
 	Pending  int             `json:"pending"`
 	Files    []AttachmentRef `json:"files,omitempty"`
 	Sample   bool            `json:"sample,omitempty"`
+	Tags     []string        `json:"tags,omitempty"`
 	URL      string          `json:"url,omitempty"`
 }
 
@@ -157,15 +160,26 @@ func journalTitle(text string) string {
 	return ""
 }
 
-// journalExcerpt is the start of the entry's prose, for a list.
+var (
+	mdRuleRe  = regexp.MustCompile(`^(?:-{3,}|\*{3,}|_{3,})$`)
+	mdLeadRe  = regexp.MustCompile(`^(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?(?:\[[ xX]\]\s+)?`)
+	jLinkRe   = regexp.MustCompile(`\[([^\]]+)\]\([^)\s]+\)`)
+	mdMarksRe = strings.NewReplacer("**", "", "~~", "", "==", "", "`", "")
+)
+
+// journalExcerpt is the start of the entry's prose, for a list: its words,
+// without the marks that set them as a list, a quote, bold or a link.
 func journalExcerpt(text string, n int) string {
 	var keep []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || figureRe.MatchString(line) {
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "|") || figureRe.MatchString(line) || mdRuleRe.MatchString(line) {
 			continue
 		}
-		keep = append(keep, line)
+		line = mdMarksRe.Replace(jLinkRe.ReplaceAllString(mdLeadRe.ReplaceAllString(line, ""), "$1"))
+		if line = strings.TrimSpace(line); line != "" {
+			keep = append(keep, line)
+		}
 	}
 	return cut(strings.Join(keep, " "), n)
 }
@@ -180,7 +194,7 @@ func readJournalDay(date, base string) JournalDay {
 		d.Entry.Updated, d.Entry.UpdatedBy = hist[0].Time, hist[0].By
 	}
 	if raw, err := os.ReadFile(journalPath(date)); err == nil && strings.TrimSpace(string(raw)) != "" {
-		d.Entry.Exists, d.Entry.Text, d.Entry.Sample = true, strings.TrimSpace(string(raw)), meta.Sample
+		d.Entry.Exists, d.Entry.Text, d.Entry.Sample, d.Entry.Tags = true, strings.TrimSpace(string(raw)), meta.Sample, meta.Tags
 		d.Entry.Title = journalTitle(d.Entry.Text)
 	}
 	used := map[string]bool{}
@@ -227,7 +241,7 @@ func listJournal(from, to string, limit int, base string) []JournalSummary {
 			continue
 		}
 		s := JournalSummary{Date: date, HasEntry: d.Entry.Exists, Title: d.Entry.Title, Excerpt: journalExcerpt(d.Entry.Text, 240),
-			Version: d.Entry.Version, Updated: d.Entry.Updated, Material: len(d.Material), Pending: d.Pending, Sample: d.Entry.Sample, URL: d.URL}
+			Version: d.Entry.Version, Updated: d.Entry.Updated, Material: len(d.Material), Pending: d.Pending, Sample: d.Entry.Sample, Tags: d.Entry.Tags, URL: d.URL}
 		var jotted []string
 		for _, m := range d.Material {
 			if m.Text != "" {
@@ -403,7 +417,11 @@ type journalWrite struct {
 	IfVersion *int
 	// Used names the material the text was written from. nil stands for all
 	// there is now; an empty list leaves what is marked as it is.
-	Used   []string
+	Used []string
+	// Unused names material the text no longer draws on: it waits again.
+	Unused []string
+	// Tags are the entry's topics; nil leaves them as they are.
+	Tags   *[]string
 	By     string
 	Action string
 }
@@ -429,6 +447,12 @@ func writeJournal(date string, in journalWrite) (JournalDay, error) {
 		return JournalDay{}, err
 	}
 	defer release()
+	var tags []string
+	if in.Tags != nil {
+		if tags, err = cleanTags(*in.Tags); err != nil {
+			return JournalDay{}, err
+		}
+	}
 	cur := readJournalDay(date, "")
 	if in.IfVersion != nil && *in.IfVersion != cur.Entry.Version {
 		return JournalDay{}, stale(date, cur.Entry.Version, *in.IfVersion)
@@ -473,6 +497,12 @@ func writeJournal(date string, in journalWrite) (JournalDay, error) {
 	}
 	for _, id := range in.Used {
 		used[id] = there[id]
+	}
+	for _, id := range in.Unused {
+		delete(used, id)
+	}
+	if in.Tags != nil {
+		meta.Tags = tags
 	}
 	meta.Used = nil
 	for _, m := range cur.Material {
@@ -906,12 +936,14 @@ func journalRoutes(mux *hubMux) {
 			Text      string    `json:"text_md"`
 			IfVersion *int      `json:"if_version"`
 			Used      *[]string `json:"used_material_ids"`
+			Unused    []string  `json:"unused_material_ids"`
+			Tags      *[]string `json:"tags"`
 		}
 		if err := readBody(r, &body); err != nil {
 			sendErr(w, err)
 			return
 		}
-		in := journalWrite{Text: body.Text, IfVersion: body.IfVersion, By: actorOf(r)}
+		in := journalWrite{Text: body.Text, IfVersion: body.IfVersion, Unused: body.Unused, Tags: body.Tags, By: actorOf(r)}
 		if body.Used != nil {
 			in.Used = append([]string{}, *body.Used...)
 		}
@@ -1038,7 +1070,7 @@ func journalRoutes(mux *hubMux) {
 
 const journalInstructions = `
 
-The journal (tools named *journal*, for a token that was given the journal scope) is the user's private diary, apart from the work reports. During a day they drop in material: a line, photos, a clip. When they ask you to write a day up ("整理成今天的日记", "write up yesterday"), call get_journal_day for that day, look at its photos with get_journal_photo (you cannot watch a video: go by what they wrote next to it), and save the entry with write_journal. Write it the way the answer's "style" says: their instructions, and their earlier entries as examples of their voice. First person, their language, only what the material supports. Place a photo or a video in the text as ![a short caption](att_…) alone on a line. If an entry is already there, they may have edited it: keep their words, work the new material in, and pass the version you read as if_version. When they tell you something to remember about a day, or hand you a picture for it, add_journal_material files it for later. Nothing from the journal goes into a brief, a note or a work report unless they ask.`
+The journal (tools named *journal*, for a token that was given the journal scope) is the user's private diary, apart from the work reports. During a day they drop in material: a line, photos, a clip. When they ask you to write a day up ("整理成今天的日记", "write up yesterday"), call get_journal_day for that day, look at its photos with get_journal_photo (you cannot watch a video: go by what they wrote next to it), and save the entry with write_journal. Write it the way the answer's "style" says: their instructions, and their earlier entries as examples of their voice. First person, their language, only what the material supports. Place a photo or a video in the text as ![a short caption](att_…) alone on a line. If an entry is already there, they may have edited it: keep their words, work the new material in, and pass the version you read as if_version. When they tell you something to remember about a day, or hand you a picture for it, add_journal_material files it for later. An entry, like a brief, can carry a few topics (tags: travel, family, reading): give them to write_journal, or to set_journal_tags for an entry that is already written; read list_tags first and reuse the user's own topics, one to three per entry, and none when nothing fits. Nothing from the journal goes into a brief, a note or a work report unless they ask.`
 
 func journalTools() []mcpTool {
 	dateArg := schemaString("Any day that has begun, however long ago, as YYYY-MM-DD; the words today and yesterday are understood too. Default today.")
@@ -1185,6 +1217,7 @@ func journalTools() []mcpTool {
 				"text_md":           schemaString("The whole entry, as Markdown."),
 				"if_version":        map[string]any{"type": "integer", "description": "The entry's version as you read it. Needed when the day already has an entry."},
 				"used_material_ids": schemaList(schemaString("A material id, mat_…."), "The pieces the entry now covers. Leave out when it covers all of them."),
+				"tags":              schemaList(schemaString("A topic, e.g. travel, family, reading. Without the #."), "The entry's topics, replacing the ones it has. Leave out to keep them. Reuse the user's own topics (list_tags) before making a new one."),
 			}, "text_md"),
 			Run: func(c *mcpCall) (any, error) {
 				var in struct {
@@ -1192,6 +1225,7 @@ func journalTools() []mcpTool {
 					Text      string    `json:"text_md"`
 					IfVersion *int      `json:"if_version"`
 					Used      *[]string `json:"used_material_ids"`
+					Tags      *[]string `json:"tags"`
 				}
 				if err := c.into(&in); err != nil {
 					return nil, err
@@ -1200,7 +1234,7 @@ func journalTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				w := journalWrite{Text: in.Text, IfVersion: in.IfVersion, By: c.by}
+				w := journalWrite{Text: in.Text, IfVersion: in.IfVersion, Tags: in.Tags, By: c.by}
 				if in.Used != nil && len(*in.Used) > 0 {
 					w.Used = *in.Used
 				}
@@ -1208,7 +1242,7 @@ func journalTools() []mcpTool {
 					return nil, err
 				}
 				d := readJournalDay(date, c.base)
-				return map[string]any{"saved": true, "date": date, "version": d.Entry.Version, "pending": d.Pending, "url": d.URL}, nil
+				return map[string]any{"saved": true, "date": date, "version": d.Entry.Version, "pending": d.Pending, "tags": d.Entry.Tags, "url": d.URL}, nil
 			},
 		},
 	}
@@ -1341,9 +1375,9 @@ func (j journalStore) add(date, text string, paths []string) (Material, JournalD
 
 // write saves a day's entry as given. From a collector it says which
 // version it replaces, as everyone who is not at the hub has to.
-func (j journalStore) write(date, text string) (JournalDay, error) {
+func (j journalStore) write(date, text string, tags *[]string) (JournalDay, error) {
 	if !j.remote() {
-		return writeJournal(date, journalWrite{Text: text, By: cliAuthor()})
+		return writeJournal(date, journalWrite{Text: text, Tags: tags, By: cliAuthor()})
 	}
 	cur, err := j.day(date)
 	if err != nil {
@@ -1352,7 +1386,26 @@ func (j journalStore) write(date, text string) (JournalDay, error) {
 	var out struct {
 		Day JournalDay `json:"day"`
 	}
-	err = hubCall(j.cfg, "PUT", "/api/journal/"+date, map[string]any{"text_md": text, "if_version": cur.Entry.Version}, &out, time.Minute)
+	body := map[string]any{"text_md": text, "if_version": cur.Entry.Version}
+	if tags != nil {
+		body["tags"] = *tags
+	}
+	err = hubCall(j.cfg, "PUT", "/api/journal/"+date, body, &out, time.Minute)
+	return out.Day, err
+}
+
+// setTags changes the topics of a day's entry.
+func (j journalStore) setTags(date string, tags []string) (JournalDay, error) {
+	if !j.remote() {
+		return setJournalTags(date, tags, cliAuthor())
+	}
+	var out struct {
+		Day JournalDay `json:"day"`
+	}
+	if tags == nil {
+		tags = []string{}
+	}
+	err := hubCall(j.cfg, "PUT", "/api/journal/"+date+"/tags", map[string]any{"tags": tags}, &out, time.Minute)
 	return out.Day, err
 }
 
@@ -1465,6 +1518,9 @@ func journalCommands() []*Cmd {
 				var b strings.Builder
 				if d.Entry.Exists {
 					b.WriteString(d.Entry.Text + "\n")
+					if len(d.Entry.Tags) > 0 {
+						b.WriteString("\n#" + strings.Join(d.Entry.Tags, " #") + "\n")
+					}
 				} else {
 					b.WriteString("No entry for " + date + " yet.\n")
 				}
@@ -1493,8 +1549,9 @@ func journalCommands() []*Cmd {
 			Summary:    "Save a day's entry as given: the text, a file, or - for standard input.",
 			Discussion: "The entry is Markdown. A photo of the day is placed with a line of its own: ![caption](att_…). What was there before is kept in the entry's history.",
 			Args:       []Arg{{Name: "text", Summary: "The entry, or - to read it from standard input.", Optional: true, Rest: true}},
-			Opts:       []Opt{dateOpt, {Name: "file", Value: "path", Summary: "Read the entry from this file."}},
-			Examples:   []string{"daybook journal write --file entry.md --date 2026-12-29", "pbpaste | daybook journal write -"},
+			Opts: []Opt{dateOpt, {Name: "file", Value: "path", Summary: "Read the entry from this file."},
+				{Name: "tag", Value: "tag", Summary: "A topic of the entry. Repeat for more. Given at all, they replace the ones it has.", Repeat: true}},
+			Examples: []string{"daybook journal write --file entry.md --date 2026-12-29 --tag travel", "pbpaste | daybook journal write -"},
 			Run: func(c *Ctx) (any, string, error) {
 				date, err := journalDate(c.Str("date"))
 				if err != nil {
@@ -1504,11 +1561,52 @@ func journalCommands() []*Cmd {
 				if err != nil {
 					return nil, "", err
 				}
-				d, err := openJournal().write(date, text)
+				var tags *[]string
+				if c.Has("tag") {
+					list := c.List("tag")
+					tags = &list
+				}
+				d, err := openJournal().write(date, text, tags)
 				if err != nil {
 					return nil, "", err
 				}
 				return map[string]any{"ok": true, "day": d}, fmt.Sprintf("Saved the entry for %s (version %d).", date, d.Entry.Version), nil
+			},
+		},
+		{
+			Path:       []string{"journal", "tag"},
+			Summary:    "Show, or set, the topics of a day's entry.",
+			Discussion: "With tags, they replace the ones the entry has; with none, the ones it has are printed. `daybook tag list` shows every topic in use, `daybook tag show <tag>` what carries one." + anywhere,
+			Args:       []Arg{{Name: "tag", Summary: "A topic, with or without the #.", Optional: true, Rest: true}},
+			Opts:       []Opt{dateOpt, {Name: "clear", Summary: "Take every topic off the entry."}},
+			Examples:   []string{"daybook journal tag travel family", "daybook journal tag --date 2026-12-29 --clear"},
+			Run: func(c *Ctx) (any, string, error) {
+				date, err := journalDate(c.Str("date"))
+				if err != nil {
+					return nil, "", err
+				}
+				j := openJournal()
+				if len(c.Args) == 0 && !c.Has("clear") {
+					d, err := j.day(date)
+					if err != nil {
+						return nil, "", err
+					}
+					if len(d.Entry.Tags) == 0 {
+						return map[string]any{"date": date, "tags": []string{}}, "The entry for " + date + " has no topics.", nil
+					}
+					return map[string]any{"date": date, "tags": d.Entry.Tags}, "#" + strings.Join(d.Entry.Tags, " #"), nil
+				}
+				if len(c.Args) > 0 && c.Has("clear") {
+					return nil, "", usageErr("", "give tags, or --clear, not both.")
+				}
+				d, err := j.setTags(date, c.Args)
+				if err != nil {
+					return nil, "", err
+				}
+				if len(d.Entry.Tags) == 0 {
+					return map[string]any{"ok": true, "date": date, "tags": []string{}}, "The entry for " + date + " has no topics now.", nil
+				}
+				return map[string]any{"ok": true, "date": date, "tags": d.Entry.Tags}, "The entry for " + date + " is now #" + strings.Join(d.Entry.Tags, " #") + ".", nil
 			},
 		},
 		{

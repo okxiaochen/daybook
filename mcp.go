@@ -53,6 +53,7 @@ Writing a good brief:
 - checklist: the user's own actions, one short line each, in the order they will be done. Not a copy of the sections.
 - attachments: files the user has to open or print (labels, tickets, confirmations). Upload each with upload_attachment first, then name the ids.
 - deadline only when there is a real one; date_range for something that spans days, such as a trip.
+- tags: one to three topics to find it by. Topics are shared with the journal, and a topic's page lists the briefs and the entries that carry it: call list_tags and reuse the user's own words before making a new one.
 - Pass an idempotency_key with create_brief (any string that is unique to this request), so that a retry does not file it twice.
 
 A brief can also be something to read, keep and share: a travelogue, a plan, a guide. Then no shape is expected, and you write it the way it reads best:
@@ -200,7 +201,8 @@ func briefFields(creating bool) props {
 		"cover":       schemaString("The id of one of its pictures, to show large under the title and small in lists: for a travelogue or anything read more than acted on. An empty string removes it."),
 		"deadline":    schemaString("When it has to be done by, if there is a real deadline: a date (the end of that day) or an RFC 3339 time. An empty string removes it."),
 		"date_range":  schemaList(schemaString("YYYY-MM-DD"), "First and last day it is about, for a trip or anything that spans days."),
-		"tags":        schemaList(schemaString("A word to find it by, e.g. car, returns, travel."), "A few tags."),
+		"tags": schemaList(schemaString("A topic, e.g. car, returns, travel. Without the #."), "One to three topics to find it by. They are the same topics the journal uses, "+
+			"and each has a page that lists what carries it. Reuse the user's own topics (list_tags) before making a new one."),
 		"project":     schemaString("The project it belongs to, when it belongs to one of the user's projects."),
 		"pinned":      map[string]any{"type": "boolean", "description": "Whether it is kept on the user's home page while active. Default true."},
 		"standing":    map[string]any{"type": "boolean", "description": "True for what is kept for the long run and is never done in a few days: goals for the year, a bucket list, a reference the user comes back to. It is listed apart from what is in progress, and no deadline chases it. Default false: most briefs are for one errand."},
@@ -223,7 +225,7 @@ func briefFields(creating bool) props {
 
 // mcpTools is every tool there is; a token sees the ones its scopes cover.
 func mcpTools() []mcpTool {
-	return append(append(append(briefTools(), hubTools()...), journalTools()...), moreTools()...)
+	return append(append(append(append(briefTools(), hubTools()...), journalTools()...), tagTools()...), moreTools()...)
 }
 
 func briefTools() []mcpTool {

@@ -209,9 +209,6 @@
   button.btn:hover, a.btn:hover { border-color: var(--dim); }
   button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
   button.btn:disabled { opacity: .5; cursor: default; }
-  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-  .tabs button { border: 0; background: none; font: inherit; color: var(--dim); padding: 6px 0; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-  .tabs button.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
 
   .md h1 { display: none; }
   .md h2 { font-size: 17px; margin: 28px 0 8px; }
@@ -420,10 +417,6 @@
   #nav-boards:hover { background: var(--line); }
   #nav-boards.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   #nav-boards .dot { margin-top: 9px; }
-  #nav-journal { display: flex; justify-content: space-between; margin: -4px 12px 8px; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  #nav-journal[hidden] { display: none; }
-  #nav-journal:hover { background: var(--line); }
-  #nav-journal.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .wrap.wide { max-width: 1120px; }
   .segs .seg-gap { flex: 0 0 10px; }
   .board { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(120px, auto); gap: 12px; margin: 6px 0 10px; }
@@ -540,11 +533,89 @@
   .jgal img, .jgal video { width: 100%; aspect-ratio: 1; object-fit: cover; }
   .jused { margin: 18px 0; font-size: 14px; }
   .jused summary { color: var(--dim); cursor: pointer; font-size: 13px; }
-  .sides { margin: 2px 0 18px; }
-  .sides a.seg { text-decoration: none; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; padding: 5px 16px; }
-  .sides a.seg i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-  .jnav { display: flex; gap: 16px; font-size: 13px; margin: -6px 0 14px; }
-  .jnav a, .help a[data-jday], .jsample a { color: var(--accent); text-decoration: none; }
+  /* A day's page: the journal and the work report, each under its name.
+     Side by side where both are written and the window has the room. */
+  .side { min-width: 0; }
+  .side + .side { margin-top: 48px; }
+  .side-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
+  .side-head h2 { margin: 0; font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .side-head .meta { color: var(--dim); font-size: 12px; }
+  .side-head .meta .behind { color: var(--accent); }
+  .side-head .hist-link { margin-left: auto; }
+  .side > .bar { margin: 0 0 18px; }
+  .side > .bar .btn { font-size: 13px; padding: 5px 11px; }
+  .side .day-title { font-size: 20px; line-height: 1.35; margin: 4px 0 10px; }
+  .side .effort-line { margin: 0 0 16px; }
+  .side .addrow { margin-top: 30px; }
+  .side.start > .help { margin: 0 0 12px; }
+  .side.start .addrow { margin-top: 0; }
+  /* Which days the list shows. */
+  .list-filter { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 0 12px 10px; }
+  .list-filter[hidden] { display: none; }
+  .list-filter button { border: 1px solid var(--line); background: none; color: var(--dim); font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
+  .list-filter button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+  .list-filter select { flex: 1; min-width: 52px; max-width: 100%; font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--dim); }
+  .list-filter select.on { color: var(--accent); border-color: var(--accent); }
+  /* Topics. */
+  a.chip { text-decoration: none; }
+  .chips.tags { margin: 14px 0 0; }
+  .chip.tag:hover, .chip.tag.on { background: var(--accent-soft); color: var(--accent); }
+  .chip.tag .n { margin-left: 5px; opacity: .65; }
+  /* Writing an entry: a title, a row of tools, the text, its topics. */
+  .jed .grow { flex: 1; min-width: 0; }
+  .jed-top { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+  .jed-name { font-size: 14px; font-weight: 600; }
+  .jed-tools { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 6px 0; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .jed-tools::-webkit-scrollbar { display: none; }
+  .jed-tools .tb { flex: none; min-width: 34px; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .jed-tools .tb:hover { background: var(--panel); }
+  .jed-tools .tb.on { background: var(--accent-soft); color: var(--accent); }
+  .jed-tools .tb.txt { font-size: 12px; color: var(--dim); }
+  .jed-tools .tb svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .jed-tools .tb mark { padding: 1px 4px; }
+  .jed-tools .sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+  .jed input.jed-title { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; outline: 0; box-shadow: none; background: none; color: var(--text); font: inherit; font-size: 22px; font-weight: 700; padding: 16px 0 12px; margin: 0; }
+  .jed input.jed-title:focus { outline: 0; border-color: var(--line); }
+  .jed input.jed-title::placeholder { color: var(--dim); opacity: .55; }
+  .jed-body { position: relative; min-height: 46vh; outline: 0; padding: 0 0 28px; font-size: 16px; cursor: text; }
+  .jed-body > :first-child { margin-top: 18px; }
+  .jed-body.is-empty::before { content: attr(data-ph); position: absolute; left: 0; top: 18px; line-height: 1.8; color: var(--dim); opacity: .55; pointer-events: none; }
+  .md.jentry.jed-body p { margin: 1.2em 0; }
+  .md.jentry.jed-body > p:first-child { margin-top: 18px; }
+  .jed-body h1 { display: block; }
+  /* As wide as its photo, so that the button that takes it out sits on the photo. */
+  .jed-body figure.jfig { position: relative; width: fit-content; min-width: 200px; max-width: 100%; margin-left: auto; margin-right: auto; }
+  .jed-body figure.jfig img, .jed-body figure.jfig video { max-height: 52vh; }
+  .jed-body figure.jfig .fname { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+  .jed-body figure.jfig .x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .55); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+  .jed-body figcaption { min-height: 1.5em; outline: 0; cursor: text; }
+  .jed-body figcaption:empty::before { content: attr(data-ph); opacity: .6; }
+  /* Photos placed one after another stand side by side, as they will read. */
+  .jed-body figure.jfig:has(+ figure.jfig), .jed-body figure.jfig + figure.jfig { display: inline-block; vertical-align: top; width: calc(50% - 8px); margin: 8px 3px; }
+  .jed-body figure.jfig:has(+ figure.jfig) img, .jed-body figure.jfig + figure.jfig img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .jed-body .jraw { color: var(--dim); font-size: 13px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; margin: 12px 0; }
+  textarea.editor.jed-src { min-height: 46vh; margin-top: 14px; }
+  .jed-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 14px 0 12px; border-top: 1px solid var(--line); }
+  .jed-tags .chip { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; padding: 3px 6px 3px 11px; background: var(--accent-soft); color: var(--accent); }
+  .jed-tags .x { border: 0; background: none; color: inherit; opacity: .7; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; }
+  .jed .jed-tags input { width: 132px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 3px 12px; outline: 0; }
+  .jed .jed-tags input:focus { border-color: var(--accent); outline: 0; }
+  .jed-foot { display: flex; gap: 12px; font-size: 12px; color: var(--dim); padding: 0 0 6px; }
+  details.mat { margin: 0 0 22px; }
+  details.mat summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+  details.mat summary .chip { margin-left: 6px; }
+  details.mat pre.material { margin-top: 12px; }
+  .wrap.duo { max-width: 1380px; }
+  .day-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .day-cols > .side:first-child { padding-right: 44px; }
+  .day-cols > .side + .side { margin-top: 0; padding-left: 44px; border-left: 1px solid var(--line); }
+  @media (max-width: 1239px) {
+    .wrap.duo { max-width: 780px; }
+    .day-cols { display: block; }
+    .day-cols > .side:first-child { padding-right: 0; }
+    .day-cols > .side + .side { margin-top: 48px; padding-left: 0; border-left: 0; }
+  }
+  .help a[data-jday], .jsample a { color: var(--accent); text-decoration: none; }
   label.check { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin: 10px 0; }
   .jsample { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .jsample > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -575,12 +646,12 @@ darkQuery.addEventListener('change', () => applyAppearance());
 <aside>
   <div class="brand">Daybook<small id="host"></small></div>
   <button id="nav-home"></button>
-  <button id="nav-journal" hidden></button>
   <button id="nav-inbox" hidden></button>
   <button id="nav-boards" hidden></button>
   <div class="side-tabs"><button id="tab-days" class="on"></button><button id="tab-projects"></button><button id="tab-summaries"></button></div>
   <input id="search" type="search" autocomplete="off">
   <label class="goto" id="goto-wrap"><span id="goto-label"></span><input type="date" id="goto"></label>
+  <div class="list-filter" id="list-filter" hidden></div>
   <nav class="days" id="days"></nav>
   <button id="update-banner" hidden></button>
   <div class="side-foot">
@@ -622,11 +693,11 @@ const EN = {
   '项目主页': 'Project page', '更新记录': 'Release notes',
  '打开项目页': 'Open the project page',
  '{0} 天': '{0} days', '第 {0} 周': 'Week {0}',
- '投入': 'Time', '约 {0}': '~{0}', '会议': 'Meetings', '手动补充': 'Your notes', '{0} 个': '{0}', '{0} 条写了时长': '{0} with a duration',
+ '约 {0}': '~{0}', '会议': 'Meetings', '手动补充': 'Your notes', '{0} 个': '{0}', '{0} 条写了时长': '{0} with a duration',
   '按对话和提交的时间估算，会议按日历时长': 'estimated from when prompts and commits happened; meetings from the calendar',
   '补充时写上时长（比如"评审会 1h""调研 40 分钟"）就会算进来。': 'Write a duration in a note ("design review 1h", "research 40 min") and it is counted.',
   '投入约 {0}': '~{0} in all', '{0} 条补充未计时': '{0} notes untimed',
-  '搜索所有日报…': 'Search all reports…', '搜索': 'Search', '{0} 天提到"{1}"': '{0} days mention "{1}"', '{0} 处': '{0} matches', '没有日报提到"{0}"。': 'No report mentions "{0}".',
+  '搜索': 'Search', '{0} 天提到"{1}"': '{0} days mention "{1}"', '{0} 处': '{0} matches', 
  '分析': 'Analysis', '精力分配': 'Where the time went', '正在统计…': 'Adding it up…', '还没有可统计的活动。': 'No activity to add up yet.',
   '今年': 'This year', '全部': 'All time', '本季度': 'This quarter', '上季度': 'Last quarter', '选择季度…': 'Pick a quarter…',
   '{0}投入在项目上': '{0}, on projects', '有活动的天数': 'Active days', '重心': 'Main focus', '项目之外': 'Outside projects', '会议 {0} · 补充 {1}': 'meetings {0} · notes {1}',
@@ -656,7 +727,6 @@ const EN = {
   '已手动修改，后续只追加不覆盖': 'edited by hand; later material is appended, never overwritten', '自动生成': 'generated', '之后又有 {0} 条新素材': '{0} new since', '上一张': 'Previous photo', '下一张': 'Next photo',
   '点“更新”现在写进去；不点的话，这一天过完后会自动补上': 'Press "Update" to write them in now; otherwise they are added by themselves once the day is over',
   '点“更新”现在写进去；不点的话，下一次运行时会自动补上': 'Press "Update" to write them in now; otherwise they are added at the next run',
-  '这一天还没有采集到素材。': 'Nothing has been collected for this day.',
   '素材已采集，还没有生成日报。': 'Material is collected; the report has not been written yet.',
   '这一天还没有日报。': 'There is no report for this day yet.', '采集并生成日报': 'Collect and write the report',
   '保存': 'Save', '取消': 'Cancel', '编辑': 'Edit', '手写日报': 'Write it by hand', '更新': 'Update', '重新生成': 'Rewrite',
@@ -694,8 +764,6 @@ const EN = {
   '保存要求': 'Save requirements', '已保存，下一篇日报开始生效': 'Saved; applies from the next report', '配置项': 'Settings',
   '列表类的设置用英文逗号分隔。也可以用命令行：': 'List settings are comma-separated. The command line works too: ',
   '修改端口后需要执行 daybook init 才会生效。': 'After changing the port, run daybook init for it to take effect.',
-  '可以直接告诉我想做什么：补某天的日报、修改内容、记一笔、查看或调整设置、更新项目 roadmap。我会用 daybook 命令替你操作。':
-    'Tell me what you want: write or fix a report, note something down, change a setting, update a project roadmap. I act through the daybook command.',
   '无法连接 Daybook：': 'Cannot reach Daybook: ',
   '还没有项目。生成第一篇日报后会出现在这里。': 'No projects yet. They appear after the first report.',
   '{0} 天': '{0} days', '{0} 次对话': '{0} prompts', '活跃 {0} 天 · {1} → {2}': 'active {0} days · {1} → {2}',
@@ -741,7 +809,6 @@ const EN = {
   '访问码已重置': 'Access code reset',
   '上传失败：': 'Upload failed: ',
   '失败': 'Failed',
-  '之后的消息会用这个设置': 'Used from the next message on',
   '还没有记录。从下一次生成或修改开始记录。': 'Nothing logged yet. The log starts with the next build or edit.',
   '已恢复': 'Restored',
   '在 Finder 中显示': 'Show in Finder',
@@ -790,12 +857,10 @@ const EN = {
   '已改名为 {0}': 'Renamed to {0}',
   '不再统计 {0}？它会从项目列表、时间统计和以后的日报里消失，原始记录会保留。': 'Stop counting {0}? It leaves the project list, the time figures and future reports. Its records are kept.',
   '{0} 已不再统计。想恢复，运行 daybook project hide {0} --undo。': '{0} is no longer counted. To bring it back, run daybook project hide {0} --undo.',
-  '这一天还没有日报': 'no report for this day yet',
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
   'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.',
-  '这里还没有资料。让你的 AI 把清单、步骤或要打印的文件整理成一份资料，它就会出现在这里。': 'Nothing here yet. Ask your AI to file a list, steps or files to print as a brief, and it shows up here.',
   '没有已完成的资料。': 'No finished briefs.', '没有已归档的资料。': 'No archived briefs.',
   '截止 {0}': 'Due {0}', '已过期 {0}': 'Was due {0}', '今天截止': 'Due today', '明天截止': 'Due tomorrow',
   '来自 {0}': 'From {0}', '{0} 个附件': '{0} attached', '清单': 'Checklist', '附件': 'Files',
@@ -846,19 +911,13 @@ const EN = {
   '照片': 'Photo', '给这条笔记加照片': 'Add photos to this note',
   'Markdown。要把一张照片或一段视频放在文中某处，单独写一行 ![说明](文件编号)；没放进文中的会排在日记后面。': 'Markdown. To place a photo or a video in the text, give it a line of its own: ![caption](file id). Any that is not placed is shown after the entry.',
   '{0} 写于 {1}': 'by {0}, {1}',
-  '{0} 条新素材': '{0} new',
-  '{0} 条素材，还没整理': '{0} to write up',
   '{0} 段视频': '{0} clip(s)',
   '{0} 超过 100 MB，传不了。可以先剪短，或者换成较低的清晰度。': '{0} is over 100 MB and cannot be sent. Trim it, or export it at a lower quality.',
   '{0} 超过 25 MB，传不了。': '{0} is over 25 MB and cannot be sent.',
-  '← 全部日记': '← The journal',
-  '不再作为文风参考': 'Stop using as an example',
   '也让它读写日记（私人内容；“全部”里不包含日记，要在这里单独勾）': 'Also let it read and write the journal (private; “All” does not include it, so it is ticked here)',
   '今天的日记已经写好。': 'Today’s journal entry is written.',
   '今天的日记有 {0} 条素材还没整理。': 'Today’s journal has {0} piece(s) not written up yet.',
   '从全部素材重新写一遍？现在的文字会留在修改记录里。': 'Write it again from everything? The text as it is stays in the history.',
-  '以后写日记会参考这一篇的写法': 'Later entries will be written with this one as an example',
-  '作为文风参考': 'Use as an example of my voice',
   '例如：短一点，像跟朋友聊天；不要小标题；不要总结和感悟。': 'For example: short, the way I talk to a friend; no headings; no summing up at the end.',
   '保存写法': 'Save',
   '再记一点': 'Add to this day',
@@ -872,8 +931,7 @@ const EN = {
   '只是单向参考：日记里可以提一句当天的工作；工作日报永远不会读日记。': 'One way only: an entry may mention the day’s work; a work report never reads the journal.',
   '在日记页点“让 AI 整理”时，借设备 {0} 的模型来写，素材的文字会发到那台设备上；它看不到照片。': '“Have AI write it up” borrows the model of the device {0}: the words of the day are sent to that machine. It cannot see photos.',
   '在日记页点“让 AI 整理”时，由这个 Daybook 自己的模型来写；它看不到照片，只按你写的字和文件名来写。': '“Have AI write it up” uses this Daybook’s own model. It cannot see photos: it goes by your words and the file names.',
-  '工作日报': 'Work report', '这一天有工作日报': 'This day has a work report', '这一天有日记': 'This day has a journal entry', '{0} 条素材还没整理': '{0} not written up yet',
-  '已不再作为参考': 'No longer an example',
+  '工作日报': 'Work report', 
   '已保存，从下一篇日记开始生效': 'Saved. It applies from the next entry.',
   '已删除': 'Removed',
   '已加为文风参考': 'Added as an example',
@@ -884,7 +942,6 @@ const EN = {
   '把新素材整理进去': 'Work the new pieces in',
   '文件还在上传，稍等一下': 'A file is still being sent. One moment.',
   '文风参考': 'an example of my voice',
-  '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。也可以在某一天的日记上点“作为文风参考”。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}. An entry here can be marked as one too.',
   '日记': 'Journal',
   '日记写好了，可以直接改': 'The entry is written. It is yours to edit.',
   '日记是私人的，和工作日报分开存放：访客链接和没有“日记”权限的令牌都读不到；你自己的电脑接入后默认可以读写，在上面“设备”里可以逐台关掉。白天随手记素材，之后整理成那天的日记。': 'The journal is private and kept apart from the work reports: a guest link and a token without the journal cannot read it; a computer of yours that joined can, unless you turn that off for it under Devices above. Drop things in through the day; write them up as that day’s entry later.',
@@ -894,14 +951,12 @@ const EN = {
   '正在整理，可能需要一分钟…': 'Writing it up. This can take a minute…',
   '照片 / 视频': 'Photo / video',
   '用自己的话写你希望日记怎么写：长短、语气、要不要标题。留空时：第一人称，几段平实的文字，不加小标题、列表和结尾的总结。': 'Say in your own words how you want entries written: length, tone, with or without a title. Left empty: a few plain paragraphs in the first person, without headings, lists or a summing up.',
-  '私人的，和工作日报分开存放': 'private, kept apart from the work reports',
   '笔记': 'Notes',
   '素材有了，还没有整理成日记。': 'There is material, and no entry yet.',
   '素材（{0}）': 'Material ({0})',
   '自己写': 'Write it myself',
   '让 AI 整理成日记': 'Have AI write it up',
   '记下': 'Add',
-  '记到哪一天': 'Which day',
   '记到日记': 'Journal',
   '备注': 'Label',
   '备注（可选）：发给谁、用在哪，只有你看得到': 'Label (optional): who it is for, where it goes. Only you see it',
@@ -939,7 +994,6 @@ const EN = {
   '记点什么：一句话，几张照片，一段视频…': 'A line, a few photos, a clip…',
   '还没整理的 {0} 条素材，这次也写进去了': 'The {0} waiting piece(s) are in this text too',
   '还没整理进去的素材（{0}）': 'Not in the entry yet ({0})',
-  '还没有日记。白天随手记一句、放几张照片，晚上或者过几天再整理成那天的日记。': 'No journal yet. Drop in a line or a few photos during the day; write them up as that day’s entry tonight, or days later.',
   '这一天还没有日记。先在下面记点什么。': 'Nothing for this day yet. Add something below.',
   '这个 Daybook 没有接模型，日记由你自己的 AI 来写：给它一个带“日记”权限的令牌，它能看照片。': 'This Daybook has no model: entries are written by an AI of your own that was given the journal. It can look at the photos.',
   '连接断了': 'the connection dropped',
@@ -1036,6 +1090,16 @@ const EN = {
   '全部内容和日记': 'Everything, and the journal', '全部内容，不含日记': 'Everything but the journal', '只发送，不读不写': 'Sends only, reads and writes nothing',
   '它的命令行可以操作': 'Its command line may use', '已更改，{0} 下一次连上就按这个来': 'Changed; it holds for {0} from its next request',
   '现在采集': 'Collect now', '设备的名字，比如 devbox': 'A name for the device, e.g. devbox', '添加设备': 'Add device', '交给设备的操作': 'Jobs handed to devices',
+  '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}.',
+  '话题': 'Topics', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
+  '没有符合筛选的日子。': 'No days match.', '写日记': 'Write the entry', '编辑日记': 'Edit the entry', '标题（可以不写）': 'Title (optional)', '今天发生了什么…': 'What happened today…', '加粗': 'Bold', '高亮': 'Highlight',
+  '删除线': 'Strikethrough', '有序列表': 'Numbered list', '无序列表': 'Bulleted list', '引用': 'Quote', '分割线': 'Divider', '链接': 'Link', '链接地址': 'Link address',
+  '直接改 Markdown 原文': 'Edit the Markdown itself', '{0} 字': '{0} words', '写一句说明（可以不写）': 'A caption, if you like', '从文中拿掉': 'Take out of the text',
+  '先选中要高亮的文字': 'Select the words to highlight first', '（这里放着一个已经不在的文件）': '(a file that is no longer there)', '还什么都没写': 'Nothing is written yet',
+  '接着上次没保存的内容写': 'Picking up what was not saved last time', '放弃这次没保存的修改？': 'Discard what you have not saved?',
+  '这篇里有编辑器排不了的格式，用 Markdown 来改': 'This entry has formatting the editor cannot lay out; edit it as Markdown',
+  '这篇里有编辑器排不了的格式，请继续用 Markdown 改': 'This entry has formatting the editor cannot lay out; keep editing it as Markdown',
+  '照片和视频显示在你放的位置，连着放的会并排。也可以直接粘贴或拖进来。': 'Photos and videos show where you put them; ones placed one after another stand side by side. You can also paste or drop them in.',
 };
 let LANG = 'zh';
 function L(s, ...args) {
@@ -1080,7 +1144,7 @@ function toast(msg) {
 }
 
 // A small Markdown renderer: headings, nested bullets and numbered lists,
-// paragraphs, bold, inline code, links and checkboxes. Everything is escaped
+// paragraphs, bold, ==highlight==, inline code, links and checkboxes. Everything is escaped
 // first.
 // Code spans are set aside first, so that nothing inside one is read as
 // emphasis. *Emphasis* has to begin with a letter or a digit and stand apart
@@ -1093,6 +1157,7 @@ function inline(s) {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(EM, '$1<em>$2</em>')
     .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+    .replace(/==(\S(?:[^=\n]*\S)?)==/g, '<mark>$1</mark>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\u0001(\d+)\u0001/g, (_, i) => '<code>' + code[i] + '</code>');
 }
@@ -1156,10 +1221,11 @@ function markdown(src) {
 }
 
 // state.page: null (a day), 'home', 'status', 'config', 'project' or 'summary'.
-const state = { date: null, today: null, days: [], projects: [], periods: [], summary: null, side: 'days', tab: 'report', editing: false, day: null, page: null, project: null };
+const state = { date: null, today: null, days: [], projects: [], periods: [], summary: null, side: 'days', editing: false, day: null, page: null, project: null };
 
 function leaving() {
-  if ((state.editing || state.jedit) && !confirm(L('有未保存的修改，确定离开？'))) return false;
+  if ((state.editing || (state.jedit && jedDirty())) && !confirm(L('有未保存的修改，确定离开？'))) return false;
+  if (state.jedit) jedClose();
   state.editing = state.jedit = false;
   return true;
 }
@@ -1262,7 +1328,7 @@ function annotateEffort(root, e) {
   line.innerHTML = `<span title="${esc(L('按对话和提交的时间估算，会议按日历时长'))}">${L('投入约 {0}', fmtMin(e.minutes))}</span>` +
     rest.map(p => `<span title="${esc(effortDetail(p))}">${esc(effortName(p))} ${fmtMin(p.minutes)}</span>`).join('') +
     (e.untimed ? `<span class="untimed" title="${esc(L('补充时写上时长（比如"评审会 1h""调研 40 分钟"）就会算进来。'))}">${L('{0} 条补充未计时', e.untimed)}</span>` : '');
-  const anchor = root.querySelector('.chips');
+  const anchor = root.querySelector('.effort-at');
   if (anchor) anchor.after(line);
 }
 
@@ -1588,6 +1654,7 @@ async function loadHome() {
   if (state.page === 'home') renderHome();
   // What was pinned to the home board, once somebody put something on it.
   if (hasJournal()) api('GET', '/api/journal/' + home.today).then(r => { state.homeJournal = r.day; if (state.page === 'home') renderHome(); }).catch(() => {});
+  if (state.role !== 'collector') api('GET', '/api/tags').then(r => { state.homeTags = r.tags; if (state.page === 'home') renderHome(); }).catch(() => {});
   if ((state.hubCounts || {}).home) fetchBoard('board_home').then(b => { state.homeBoard = b; if (state.page === 'home') renderHome(); }).catch(() => {});
   else state.homeBoard = null;
   const e = await effort;
@@ -1666,6 +1733,7 @@ function renderHome() {
     ${capture}
     ${state.homeBoard && state.homeBoard.widgets.length ? sec(L('面板'), `<a href="/boards" data-act="open-boards">${L('全部')}</a>`) + boardHTML(state.homeBoard, false) : ''}
     ${(h.briefs || []).length ? sec(L('资料'), `<a href="/inbox" data-act="open-inbox">${L('全部')}</a>`) + areaSegs(h.briefs) + (h.briefs.some(onSide) ? `<div class="card">${h.briefs.filter(onSide).map(briefRow).join('')}</div>` : `<p class="help">${L('没有标为“{0}”的资料。', L(AREA[state.area]))}</p>`) : ''}
+    ${(state.homeTags || []).length ? sec(L('话题')) + tagCloud(state.homeTags.slice(0, 24), '') : ''}
     ${sec(L('待跟进'), c.date ? `<a href="/day/${c.date}" data-goto="${c.date}">${L('来自 {0} 的日报', c.date)}</a>` : '')}${carry}
     ${sec(L('今天'), `<a href="/day/${h.today}" data-goto="${h.today}">${h.report ? L('看今天的日报') : L('打开今天')}</a>`)}${today}
     ${h.notes.length ? `<div class="card" style="margin-top:10px">${h.notes.map(n => `<div class="it"><span class="tx">${esc(n.text)}${n.host ? ` <span class="wd">@${esc(n.host)}</span>` : ''}${photosHTML(n.files)}</span></div>`).join('')}</div>` : ''}
@@ -1714,8 +1782,15 @@ const groupOpen = (key, dflt) => key in groupState ? groupState[key] : dflt;
 
 // A day's title in a list: the journal entry's when there is one, else the
 // report's. With the page turned to work, the journal's stays out of sight.
-const dayTitleOf = d => (state.area !== 'work' && d.journal_title) || d.title || '';
-const dayRow = d => { const title = dayTitleOf(d); return `<button data-date="${d.date}" class="${d.date === state.date && !state.page ? 'on' : ''} ${d.report || d.journal_title ? '' : 'none'} ${title ? 'titled' : ''}">
+// The list can be held to the days of the journal or to those of work, and
+// to one topic; today stays in it either way, to be opened and written in.
+const listKind = () => !hasJournal() ? '' : state.listTag ? 'journal' : state.listKind;
+const listedDays = () => !hasJournal() ? state.days : state.days.filter(d => state.listTag ? (d.tags || []).includes(state.listTag)
+  : d.date === state.today || !state.listKind || (state.listKind === 'journal' ? d.journal : d.work));
+const dayTitleOf = d => listKind() === 'journal' ? d.journal_title || '' : listKind() === 'work' ? d.title || ''
+  : (state.area !== 'work' && d.journal_title) || d.title || '';
+const dayHas = d => listKind() === 'journal' ? d.journal : listKind() === 'work' ? d.report : d.report || d.journal;
+const dayRow = d => { const title = dayTitleOf(d); return `<button data-date="${d.date}" class="${d.date === state.date && !state.page ? 'on' : ''} ${dayHas(d) ? '' : 'none'} ${title ? 'titled' : ''}">
   <span>${d.date.slice(5)}${d.date === state.today ? ' ' + L('今天') : ''}</span><span class="wd">${weekday(d.date)}</span>${title ? `<span class="d-title">${esc(title)}</span>` : ''}</button>`; };
 
 function dayList() {
@@ -1734,7 +1809,9 @@ function dayList() {
     const order = [...new Set(days.map(d => isoWeek(d.date)))];
     return head + `<div class="g-m">` + order.map(w => `<div class="wk">${L('第 {0} 周', w)}</div>` + weeks[w].map(dayRow).join('')).join('') + `</div>`;
   };
-  const years = byKey(state.days, d => d.date.slice(0, 4));
+  const days = listedDays();
+  if (!days.length) return `<div class="side-empty">${L('没有符合筛选的日子。')}</div>`;
+  const years = byKey(days, d => d.date.slice(0, 4));
   return Object.keys(years).sort().reverse().map(y => {
     const months = byKey(years[y], d => d.date.slice(0, 7));
     const body = Object.keys(months).sort().reverse().map(ym => month(ym, months[ym])).join('');
@@ -1757,10 +1834,19 @@ function renderSide() {
   $('#nav-boards').innerHTML = `<span>${L('面板')}</span>`;
   $('#nav-boards').classList.toggle('on', state.page === 'boards');
   $('#view').classList.toggle('wide', state.page === 'boards');
+  $('#view').classList.toggle('duo', !state.page && !!state.duo);
   $('#nav-home').hidden = !!state.limited;
-  $('#nav-journal').hidden = !hasJournal();
-  $('#nav-journal').innerHTML = `<span>${L('日记')}</span>`;
-  $('#nav-journal').classList.toggle('on', state.page === 'journal' || state.page === 'jday');
+  // Which days are listed: all of them, the journal's, or work's; and, once
+  // entries carry topics, those of one topic.
+  const lf = $('#list-filter'), filt = hasJournal() && state.side === 'days';
+  lf.hidden = !filt;
+  if (filt) {
+    const tags = [...new Set(state.days.flatMap(d => d.tags || []))].sort();
+    if (state.listTag && !tags.includes(state.listTag)) state.listTag = '';
+    const kind = (k, label) => `<button data-kind="${k}" class="${!state.listTag && state.listKind === k ? 'on' : ''}">${label}</button>`;
+    lf.innerHTML = kind('', L('全部')) + kind('journal', L('日记')) + kind('work', L('日报')) + (tags.length ? `<select id="list-tag" class="${state.listTag ? 'on' : ''}" aria-label="${esc(L('话题'))}">
+      <option value="">${L('话题')}</option>${tags.map(t => `<option value="${esc(t)}" ${t === state.listTag ? 'selected' : ''}>#${esc(t)}</option>`).join('')}</select>` : '');
+  }
   if (state.page !== 'config') state.newToken = state.newDevice = state.newInvite = null;
   $('#tab-days').classList.toggle('on', state.side === 'days');
   $('#tab-projects').classList.toggle('on', state.side === 'projects');
@@ -1790,7 +1876,7 @@ $('#days').addEventListener('click', e => {
     localStorage.setItem('daybook-groups', JSON.stringify(groupState));
     return renderSide();
   }
-  if (b.dataset.date) openDay(b.dataset.date);
+  if (b.dataset.date) openDay(b.dataset.date, listKind() === 'journal' || !!state.listTag);
   else if (b.dataset.project) openProject(b.dataset.project);
   else if (b.dataset.period) openSummary(b.dataset.period);
   else if ('analysis' in b.dataset) openAnalysis();
@@ -1801,6 +1887,14 @@ $('#tab-summaries').onclick = async () => {
   renderSide();
 };
 $('#tab-days').onclick = () => { state.side = 'days'; renderSide(); };
+$('#list-filter').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kind]');
+  if (!b) return;
+  state.listKind = b.dataset.kind; state.listTag = '';
+  localStorage.setItem('daybook-list', state.listKind);
+  renderSide();
+});
+$('#list-filter').addEventListener('change', e => { if (e.target.id === 'list-tag') { state.listTag = e.target.value; renderSide(); } });
 $('#tab-projects').onclick = async () => {
   state.side = 'projects';
   try { state.projects = (await api('GET', '/api/projects')).projects; } catch (_) {}
@@ -2065,7 +2159,7 @@ function renderBrief() {
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<header class="day"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
-    ${(b.tags || []).length ? `<div class="chips" style="margin:8px 0 0">${b.tags.map(t => `<span class="chip">#${esc(t)}</span>`).join('')}</div>` : ''}
+    ${tagChips(b.tags, 'margin:8px 0 0')}
     ${body.cover}<div class="bar">${bar}</div><nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}`;
   briefContents();
 }
@@ -2246,6 +2340,8 @@ function journalHTML(d) {
 // filters by it. A guest link or a token held to one side sees only that
 // side (state.heldTo), and is offered no filter.
 state.area = localStorage.getItem('daybook-area') || '';
+state.listKind = localStorage.getItem('daybook-list') || '';   // '', journal or work
+state.listTag = '';
 const AREA = { work: '工作', life: '生活' };
 const onSide = x => !state.area || x.area === state.area;
 function areaSegs(list) {
@@ -2444,11 +2540,10 @@ function jentryHTML(day) {
   return `<div class="md jentry">${text}</div>${rest.length ? `<div class="jgal">${rest.map(f => jmedia(f)).join('')}</div>` : ''}`;
 }
 
-function jcomposer(date, pickDate) {
+function jcomposer(date) {
   return `<div class="jadd"><textarea id="j-text" rows="2" placeholder="${L('记点什么：一句话，几张照片，一段视频…')}"></textarea>
     <div id="j-files" class="note-photos"></div>
     <div class="jadd-bar"><button class="btn" data-act="j-pick">${L('照片 / 视频')}</button>
-      ${pickDate ? `<input type="date" id="j-date" value="${date}" max="${state.today}" aria-label="${esc(L('记到哪一天'))}">` : ''}
       <span class="grow" id="j-up"></span>
       <button class="btn primary" data-act="j-add" data-date="${date}">${L('记下')}</button></div>
     <input type="file" id="j-file" accept="image/*,video/*,audio/*" multiple hidden></div>`;
@@ -2489,122 +2584,646 @@ $('#view').addEventListener('change', e => { if (e.target.id === 'j-file') { jad
 $('#view').addEventListener('click', e => { const x = e.target.closest('[data-jfile]'); if (x) { jfiles.splice(+x.dataset.jfile, 1); drawJFiles(); } });
 
 async function jadd(date) {
-  const box = $('#j-text'), text = box.value.trim(), pick = $('#j-date');
+  const box = $('#j-text'), text = box.value.trim();
   if (jUploading) return toast(L('文件还在上传，稍等一下'));
   if (!text && !jfiles.length) return box.focus();
-  if (pick && pick.value) date = pick.value;
   try {
     await api('POST', `/api/journal/${date}/material`, { text, attachment_ids: jfiles.map(f => f.id) });
     box.value = ''; jfiles.length = 0;
     toast(date === state.today ? L('已记到今天的日记素材') : L('已记到 {0} 的日记素材', date));
-    if (state.page === 'journal') await loadJournal();
-    else if (state.page === 'jday') await loadJournalDay();
+    if (!state.page) await loadJournalDay();
+    loadDays().catch(() => {});
   } catch (err) { toast(L('失败：') + err.message); }
 }
 
-async function openJournal() {
+// ---- topics ----
+// A journal entry and a brief can carry a few tags. A tag's page brings
+// together what carries it, from both.
+const tagChips = (tags, style = '') => (tags || []).length ? `<div class="chips tags"${style ? ` style="${style}"` : ''}>${tags.map(t => state.shared ? `<span class="chip">#${esc(t)}</span>`
+  : `<a class="chip tag" href="/tag/${encodeURIComponent(t)}" data-tag="${esc(t)}">#${esc(t)}</a>`).join('')}</div>` : '';
+const tagCloud = (list, on) => `<div class="chips tags">${list.map(x => `<a class="chip tag ${x.tag === on ? 'on' : ''}" href="/tag/${encodeURIComponent(x.tag)}" data-tag="${esc(x.tag)}">#${esc(x.tag)}<span class="n">${x.count}</span></a>`).join('')}</div>`;
+function jdayRow(d) {
+  const pics = (d.files || []).filter(f => /^image\//.test(f.mime)), clips = (d.files || []).length - pics.length;
+  return `<a class="jday" href="/journal/${d.date}" data-jday="${d.date}">
+    <div><b>${d.date}</b> <span class="wd">${weekday(d.date)}</span></div>
+    ${d.title ? `<div class="jt">${esc(d.title)}</div>` : ''}${d.excerpt ? `<p>${esc(d.excerpt)}</p>` : ''}
+    ${pics.length || clips ? `<div class="jthumbs">${pics.slice(0, 4).map(f => `<img src="${jsrc(f.id)}" alt="" loading="lazy">`).join('')}${clips ? `<span>${L('{0} 段视频', clips)}</span>` : ''}</div>` : ''}</a>`;
+}
+async function openTag(tag) {
   if (!leaving()) return;
-  state.page = 'journal'; go('/journal'); clearNav(); renderSide();
-  if (state.journal) renderJournal();   // the last one, until the new one is here
-  await loadJournal();
+  state.page = 'tag'; state.tag = { tag, journal: [], briefs: [], tags: (state.tag || {}).tags || [], loading: true };
+  go('/tag/' + encodeURIComponent(tag)); clearNav(); renderSide(); renderTag();
+  try {
+    const r = await api('GET', '/api/tags/' + encodeURIComponent(tag));
+    if (state.page === 'tag' && state.tag.tag === tag) { state.tag = r; renderTag(); }
+  } catch (err) { toast(L('失败：') + err.message); }
 }
-async function loadJournal() {
-  state.journal = await api('GET', '/api/journal?limit=120');
-  state.today = state.journal.today;
-  if (state.page === 'journal') renderJournal();
-}
-function renderJournal() {
-  const j = state.journal, old = $('#j-text'), typed = old ? old.value : '';
-  const thumbs = d => {
-    const pics = (d.files || []).filter(f => /^image\//.test(f.mime)), clips = (d.files || []).length - pics.length;
-    return pics.length || clips ? `<div class="jthumbs">${pics.slice(0, 4).map(f => `<img src="${jsrc(f.id)}" alt="" loading="lazy">`).join('')}${clips ? `<span>${L('{0} 段视频', clips)}</span>` : ''}</div>` : '';
-  };
-  const row = d => `<a class="jday" href="/journal/${d.date}" data-jday="${d.date}">
-    <div><b>${d.date}</b> <span class="wd">${weekday(d.date)}</span>${d.pending ? `<span class="chip">${d.has_entry ? L('{0} 条新素材', d.pending) : L('{0} 条素材，还没整理', d.pending)}</span>` : ''}</div>
-    ${d.title ? `<div class="jt">${esc(d.title)}</div>` : ''}${d.excerpt ? `<p>${esc(d.excerpt)}</p>` : ''}${thumbs(d)}</a>`;
-  $('#view').innerHTML = `<header class="day"><h1>${L('日记')}</h1><span class="meta">${L('私人的，和工作日报分开存放')}</span></header>
-    ${jcomposer(j.today, true)}
-    ${j.days.length ? j.days.map(row).join('') : `<div class="empty"><p>${L('还没有日记。白天随手记一句、放几张照片，晚上或者过几天再整理成那天的日记。')}</p></div>`}`;
-  $('#j-text').value = typed;
-  drawJFiles();
+function renderTag() {
+  const t = state.tag, n = t.journal.length, m = t.briefs.length;
+  $('#view').innerHTML = `<header class="day"><h1>#${esc(t.tag)}</h1><span class="meta">${[n ? L('{0} 篇日记', n) : '', m ? L('{0} 份资料', m) : ''].filter(Boolean).join(' · ')}</span></header>
+    ${(t.tags || []).length ? tagCloud(t.tags, t.tag) : ''}
+    ${t.loading ? `<p class="help">${L('正在读取…')}</p>` : !n && !m ? `<div class="empty"><p>${L('没有带这个话题的日记或资料。')}</p></div>` : ''}
+    ${n ? `<h2 class="sec">${L('日记')}</h2>${t.journal.map(jdayRow).join('')}` : ''}
+    ${m ? `<h2 class="sec">${L('资料')}</h2><div class="card">${t.briefs.map(briefRow).join('')}</div>` : ''}`;
 }
 
-async function openJournalDay(date) {
-  if (!leaving()) return;
-  Object.assign(state, { page: 'jday', jdate: date, jday: null });
-  go('/journal/' + date); clearNav(); renderSide();
-  await loadJournalDay();
-}
 async function loadJournalDay() {
-  const date = state.jdate, r = await api('GET', '/api/journal/' + date);
-  if (state.page !== 'jday' || state.jdate !== date) return;
+  const date = state.date, r = await api('GET', '/api/journal/' + date);
+  if (state.page || state.date !== date) return;
   state.jday = r;
-  renderJournalDay();
+  renderDay();
 }
+// ---- writing an entry ----
+// The entry is Markdown; the editor shows it the way it will read: a title,
+// a row of tools, the text with its photos where they stand, and the entry's
+// topics. Before it opens a text it draws it both ways; what it could not
+// hand back unchanged is edited as Markdown instead.
+const ICON = {
+  ul: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg>',
+  ol: '<svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.6 5l1.3-.8v4.3M3.4 14.3c.2-1.5 2.6-1.4 2.6.1 0 1.2-2.6 1.9-2.6 3.3H6" stroke-width="1.3"/></svg>',
+  quote: '<svg viewBox="0 0 24 24"><path d="M5 17c2.5-1 3.5-3 3.5-5.5H5V7h5v4.5C10 15 8.5 17 5 17zM14 17c2.5-1 3.5-3 3.5-5.5H14V7h5v4.5c0 3.5-1.5 5.5-5 5.5z" fill="currentColor" stroke="none"/></svg>',
+  hr: '<svg viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M8 6.5h8M8 17.5h8" stroke-width="1.2" opacity=".45"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>',
+};
+const JDRAFT = 'daybook-jdraft';
+const jedParts = text => { const m = text.match(/^# +(.*)(?:\n|$)/); return { title: m ? m[1].trim() : '', md: (m ? text.slice(m[0].length) : text).trim() }; };
+const jedFiles = () => { const m = new Map(); for (const x of (state.jday ? state.jday.day.material : [])) for (const f of x.files || []) m.set(f.id, f); return m; };
+const placedIn = text => [...text.matchAll(/^\s*!\[[^\]]*\]\((att_[0-9a-f]+)\)\s*$/gm)].map(m => m[1]);
+
+const edFigure = (f, cap) => `<figure class="jfig" contenteditable="false" data-att="${esc(f.id)}">${
+  /^image\//.test(f.mime) ? `<img src="${jsrc(f.id)}" alt="">`
+  : /^video\//.test(f.mime) ? `<video src="${jsrc(f.id)}" controls playsinline preload="metadata"></video>`
+  : /^audio\//.test(f.mime) ? `<audio src="${jsrc(f.id)}" controls preload="none"></audio>`
+  : `<span class="fname">${esc(f.name)}</span>`}<figcaption contenteditable="true" data-ph="${esc(L('写一句说明（可以不写）'))}">${esc(cap)}</figcaption><button type="button" class="x" data-ed="unfig" title="${esc(L('从文中拿掉'))}">×</button></figure>`;
+// The entry's Markdown as the editor holds it. A line that places a file
+// becomes that file with its caption; one that names a file which is gone
+// is carried along as it is written.
+function edFromMd(text, files) {
+  const out = [];
+  let run = [];
+  const flush = () => { if (run.some(l => l.trim())) out.push(markdown(run.join('\n'))); run = []; };
+  for (const line of text.split('\n')) {
+    const m = line.match(PLACED);
+    if (!m) { run.push(line); continue; }
+    flush();
+    const f = files.get(m[2]);
+    out.push(f ? edFigure(f, m[1]) : `<div class="jraw" contenteditable="false" data-raw="${esc(line.trim())}">${L('（这里放着一个已经不在的文件）')}</div>`);
+  }
+  flush();
+  return out.join('');
+}
+// And back: what markdown() and edFromMd() make, and what a browser adds
+// while someone types, written as Markdown again.
+function edToMd(root) {
+  const BLOCK = /^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|HR|FIGURE|TABLE|SECTION|ARTICLE|PRE)$/;
+  const clean = s => s.replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
+  const one = n => {
+    if (n.nodeType === 3) return clean(n.nodeValue);
+    if (n.nodeType !== 1) return '';
+    const t = n.tagName;
+    if (t === 'BR') return '\n';
+    const inner = inl(n);
+    // The marks hug the words, line by line: "**a **" and a mark across a
+    // line break are not read back as what they were.
+    const wrap = m => inner.split('\n').map(l => { const k = l.match(/^(\s*)([\s\S]*?)(\s*)$/); return k[2] ? k[1] + m + k[2] + m + k[3] : l; }).join('\n');
+    if (t === 'STRONG' || t === 'B') return wrap('**');
+    if (t === 'EM' || t === 'I') return wrap('*');
+    if (t === 'DEL' || t === 'S' || t === 'STRIKE') return wrap('~~');
+    if (t === 'MARK') return wrap('==');
+    if (t === 'CODE') return inner.trim() ? '`' + inner.replace(/\n/g, ' ') + '`' : inner;
+    if (t === 'A') { const href = n.getAttribute('href') || ''; return /^https?:\/\//i.test(href) && inner.trim() ? `[${inner.replace(/\n/g, ' ')}](${href})` : inner; }
+    return inner;
+  };
+  const inl = node => [...node.childNodes].map(one).join('');
+  const flat = s => s.replace(/\s*\n\s*/g, ' ').trim();
+  const list = (el, depth) => {
+    const ol = el.tagName === 'OL', lines = [];
+    let k = parseInt(el.getAttribute('start') || '1', 10) || 1;
+    for (const li of el.children) {
+      if (li.tagName === 'UL' || li.tagName === 'OL') { const x = list(li, depth + 1); if (x) lines.push(x); continue; }
+      let text = '';
+      const subs = [];
+      for (const c of li.childNodes) {
+        if (c.nodeType === 1 && (c.tagName === 'UL' || c.tagName === 'OL')) { const x = list(c, depth + 1); if (x) subs.push(x); }
+        else text += (c.nodeType === 1 && BLOCK.test(c.tagName) ? ' ' : '') + one(c);
+      }
+      text = flat(text).replace(/^☐\s*/, '[ ] ').replace(/^☑\s*/, '[x] ');
+      if (text) lines.push('  '.repeat(depth) + (ol ? k++ + '. ' : '- ') + text);
+      lines.push(...subs);
+    }
+    return lines.join('\n');
+  };
+  const table = tb => {
+    const trs = tb ? [...tb.querySelectorAll('tr')] : [];
+    if (!trs.length) return '';
+    const row = tr => '| ' + [...tr.children].map(c => flat(inl(c)).replace(/\|/g, '/')).join(' | ') + ' |';
+    const align = [...trs[0].children].map(c => c.style.textAlign === 'center' ? ':---:' : c.style.textAlign === 'right' ? '---:' : '---');
+    return [row(trs[0]), '| ' + align.join(' | ') + ' |', ...trs.slice(1).map(row)].join('\n');
+  };
+  const out = [];   // the blocks; `fig` marks one that stays next to a neighbour of its kind
+  let buf = '';
+  const flush = () => {
+    const t = buf.split('\n').map(l => l.replace(/\s+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+    buf = '';
+    if (t.trim()) out.push({ md: t });
+  };
+  const walk = node => {
+    for (const n of node.childNodes) {
+      if (n.nodeType === 3) { buf += clean(n.nodeValue); continue; }
+      if (n.nodeType !== 1) continue;
+      const t = n.tagName;
+      if (n.dataset.raw !== undefined) { flush(); out.push({ md: n.dataset.raw, fig: true }); continue; }
+      if (t === 'FIGURE') {
+        flush();
+        const cap = n.querySelector('figcaption');
+        if (n.dataset.att) out.push({ md: `![${cap ? flat(clean(cap.textContent)).replace(/[\[\]]/g, '') : ''}](${n.dataset.att})`, fig: true });
+        continue;
+      }
+      if (t === 'BR') { buf += '\n'; continue; }
+      if (/^H[1-6]$/.test(t)) { flush(); const x = flat(inl(n)); if (x) out.push({ md: '#'.repeat(Math.min(+t[1], 4)) + ' ' + x }); continue; }
+      if (t === 'UL' || t === 'OL') { flush(); const x = list(n, 0); if (x) out.push({ md: x }); continue; }
+      if (t === 'BLOCKQUOTE') { flush(); const x = edToMd(n); if (x) out.push({ md: x.split('\n').map(l => l ? '> ' + l : '>').join('\n') }); continue; }
+      if (t === 'HR') { flush(); out.push({ md: '---' }); continue; }
+      if (t === 'TABLE' || n.classList.contains('md-table')) { flush(); const x = table(t === 'TABLE' ? n : n.querySelector('table')); if (x) out.push({ md: x }); continue; }
+      if (BLOCK.test(t)) { flush(); walk(n); flush(); continue; }
+      buf += one(n);
+    }
+  };
+  walk(root); flush();
+  return out.map((b, i) => (i ? (b.fig && out[i - 1].fig ? '\n' : '\n\n') : '') + b.md).join('');
+}
+// Whether the editor hands a text back as it reads now.
+function edLossless(md, files) {
+  if (/<!--/.test(md)) return false;
+  const box = document.createElement('div');
+  box.innerHTML = edFromMd(md, files);
+  const show = t => placedMarkdown(t, files, jsrc, new Set());
+  return show(edToMd(box)) === show(md);
+}
+
+function jedSync() {
+  const s = state.jed;
+  if (!s) return;
+  const t = $('#j-title'), ed = $('#j-ed'), src = $('#j-src');
+  if (t) s.title = t.value;
+  if (ed) s.md = edToMd(ed); else if (src) s.md = src.value;
+}
+function jedDirty() {
+  const s = state.jed;
+  if (!s) return false;
+  jedSync();
+  return s.title.trim() !== s.base.title || s.md.trim() !== s.base.md || s.tags.join(' ') !== s.base.tags.join(' ');
+}
+function jedClose() {
+  state.jed = null; state.jedit = false;
+  try { sessionStorage.removeItem(JDRAFT); } catch (_) {}
+}
+// What was being written and not saved, kept for this tab: a phone that
+// drops the page from memory gives it back.
+function jedDraft(date, version) {
+  try { const d = JSON.parse(sessionStorage.getItem(JDRAFT) || 'null'); return d && d.date === date && d.version === version ? d : null; } catch (_) { return null; }
+}
+function jedOpen(r) {
+  const e = r.day.entry, base = { ...jedParts(e.exists ? e.text_md : ''), tags: [...(e.tags || [])] };
+  const kept = jedDraft(r.day.date, e.version);
+  const s = kept || { date: r.day.date, version: e.version, title: base.title, md: base.md, tags: [...base.tags], added: {}, was: placedIn(base.md) };
+  s.base = base;
+  s.src = !edLossless(s.md, jedFiles());
+  state.jed = s; state.jedit = true;
+  renderDay();
+  if (kept) toast(L('接着上次没保存的内容写'));
+  else if (s.src && s.md) toast(L('这篇里有编辑器排不了的格式，用 Markdown 来改'));
+  api('GET', '/api/tags').then(t => { state.tagNames = t.tags.map(x => x.tag); const dl = $('#jed-taglist'); if (dl && state.jed) dl.innerHTML = jedTagOptions(); }).catch(() => {});
+}
+const jedCount = md => {
+  const t = md.replace(/^\s*!\[[^\]]*\]\([^)]*\)\s*$/gm, '').replace(/[#*>~=`|\[\]()-]/g, ' ');
+  return LANG === 'zh' ? L('{0} 字', t.replace(/\s/g, '').length) : L('{0} 字', (t.match(/\S+/g) || []).length);
+};
+function jedHTML(r) {
+  const d = r.day, e = d.entry, s = state.jed;
+  const tb = (cmd, label, title) => `<button type="button" class="tb" data-ed="${cmd}" title="${esc(title)}" aria-label="${esc(title)}">${label}</button>`;
+  return `<section class="side jed" id="side-journal">
+    <div class="jed-top"><span class="jed-name">${e.exists ? L('编辑日记') : L('写日记')}</span><span class="grow"></span>
+      <button class="btn" data-act="j-cancel">${L('取消')}</button><button class="btn primary" data-act="j-save">${L('保存')}</button></div>
+    <div class="jed-tools" id="jed-tools">${tb('h', '<b>H</b>', L('小标题'))}${tb('bold', '<b>B</b>', L('加粗'))}${tb('mark', '<mark>A</mark>', L('高亮'))}${tb('strike', '<s>S</s>', L('删除线'))}
+      ${tb('ol', ICON.ol, L('有序列表'))}${tb('ul', ICON.ul, L('无序列表'))}${tb('quote', ICON.quote, L('引用'))}${tb('hr', ICON.hr, L('分割线'))}<i class="sep"></i>
+      ${tb('image', ICON.image, L('照片 / 视频'))}${tb('link', ICON.link, L('链接'))}<span class="grow"></span>
+      <button type="button" class="tb txt ${s.src ? 'on' : ''}" data-ed="src" title="${esc(L('直接改 Markdown 原文'))}">Markdown</button></div>
+    <input type="text" id="j-title" class="jed-title" placeholder="${esc(L('标题（可以不写）'))}" value="${esc(s.title)}" maxlength="120" autocomplete="off">
+    ${s.src ? `<textarea class="editor jed-src" id="j-src" spellcheck="false" placeholder="${esc(L('今天发生了什么…'))}">${esc(s.md)}</textarea>`
+      : `<div class="md jentry jed-body" id="j-ed" contenteditable="true" spellcheck="false" data-ph="${esc(L('今天发生了什么…'))}"></div>`}
+    <div class="jed-tags" id="jed-tags"></div>
+    <div class="jed-foot"><span id="j-up" class="grow"></span><span id="jed-count"></span></div>
+    ${e.exists && d.pending ? `<label class="check"><input type="checkbox" id="j-used"><span>${L('还没整理的 {0} 条素材，这次也写进去了', d.pending)}</span></label>` : ''}
+    <input type="file" id="jed-file" accept="image/*,video/*,audio/*" multiple hidden>
+    <p class="help">${s.src ? L('Markdown。要把一张照片或一段视频放在文中某处，单独写一行 ![说明](文件编号)；没放进文中的会排在日记后面。') : L('照片和视频显示在你放的位置，连着放的会并排。也可以直接粘贴或拖进来。')}</p></section>`;
+}
+function jedTail(ed) {
+  const last = ed.lastElementChild;
+  if (!ed.firstChild || (last && (last.tagName === 'HR' || last.getAttribute('contenteditable') === 'false'))) {
+    const p = document.createElement('p');
+    p.innerHTML = '<br>';
+    ed.appendChild(p);
+  }
+}
+function jedMount() {
+  const s = state.jed, ed = $('#j-ed');
+  if (ed) {
+    ed.innerHTML = edFromMd(s.md, jedFiles());
+    ed.querySelectorAll('.md-table').forEach(t => t.setAttribute('contenteditable', 'false'));
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand('styleWithCSS', false, false); } catch (_) {}
+  }
+  drawJedTags();
+  jedChanged();
+  $('#jed-count').textContent = jedCount(s.md);
+  if (!s.title && !s.md) $('#j-title').focus();
+}
+// A browser asked for a list inside a paragraph nests the one in the other,
+// and goes on nesting what is typed after it. The blocks are set side by
+// side again, and the caret stays where it was.
+function jedFlatten(ed) {
+  const inside = c => (c.tagName === 'P' || c.tagName === 'DIV') && [...c.children].some(x => /^(UL|OL|P|H[1-6]|BLOCKQUOTE|HR|FIGURE|DIV)$/.test(x.tagName));
+  for (let round = 0; round < 4; round++) {
+    const nested = [...ed.children].filter(inside);
+    if (!nested.length) return;
+    const sel = getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null, at = r && [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+    for (const outer of nested) {
+      let p = null;
+      for (const n of [...outer.childNodes]) {
+        if (n.nodeType === 1 && /^(UL|OL|P|H[1-6]|BLOCKQUOTE|HR|FIGURE|DIV)$/.test(n.tagName)) { ed.insertBefore(n, outer); p = null; continue; }
+        if (n.nodeType === 3 && !n.nodeValue.trim() && !p) { n.remove(); continue; }
+        if (!p) { p = document.createElement('p'); ed.insertBefore(p, outer); }
+        p.appendChild(n);
+      }
+      outer.remove();
+    }
+    if (at && ed.contains(at[0]) && ed.contains(at[2])) try { sel.setBaseAndExtent(at[0], at[1], at[2], at[3]); } catch (_) {}
+  }
+}
+let jedTimer = 0;
+function jedChanged() {
+  const ed = $('#j-ed');
+  if (ed) { jedFlatten(ed); jedTail(ed); ed.classList.toggle('is-empty', !ed.textContent.trim() && !ed.querySelector('figure, hr, table, li, .jraw')); }
+  clearTimeout(jedTimer);
+  jedTimer = setTimeout(() => {
+    const s = state.jed;
+    if (!state.jedit || !s) return;
+    const dirty = jedDirty(), c = $('#jed-count');
+    if (c) c.textContent = jedCount(s.md);
+    try {
+      if (dirty) sessionStorage.setItem(JDRAFT, JSON.stringify({ date: s.date, version: s.version, title: s.title, md: s.md, tags: s.tags, added: s.added, was: s.was }));
+      else sessionStorage.removeItem(JDRAFT);
+    } catch (_) {}
+  }, 400);
+}
+
+// Where the caret was in the text, for a tool that takes the focus away (the
+// file picker, the question for a link's address).
+let jedRange = null;
+const jedBlockOf = (ed, node) => { while (node && node.parentNode !== ed) node = node.parentNode; return node; };
+function jedCaret(node, atEnd) {
+  const r = document.createRange(), s = getSelection();
+  r.selectNodeContents(node); r.collapse(!atEnd);
+  s.removeAllRanges(); s.addRange(r);
+}
+function jedRestore(ed) {
+  const s = getSelection();
+  if (s.rangeCount && ed.contains(s.anchorNode)) return;
+  ed.focus();
+  if (jedRange && ed.contains(jedRange.startContainer)) { s.removeAllRanges(); s.addRange(jedRange); }
+}
+document.addEventListener('selectionchange', () => {
+  const ed = state.jedit ? $('#j-ed') : null, sel = getSelection();
+  if (!ed || !sel.rangeCount || !ed.contains(sel.anchorNode)) return;
+  jedRange = sel.getRangeAt(0).cloneRange();
+  const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement, on = {};
+  const up = q => { const x = el && el.closest(q); return !!x && x !== ed && ed.contains(x); };
+  try { on.bold = document.queryCommandState('bold'); on.strike = document.queryCommandState('strikeThrough'); } catch (_) {}
+  const li = el && el.closest('li'), lst = li && ed.contains(li) ? li.parentElement : null;
+  on.ul = !!lst && lst.tagName === 'UL'; on.ol = !!lst && lst.tagName === 'OL';
+  on.h = up('h1,h2,h3,h4'); on.quote = up('blockquote'); on.mark = up('mark'); on.link = up('a');
+  document.querySelectorAll('#jed-tools [data-ed]').forEach(b => { if (b.dataset.ed !== 'src') b.classList.toggle('on', !!on[b.dataset.ed]); });
+});
+// Text typed straight into the editor, outside any paragraph, is given one.
+function jedWrapLoose(ed) {
+  let p = null;
+  for (const n of [...ed.childNodes]) {
+    const loose = n.nodeType === 3 ? n.nodeValue.trim() !== '' : n.nodeType === 1 && /^(B|STRONG|I|EM|S|DEL|STRIKE|MARK|A|CODE|SPAN|FONT|U)$/.test(n.tagName);
+    if (!loose) { if (n.nodeType === 1) p = null; continue; }
+    if (!p) { p = document.createElement('p'); ed.insertBefore(p, n); }
+    p.appendChild(n);
+  }
+}
+function jedCmd(cmd, t) {
+  if (cmd === 'src') {
+    jedSync();
+    const s = state.jed;
+    if (s.src && !edLossless(s.md, jedFiles())) return toast(L('这篇里有编辑器排不了的格式，请继续用 Markdown 改'));
+    s.src = !s.src;
+    return renderDay();
+  }
+  if (cmd === 'image') return $('#jed-file').click();
+  if (cmd === 'unfig') { const f = t.closest('figure'); if (f) { f.remove(); jedChanged(); } return; }
+  const ed = $('#j-ed');
+  if (!ed) return jedSrcCmd(cmd);
+  jedRestore(ed);
+  const sel = getSelection(), node = sel.rangeCount ? sel.anchorNode : null;
+  const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+  if (el && el.closest('figcaption')) return;   // a caption is plain words
+  const exec = (c, v) => document.execCommand(c, false, v);
+  // A block that is moved takes the caret with it.
+  const keep = work => {
+    const r = sel.rangeCount ? sel.getRangeAt(0) : null, at = r && [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+    work();
+    if (at && ed.contains(at[0]) && ed.contains(at[2])) try { sel.setBaseAndExtent(at[0], at[1], at[2], at[3]); } catch (_) {}
+  };
+  const top = () => { keep(() => jedWrapLoose(ed)); const a = getSelection().anchorNode; return a && ed.contains(a) && a !== ed ? jedBlockOf(ed, a) : null; };
+  switch (cmd) {
+    case 'bold': exec('bold'); break;
+    case 'strike': exec('strikeThrough'); break;
+    case 'ul': exec('insertUnorderedList'); break;
+    case 'ol': exec('insertOrderedList'); break;
+    case 'h': exec('formatBlock', el && el.closest('h1,h2,h3,h4') ? '<p>' : '<h2>'); break;
+    case 'mark': {
+      const m = el && el.closest('mark');
+      if (m && ed.contains(m)) { keep(() => m.replaceWith(...m.childNodes)); break; }
+      if (!sel.rangeCount || sel.isCollapsed) return toast(L('先选中要高亮的文字'));
+      const mk = document.createElement('mark');
+      try { sel.getRangeAt(0).surroundContents(mk); sel.selectAllChildren(mk); }
+      catch (_) { exec('insertHTML', '<mark>' + esc(sel.toString()) + '</mark>'); }
+      break;
+    }
+    case 'quote': {
+      const b = top();
+      if (!b) break;
+      keep(() => {
+        if (b.tagName !== 'BLOCKQUOTE') { const q = document.createElement('blockquote'); ed.insertBefore(q, b); q.appendChild(b); return; }
+        // Only the paragraph the caret is in leaves the quote.
+        let c = getSelection().anchorNode;
+        while (c && c.parentNode !== b) c = c.parentNode;
+        if (!c || c.nodeType !== 1 || b.children.length < 2) { while (b.firstChild) ed.insertBefore(b.firstChild, b); b.remove(); return; }
+        if (!c.nextElementSibling) b.after(c);
+        else if (!c.previousElementSibling) b.before(c);
+        else { const rest = document.createElement('blockquote'); while (c.nextSibling) rest.appendChild(c.nextSibling); b.after(c); c.after(rest); }
+      });
+      break;
+    }
+    case 'hr': {
+      const b = top(), hr = document.createElement('hr');
+      if (b) b.after(hr); else ed.appendChild(hr);
+      let nx = hr.nextElementSibling;
+      if (!nx || nx.tagName !== 'P') { nx = document.createElement('p'); nx.innerHTML = '<br>'; hr.after(nx); }
+      jedCaret(nx, false);
+      break;
+    }
+    case 'link': {
+      const a = el && el.closest('a');
+      if (a && ed.contains(a)) { keep(() => a.replaceWith(...a.childNodes)); break; }
+      const saved = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null, text = sel.toString();
+      let url = (prompt(L('链接地址'), 'https://') || '').trim();
+      if (!url || url === 'https://') return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      ed.focus();
+      if (saved) { sel.removeAllRanges(); sel.addRange(saved); }
+      if (text) exec('createLink', url); else exec('insertHTML', `<a href="${esc(url)}">${esc(url)}</a>`);
+      break;
+    }
+  }
+  jedChanged();
+}
+// The same tools on the Markdown itself.
+function jedSrcCmd(cmd, arg) {
+  const ta = $('#j-src');
+  if (!ta) return;
+  const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b);
+  const put = (text, from = a, to = b) => { ta.setRangeText(text, from, to, 'end'); ta.focus(); jedChanged(); };
+  const wrap = m => put(m + sel + m);
+  const line = p => { const at = v.lastIndexOf('\n', a - 1) + 1; put(p, at, at); };
+  switch (cmd) {
+    case 'bold': return wrap('**');
+    case 'strike': return wrap('~~');
+    case 'mark': return wrap('==');
+    case 'h': return line('## ');
+    case 'ul': return line('- ');
+    case 'ol': return line('1. ');
+    case 'quote': return line('> ');
+    case 'hr': return put('\n\n---\n\n');
+    case 'figure': return put((a && v[a - 1] !== '\n' ? '\n\n' : '') + arg + '\n\n');
+    case 'link': {
+      let url = (prompt(L('链接地址'), 'https://') || '').trim();
+      if (!url || url === 'https://') return;
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      return put(`[${sel || url}](${url})`);
+    }
+  }
+}
+// "## ", "- ", "1. " and "> " at the start of a line do what they say.
+function jedShortcut(ed) {
+  const sel = getSelection();
+  if (!sel.isCollapsed || !sel.anchorNode) return;
+  const b = jedBlockOf(ed, sel.anchorNode);
+  if (!b || b.nodeType !== 1 || b.tagName !== 'P') return;
+  const m = b.textContent.replace(/\u00a0/g, ' ').match(/^(#{1,3}|[-*]|1\.|>) $/);
+  if (!m) return;
+  b.innerHTML = '<br>';
+  jedCaret(b, false);
+  if (m[1][0] === '#') document.execCommand('formatBlock', false, m[1].length > 2 ? '<h3>' : '<h2>');
+  else if (m[1] === '>') jedCmd('quote');
+  else document.execCommand(m[1] === '1.' ? 'insertOrderedList' : 'insertUnorderedList');
+}
+// A photo, a video or a recording goes to the server first and joins the
+// day's material; then it stands in the text where the caret was.
+async function jedInsertFiles(list) {
+  const date = state.date, r = state.jday, s = state.jed;
+  let prev = null;
+  for (const raw of list) {
+    const clip = /^(video|audio)\//.test(raw.type), photo = /^image\//.test(raw.type);
+    if (clip && raw.size > 100 * 1048576) { toast(L('{0} 超过 100 MB，传不了。可以先剪短，或者换成较低的清晰度。', raw.name)); continue; }
+    if (!clip && !photo && raw.size > 25 * 1048576) { toast(L('{0} 超过 25 MB，传不了。', raw.name)); continue; }
+    const file = await shrinkPhoto(raw);
+    let att = null;
+    jUploading++;
+    try {
+      att = await jupload(file);
+      const res = await api('POST', `/api/journal/${date}/material`, { text: '', attachment_ids: [att.id] });
+      if (state.jday === r) r.day = res.day;
+      s.added[att.id] = res.material.id;
+    } catch (err) { toast(L('上传失败：') + err.message); att = null; }
+    jUploading--;
+    const up = $('#j-up');
+    if (up) up.textContent = '';
+    if (!att || state.jed !== s) continue;
+    const ed = $('#j-ed');
+    if (!ed) { jedSrcCmd('figure', `![](${att.id})`); continue; }
+    const box = document.createElement('div');
+    box.innerHTML = edFigure(att, '');
+    const fig = box.firstChild;
+    const at = prev && prev.isConnected ? prev : jedRange && ed.contains(jedRange.startContainer) && jedRange.startContainer !== ed ? jedBlockOf(ed, jedRange.startContainer) : null;
+    if (!at) ed.appendChild(fig);
+    else if (at !== prev && at.tagName === 'P' && !at.textContent.trim() && !at.querySelector('img')) at.before(fig);
+    else at.after(fig);
+    prev = fig;
+  }
+  const ed = $('#j-ed');
+  if (prev && prev.isConnected && ed) {
+    let nx = prev.nextElementSibling;
+    if (!nx || nx.tagName !== 'P' || nx.textContent.trim()) { nx = document.createElement('p'); nx.innerHTML = '<br>'; prev.after(nx); }
+    ed.focus(); jedCaret(nx, false);
+    prev.scrollIntoView({ block: 'nearest' });
+  }
+  jedChanged();
+}
+// The entry's topics, under the text.
+const jedTagOptions = () => (state.tagNames || []).filter(t => !state.jed.tags.includes(t)).map(t => `<option value="${esc(t)}">`).join('');
+function drawJedTags(focus) {
+  const el = $('#jed-tags'), s = state.jed;
+  if (!el || !s) return;
+  el.innerHTML = s.tags.map((t, i) => `<span class="chip tag">#${esc(t)}<button type="button" class="x" data-untag="${i}" aria-label="${esc(L('删除'))}">×</button></span>`).join('') +
+    (s.tags.length < 20 ? `<input type="text" id="jed-tag" list="jed-taglist" placeholder="${esc(L('# 添加话题'))}" maxlength="40" autocomplete="off"><datalist id="jed-taglist">${jedTagOptions()}</datalist>` : '');
+  if (focus && $('#jed-tag')) $('#jed-tag').focus();
+}
+function jedAddTag(raw, focus) {
+  const s = state.jed;
+  for (let t of String(raw).split(/[\s,，、]+/)) {
+    t = t.replace(/^[#＃]+|[#＃]+$/g, '').trim().toLowerCase().slice(0, 40);
+    if (t && !s.tags.includes(t) && s.tags.length < 20) s.tags.push(t);
+  }
+  drawJedTags(focus); jedChanged();
+}
+$('#view').addEventListener('mousedown', e => { if (state.jedit && e.target.closest('.jed-tools .tb, .jed-body figure .x')) e.preventDefault(); });
+$('#view').addEventListener('click', e => {
+  if (!state.jedit) return;
+  const b = e.target.closest('[data-ed]');
+  if (b) { e.preventDefault(); return jedCmd(b.dataset.ed, b); }
+  const u = e.target.closest('[data-untag]');
+  if (u) { state.jed.tags.splice(+u.dataset.untag, 1); drawJedTags(); jedChanged(); }
+});
+$('#view').addEventListener('input', e => {
+  if (!state.jedit) return;
+  const t = e.target;
+  if (t.id === 'j-ed' && e.inputType === 'insertText' && e.data === ' ' && !e.isComposing) { jedFlatten(t); jedShortcut(t); }
+  if (t.id === 'j-src' || t.id === 'j-title' || (t.closest && t.closest('#j-ed'))) jedChanged();
+});
+$('#view').addEventListener('change', e => {
+  if (!state.jedit) return;
+  if (e.target.id === 'jed-file') { jedInsertFiles([...e.target.files]); e.target.value = ''; }
+  if (e.target.id === 'jed-tag' && e.target.value.trim()) jedAddTag(e.target.value, document.activeElement === e.target);
+});
+$('#view').addEventListener('keydown', e => {
+  if (!state.jedit || !e.target.closest || !e.target.closest('.jed')) return;
+  const t = e.target, typing = e.isComposing || e.keyCode === 229;
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); return journalAct({ dataset: { act: 'j-save' } }); }
+  if (t.id === 'jed-tag' && !typing) {
+    if (e.key === 'Enter' || e.key === ',' || e.key === '，' || e.key === ' ') { e.preventDefault(); if (t.value.trim()) jedAddTag(t.value, true); }
+    else if (e.key === 'Backspace' && !t.value && state.jed.tags.length) { state.jed.tags.pop(); drawJedTags(true); jedChanged(); }
+    return;
+  }
+  if (t.id === 'j-title' && e.key === 'Enter' && !typing) { e.preventDefault(); const ed = $('#j-ed') || $('#j-src'); if (ed) ed.focus(); return; }
+  const ed = $('#j-ed'), a = getSelection().anchorNode, el = a ? (a.nodeType === 1 ? a : a.parentElement) : null;
+  if (!ed || !el || !ed.contains(el)) return;
+  const cap = el.closest('figcaption');
+  if (cap && e.key === 'Enter' && !typing) {
+    e.preventDefault();
+    const fig = cap.closest('figure');
+    let nx = fig.nextElementSibling;
+    if (!nx || nx.tagName !== 'P') { nx = document.createElement('p'); nx.innerHTML = '<br>'; fig.after(nx); }
+    ed.focus(); jedCaret(nx, false);
+    return;
+  }
+  if (e.key === 'Tab' && el.closest('li')) { e.preventDefault(); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); jedChanged(); return; }
+  // Enter on an empty last line of a quote leaves the quote.
+  const q = e.key === 'Enter' && !e.shiftKey && !typing ? el.closest('blockquote') : null;
+  if (q && ed.contains(q)) {
+    let c = el;
+    while (c && c.parentNode !== q) c = c.parentNode;
+    if (c && c.nodeType === 1 && !c.textContent.trim() && !c.nextElementSibling && !c.querySelector('img')) {
+      e.preventDefault();
+      q.after(c);
+      if (!q.firstChild) q.remove();
+      jedCaret(c, false); jedChanged();
+    }
+  }
+});
+$('#view').addEventListener('paste', e => {
+  if (!state.jedit || !e.clipboardData) return;
+  const files = [...(e.clipboardData.files || [])], t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  const inEd = t && t.closest('#j-ed');
+  if (!inEd && !(t && t.id === 'j-src' && files.length)) return;
+  e.preventDefault();
+  if (files.length) return jedInsertFiles(files);
+  const text = e.clipboardData.getData('text/plain') || '';
+  document.execCommand('insertText', false, t.closest('figcaption') ? text.replace(/\s*\n\s*/g, ' ') : text);
+});
+$('#view').addEventListener('dragover', e => { if (state.jedit && e.target.closest && e.target.closest('.jed') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+$('#view').addEventListener('drop', e => {
+  if (!state.jedit || !e.target.closest || !e.target.closest('.jed') || !e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  jedInsertFiles([...e.dataTransfer.files]);
+});
+
 const jwho = by => by === 'you' ? L('你') : by === 'ai' ? 'AI' : by === 'cli' ? L('命令行') : String(by || '').replace(/^agent:/, '');
-function renderJournalDay() {
-  const r = state.jday, d = r.day, e = d.entry, old = $('#j-text'), typed = old ? old.value : '';
+// The journal's side of a day's page. With an entry or material it is a
+// column of its own; with nothing yet it is a small place to start one.
+function journalSide(r) {
+  const d = r.day, e = d.entry;
   const pending = d.material.filter(m => m.pending), used = d.material.filter(m => !m.pending);
   const piece = m => `<div class="jn rm"><time>${hm(m.t)}</time><div>${m.text ? esc(m.text).replace(/\n/g, '<br>') : ''}${m.by && m.by !== 'you' ? ` <span class="wd">${esc(jwho(m.by))}</span>` : ''}${jsmall(m.files)}</div>
     <button class="x" data-act="j-rm-mat" data-id="${esc(m.id)}" ${m.pending ? '' : 'data-used="1"'} title="${L('删除')}">×</button></div>`;
+  const head = `<div class="side-head"><h2>${L('日记')}</h2><span class="meta">${e.exists ? L('{0} 写于 {1}', esc(jwho(e.updated_by)), stamp(e.updated_at)) : ''}${e.sample ? ' · ' + L('文风参考') : ''}</span>
+      ${e.exists ? `<button class="hist-link" data-act="history" data-doc="journal:${d.date}">${L('修改记录')}</button>` : ''}</div>`;
+  if (state.jedit && state.jed) return jedHTML(r);
+  if (!e.exists && !d.material.length) return `<section class="side start" id="side-journal">${head}
+    <p class="help">${L('这一天还没有日记。先在下面记点什么。')} <button class="hist-link" data-act="j-edit">${L('自己写')}</button></p>
+    ${jcomposer(d.date)}</section>`;
   const toWrite = d.material.length && (!e.exists || d.pending);
-  let body, bar;
-  if (state.jedit) {
-    bar = `<button class="btn primary" data-act="j-save">${L('保存')}</button><button class="btn" data-act="j-cancel">${L('取消')}</button>`;
-    body = `<textarea class="editor" id="j-editor" spellcheck="false">${esc(state.jdraft)}</textarea>
-      ${e.exists && d.pending ? `<label class="check"><input type="checkbox" id="j-used"><span>${L('还没整理的 {0} 条素材，这次也写进去了', d.pending)}</span></label>` : ''}
-      <p class="help">${L('Markdown。要把一张照片或一段视频放在文中某处，单独写一行 ![说明](文件编号)；没放进文中的会排在日记后面。')}</p>`;
-  } else {
-    bar = `${toWrite ? `<button class="btn primary" data-act="${r.writer ? 'j-draft' : 'no-ai'}" data-for="journal">${e.exists ? L('把新素材整理进去') : L('让 AI 整理成日记')}</button>` : ''}
+  return `<section class="side" id="side-journal">${head}
+    <div class="bar">${toWrite ? `<button class="btn primary" data-act="${r.writer ? 'j-draft' : 'no-ai'}" data-for="journal">${e.exists ? L('把新素材整理进去') : L('让 AI 整理成日记')}</button>` : ''}
       <button class="btn" data-act="j-edit">${e.exists ? L('编辑') : L('自己写')}</button>
       ${r.writer && e.exists && d.material.length ? `<button class="btn" data-act="j-redraft">${L('重写')}</button>` : ''}
-      ${e.exists ? `<button class="btn" data-act="j-sample">${e.sample ? L('不再作为文风参考') : L('作为文风参考')}</button>${shareBtn('journal', d.date, e.title || d.date)}<button class="btn" data-act="j-rm">${L('删除')}</button>` : ''}`;
-    body = e.exists ? jentryHTML(d)
-      : `<div class="empty" style="padding:24px 0"><p>${d.material.length ? L('素材有了，还没有整理成日记。') : L('这一天还没有日记。先在下面记点什么。')}</p></div>`;
-  }
-  $('#view').innerHTML = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)} · ${L('日记')}${e.exists ? ' · ' + L('{0} 写于 {1}', esc(jwho(e.updated_by)), stamp(e.updated_at)) : ''}${e.sample ? ' · ' + L('文风参考') : ''}</span>
-      ${e.exists ? `<button class="hist-link" data-act="history" data-doc="journal:${d.date}">${L('修改记录')}</button>` : ''}</header>
-    ${state.jedit ? '' : daySides(d.date, 'journal', r.has_report, L('这一天有工作日报'))}
-    <div class="jnav"><a href="/journal" data-act="open-journal">${L('← 全部日记')}</a></div>
-    <div class="bar">${bar}</div>
-    ${body}
-    ${state.jedit ? '' : `
-      ${pending.length ? `<h2 class="sec">${e.exists ? L('还没整理进去的素材（{0}）', pending.length) : L('素材（{0}）', pending.length)}</h2>${pending.map(piece).join('')}` : ''}
-      ${used.length ? `<details class="jused"><summary>${L('已经写进日记的素材（{0}）', used.length)}</summary>${used.map(piece).join('')}</details>` : ''}
-      <h2 class="sec">${L('再记一点')}</h2>${jcomposer(d.date, false)}`}`;
-  if (state.jedit) $('#j-editor').focus();
-  else { $('#j-text').value = typed; drawJFiles(); }
-}
-// A day has two sides, each with a page of its own: the work report and the
-// journal. The switch under the date goes from one to the other, and a dot
-// on the other side says that there is something on it.
-function daySides(date, on, other, tip) {
-  if (!hasJournal() || date > state.today) return '';
-  const side = (name, label, link) => `<a class="seg ${on === name ? 'on' : ''}" ${link} ${on === name ? 'aria-current="page"' : `title="${esc(tip || '')}"`}>${label}${on !== name && other ? '<i></i>' : ''}</a>`;
-  return `<nav class="segs sides">${side('work', L('工作日报'), `href="/day/${date}" data-goto="${date}"`)}${side('journal', L('日记'), `href="/journal/${date}" data-jday="${date}"`)}</nav>`;
+      ${e.exists ? `${shareBtn('journal', d.date, e.title || d.date)}<button class="btn" data-act="j-rm">${L('删除')}</button>` : ''}</div>
+    ${e.exists ? jentryHTML(d) + tagChips(e.tags) : `<p class="help">${L('素材有了，还没有整理成日记。')}</p>`}
+    ${pending.length ? `<h2 class="sec">${e.exists ? L('还没整理进去的素材（{0}）', pending.length) : L('素材（{0}）', pending.length)}</h2>${pending.map(piece).join('')}` : ''}
+    ${used.length ? `<details class="jused"><summary>${L('已经写进日记的素材（{0}）', used.length)}</summary>${used.map(piece).join('')}</details>` : ''}
+    <h2 class="sec">${L('再记一点')}</h2>${jcomposer(d.date)}</section>`;
 }
 async function journalAct(t) {
-  const date = state.jdate, r = state.jday, took = async (work, done) => {
-    try { const res = await work(); if (res && res.day) state.jday.day = res.day; if (done) toast(done); }
+  const date = state.date, r = state.jday, took = async (work, done) => {
+    try { const res = await work(); if (res && res.day && state.jday === r) r.day = res.day; if (done) toast(done); }
     catch (err) { toast(L('失败：') + err.message); }
-    if (state.page === 'jday' && state.jdate === date) renderJournalDay();
+    if (!state.page && state.date === date) renderDay();
   };
   switch (t.dataset.act) {
-    case 'j-edit':
-      state.jdraft = r.day.entry.exists ? r.day.entry.text_md : '';
-      state.jedit = true; return renderJournalDay();
-    case 'j-cancel': state.jedit = false; return renderJournalDay();
+    case 'j-edit': return jedOpen(r);
+    case 'j-cancel':
+      if (jedDirty() && !confirm(L('放弃这次没保存的修改？'))) return;
+      jedClose();
+      return renderDay();
     case 'j-save': {
-      const e = r.day.entry, text = $('#j-editor').value, box = $('#j-used');
-      const body = { text_md: text, if_version: e.version };
+      if (jUploading) return toast(L('文件还在上传，稍等一下'));
+      const pend = $('#jed-tag');
+      if (pend && pend.value.trim()) jedAddTag(pend.value);
+      jedSync();
+      const s = state.jed, e = r.day.entry, box = $('#j-used'), mats = r.day.material;
+      const title = s.title.replace(/\s+/g, ' ').trim(), text = ((title ? '# ' + title + '\n\n' : '') + s.md.trim()).trim();
+      if (!text) return toast(L('还什么都没写'));
+      const placed = new Set(placedIn(text));
+      // What this editor put in and the text still places is written in;
+      // what was taken out of the text again waits as material.
+      const out = new Set(Object.entries(s.added).filter(([att]) => !placed.has(att)).map(([, id]) => id));
+      const body = { text_md: text, if_version: e.version, tags: s.tags };
       // A first entry by hand is written with the material in view; an edit
       // leaves what is waiting as it is, unless the box says otherwise.
-      if (e.exists && !(box && box.checked)) body.used_material_ids = [];
+      body.used_material_ids = !e.exists || (box && box.checked) ? mats.map(m => m.id).filter(id => !out.has(id)) : Object.values(s.added).filter(id => !out.has(id));
+      // A photo that came without words and was taken out of the text is
+      // not shown after it either: it is material again.
+      body.unused_material_ids = mats.filter(m => !m.pending && !m.text && (m.files || []).length && m.files.every(f => s.was.includes(f.id) && !placed.has(f.id))).map(m => m.id);
       try {
-        state.jday.day = (await api('PUT', '/api/journal/' + date, body)).day;
-        state.jedit = false; toast(L('已保存'));
-      } catch (err) { state.jdraft = text; toast(L('保存失败：') + err.message); }
-      return renderJournalDay();
+        r.day = (await api('PUT', '/api/journal/' + date, body)).day;
+        jedClose(); toast(L('已保存'));
+        loadDays().catch(() => {});
+      } catch (err) { toast(L('保存失败：') + err.message); return; }
+      return renderDay();
     }
     case 'j-draft':
     case 'j-redraft': {
@@ -2613,10 +3232,6 @@ async function journalAct(t) {
       document.querySelectorAll('#view .bar .btn').forEach(b => b.disabled = true);
       toast(L('正在整理，可能需要一分钟…'));
       return took(() => api('POST', `/api/journal/${date}/draft`, { rewrite }), L('日记写好了，可以直接改'));
-    }
-    case 'j-sample': {
-      const on = !r.day.entry.sample;
-      return took(() => api('PUT', `/api/journal/${date}/sample`, { on }), on ? L('以后写日记会参考这一篇的写法') : L('已不再作为参考'));
     }
     case 'j-rm':
       if (!confirm(L('删除这一天的日记？素材会留着，文字还能在修改记录里找回。'))) return;
@@ -2893,8 +3508,9 @@ async function route() {
     }
     else if (p === '/analysis') await openAnalysis(new URLSearchParams(location.search).get('p') || '');
     else if (p === '/inbox') await openInbox();
-    else if (p === '/journal' && hasJournal()) await openJournal();
-    else if ((m = p.match(/^\/journal\/(\d{4}-\d{2}-\d{2})$/)) && hasJournal()) await openJournalDay(m[1]);
+    else if (p === '/journal' && hasJournal()) { state.side = 'days'; state.listKind = 'journal'; await openDay(state.today, true); }
+    else if ((m = p.match(/^\/tag\/(.+)$/))) await openTag(decodeURIComponent(m[1]));
+    else if ((m = p.match(/^\/journal\/(\d{4}-\d{2}-\d{2})$/)) && hasJournal()) await openDay(m[1], true);
     else if ((m = p.match(/^\/brief\/(brief_[0-9a-f]+)$/))) await openBrief(m[1]);
     else if (p === '/boards') await openBoards('board_home');
     else if ((m = p.match(/^\/boards\/(sources|state)$/))) await openBoards(m[1]);
@@ -2907,24 +3523,25 @@ async function route() {
 }
 window.addEventListener('popstate', () => { if (leaving()) route(); });
 
-async function openDay(date) {
+async function openDay(date, toJournal) {
   if (!leaving()) return;
-  Object.assign(state, { date, page: null, tab: 'report' });
+  if (state.page) state.duo = false;
+  Object.assign(state, { date, page: null });
   // Opening a day opens the groups it is in; closing them again is up to the user.
   groupState['m:' + date.slice(0, 7)] = true;
   if (date.slice(0, 4) !== state.today.slice(0, 4)) groupState['y:' + date.slice(0, 4)] = true;
   go('/day/' + date);
   clearNav(); renderSide();
-  state.dayJournal = null;
-  const day = await api('GET', '/api/day/' + date);
+  // A day is one page: its journal and its work report are read together.
+  const [day, journal] = await Promise.all([api('GET', '/api/day/' + date),
+    hasJournal() && date <= state.today ? api('GET', '/api/journal/' + date).catch(() => null) : null]);
   if (state.page || state.date !== date) return;   // something else was opened meanwhile
-  state.day = day;
+  state.day = day; state.jday = journal;
+  // An entry that was being written when the page went away is taken up again.
+  if (journal && jedDraft(date, journal.day.entry.version)) return jedOpen(journal);
   renderDay();
-  if (hasJournal() && date <= state.today) api('GET', '/api/journal/' + date).then(r => {
-    if (state.page || state.date !== date || state.editing) return;
-    state.dayJournal = r;
-    if (r.day.entry.exists || r.day.material.length) renderDay();
-  }).catch(() => {});
+  // Asked for by its journal: bring that into view where it is not already.
+  if (toJournal) { const el = $('#side-journal'); if (el && el.getBoundingClientRect().top > innerHeight / 2) el.scrollIntoView(); }
 }
 async function reloadDay() {
   state.day = await api('GET', '/api/day/' + state.date);
@@ -2943,19 +3560,9 @@ function pendingNotes(d) {
   </div>`;
 }
 
-// What the journal holds for the day whose work report is open: whether there
-// is anything, and a line that says what.
-function journalOf(date) {
-  const r = state.dayJournal;
-  return !!r && r.day.date === date && (r.day.entry.exists || r.day.material.length > 0);
-}
-function journalTip(date) {
-  if (!journalOf(date)) return '';
-  const d = state.dayJournal.day, waiting = d.material.filter(m => m.pending).length;
-  return [d.entry.exists ? (d.entry.title || L('这一天有日记')) : '', waiting ? L('{0} 条素材还没整理', waiting) : ''].filter(Boolean).join(' · ');
-}
-function renderDay() {
-  const d = state.day, v = $('#view');
+// The work report's side of a day's page: the report with what it was
+// written from under it, or a small place to start one.
+function workSide(d) {
   const chips = (d.material || []).map(h => {
     const parts = [];
     if (h.sessions) parts.push(L('{0} 个会话', h.sessions));
@@ -2969,41 +3576,58 @@ function renderDay() {
   // What came in after the report was written, and when it gets in by itself.
   const behind = d.exists && d.behind > 0 ? `<span class="behind" title="${esc(d.date === state.today ? L('点“更新”现在写进去；不点的话，这一天过完后会自动补上') : L('点“更新”现在写进去；不点的话，下一次运行时会自动补上'))}"> · ${L('之后又有 {0} 条新素材', d.behind)}</span>` : '';
   const meta = d.exists ? (d.edited ? L('已手动修改，后续只追加不覆盖') : L('自动生成')) + built : '';
-  let body;
-  if (state.editing) {
-    body = `<textarea class="editor" id="editor" spellcheck="false">${esc(d.report)}</textarea>`;
-  } else if (state.tab === 'material') {
-    body = d.materialText ? `<pre class="material">${esc(d.materialText)}</pre>` : `<div class="empty"><p>${L('这一天还没有采集到素材。')}</p></div>`;
-  } else if (d.exists) {
-    body = `<div class="md">${markdown(d.report)}</div>`;
-  } else {
-    body = `<div class="empty"><p>${d.materialText ? L('素材已采集，还没有生成日报。') : L('这一天还没有日报。')}</p>
-            <button class="btn primary" data-act="build">${L('采集并生成日报')}</button></div>`;
-  }
-  v.innerHTML = `
-    <header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}${meta ? ' · ' + meta : ''}${behind}</span>${d.exists ? `<button class="hist-link" data-act="history" data-doc="${d.date}">${L('修改记录')}</button>` : ''}</header>
-    ${state.editing ? '' : daySides(d.date, 'work', journalOf(d.date), journalTip(d.date))}
-    ${!state.editing && d.exists ? `<div class="day-title">${d.title ? `<span>${esc(d.title)}</span>` : ''}<button class="hist-link" data-act="retitle">${d.title ? L('改标题') : L('加标题')}</button></div>` : ''}
-    <div class="bar">${state.editing
-      ? `<button class="btn primary" data-act="save">${L('保存')}</button><button class="btn" data-act="cancel">${L('取消')}</button>`
-      : `<button class="btn" data-act="edit">${d.exists ? L('编辑') : L('手写日报')}</button>
-         ${d.exists ? `<button class="btn${d.behind > 0 ? ' primary' : ''}" data-act="build">${L('更新')}</button><button class="btn" data-act="rebuild">${L('重新生成')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}` : ''}`}
-    </div>
-    ${!state.editing && !state.writer && state.role !== 'collector' ? `<p class="help" style="margin-top:-8px">${L('这里没有接 AI：生成的日报只是素材的提纲，不是写出来的。')} <button class="hist-link" data-act="no-ai" data-for="report">${L('怎么接 AI')}</button></p>` : ''}
-    ${state.editing ? '' : `
-      <div class="addrow"><input type="text" id="note" placeholder="${L('补充一条素材：开了什么会、做了什么不在电脑上的事…回车添加')}">
-        <button class="btn" data-act="note-photo" title="${esc(L('给这条笔记加照片'))}">${L('照片')}</button></div>${notePhotoRow()}
-      ${pendingNotes(d)}
-      <div class="chips">${chips}</div>
-      <div class="tabs"><button data-tab="report" class="${state.tab === 'report' ? 'on' : ''}">${L('日报')}</button>
-        <button data-tab="material" class="${state.tab === 'material' ? 'on' : ''}">${L('素材')}</button></div>`}
-    ${body}
-    ${!state.editing ? journalHTML(d) : ''}
-    ${!state.editing && (d.briefs || []).length ? `<h2 class="sec">${L('资料')}</h2><div class="card">${d.briefs.map(briefRow).join('')}</div>` : ''}`;
+  const head = `<div class="side-head"><h2>${L('工作日报')}</h2><span class="meta">${meta}${behind}</span>
+      ${d.exists ? `<button class="hist-link" data-act="history" data-doc="${d.date}">${L('修改记录')}</button>` : ''}</div>`;
+  if (state.editing) return `<section class="side" id="side-work">${head}
+    <div class="bar"><button class="btn primary" data-act="save">${L('保存')}</button><button class="btn" data-act="cancel">${L('取消')}</button></div>
+    <textarea class="editor" id="editor" spellcheck="false">${esc(d.report)}</textarea></section>`;
+  const noAI = !state.writer && state.role !== 'collector' ? `<p class="help">${L('这里没有接 AI：生成的日报只是素材的提纲，不是写出来的。')} <button class="hist-link" data-act="no-ai" data-for="report">${L('怎么接 AI')}</button></p>` : '';
+  // What is under the report: a line to add, what it was written from, and
+  // the notes and briefs of the day.
+  const tail = `<div class="addrow"><input type="text" id="note" placeholder="${L('补充一条素材：开了什么会、做了什么不在电脑上的事…回车添加')}">
+      <button class="btn" data-act="note-photo" title="${esc(L('给这条笔记加照片'))}">${L('照片')}</button></div>${notePhotoRow()}
+    ${pendingNotes(d)}
+    ${d.materialText ? `<details class="mat"><summary>${L('素材')}${chips}</summary><pre class="material">${esc(d.materialText)}</pre></details>` : ''}
+    ${journalHTML(d)}
+    ${(d.briefs || []).length ? `<h2 class="sec">${L('资料')}</h2><div class="card">${d.briefs.map(briefRow).join('')}</div>` : ''}`;
+  if (!d.exists) return `<section class="side start" id="side-work">${head}
+    <p class="help">${d.materialText ? L('素材已采集，还没有生成日报。') : L('这一天还没有日报。')}</p>
+    <div class="bar"><button class="btn primary" data-act="build">${L('采集并生成日报')}</button><button class="btn" data-act="edit">${L('手写日报')}</button></div>
+    ${noAI}${tail}</section>`;
+  return `<section class="side" id="side-work">${head}
+    <div class="bar"><button class="btn" data-act="edit">${L('编辑')}</button>
+      <button class="btn${d.behind > 0 ? ' primary' : ''}" data-act="build">${L('更新')}</button><button class="btn" data-act="rebuild">${L('重新生成')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}</div>
+    ${noAI}
+    <div class="day-title">${d.title ? `<span>${esc(d.title)}</span>` : ''}<button class="hist-link" data-act="retitle">${d.title ? L('改标题') : L('加标题')}</button></div>
+    <div class="effort-at"></div>
+    <div class="md">${markdown(d.report)}</div>
+    ${tail}</section>`;
+}
+// A day is one page. Where it has both a journal and a work report they
+// stand side by side, the journal first; where it has one, that one has the
+// page, and the other is a small place to start it underneath.
+function renderDay() {
+  const d = state.day, v = $('#view'), r = hasJournal() && d.date <= state.today ? state.jday : null;
+  if (state.jedit) jedSync();   // what is being written is carried over a redraw
+  const typed = { note: ($('#note') || {}).value || '', text: ($('#j-text') || {}).value || '' };
+  const head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
+  const written = !!r && (r.day.entry.exists || r.day.material.length > 0);
+  state.duo = false;
+  if (state.editing) v.innerHTML = head + workSide(d);
+  else if (state.jedit && r) v.innerHTML = head + journalSide(r);
+  else if (written && d.exists) { state.duo = true; v.innerHTML = `${head}<div class="day-cols">${journalSide(r)}${workSide(d)}</div>`; }
+  else v.innerHTML = head + (written ? journalSide(r) : '') + workSide(d) + (r && !written ? journalSide(r) : '');
+  v.classList.toggle('duo', state.duo);
   if (state.editing) $('#editor').focus();
+  else if (state.jedit && r) jedMount();
+  else {
+    if ($('#note')) $('#note').value = typed.note;
+    if ($('#j-text')) $('#j-text').value = typed.text;
+    drawJFiles();
+  }
   drawNotePhotos();
-  linkProjects(v);
-  if (!state.editing && state.tab !== 'material') annotateEffort(v, d.effort);
+  const work = $('#side-work');
+  if (work) { linkProjects(work); if (!state.editing) annotateEffort(work, d.effort); }
 }
 
 async function build(force) {
@@ -3285,8 +3909,10 @@ $('#view').addEventListener('click', async e => {
   if (link) { e.preventDefault(); state.side = 'days'; return openDay(link.dataset.goto); }
   const blink = e.target.closest('[data-brief]');
   if (blink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openBrief(blink.dataset.brief); }
+  const tlink = e.target.closest('[data-tag]');
+  if (tlink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openTag(tlink.dataset.tag); }
   const jlink = e.target.closest('[data-jday]');
-  if (jlink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openJournalDay(jlink.dataset.jday); }
+  if (jlink && !e.metaKey && !e.ctrlKey) { e.preventDefault(); state.side = 'days'; return openDay(jlink.dataset.jday, true); }
   const seg = e.target.closest('[data-inbox]');
   if (seg) return openInbox(seg.dataset.inbox);
   const bseg = e.target.closest('[data-board]');
@@ -3298,9 +3924,8 @@ $('#view').addEventListener('click', async e => {
     if (mark) { (mark.closest('.c-col') || mark).classList.add('on'); tip(mark.dataset.tip, e.clientX, e.clientY); }
     else tip('');
   }
-  const t = e.target.closest('[data-act],[data-tab]');
+  const t = e.target.closest('[data-act]');
   if (!t) return;
-  if (t.dataset.tab) { state.tab = t.dataset.tab; return renderDay(); }
   switch (t.dataset.act) {
     case 'edit':
       if (!state.day.exists) state.day.report = `# ${state.date}\n\n`;
@@ -3372,10 +3997,9 @@ $('#view').addEventListener('click', async e => {
     case 'note-photo': return $('#note-file').click();
     case 'home-note': return homeAdd('note');
     case 'home-journal': return homeAdd('journal');
-    case 'open-journal': e.preventDefault(); return openJournal();
     case 'j-pick': return $('#j-file').click();
     case 'j-add': return jadd(t.dataset.date);
-    case 'j-edit': case 'j-cancel': case 'j-save': case 'j-draft': case 'j-redraft': case 'j-sample': case 'j-rm': case 'j-rm-mat': return journalAct(t);
+    case 'j-edit': case 'j-cancel': case 'j-save': case 'j-draft': case 'j-redraft': case 'j-rm': case 'j-rm-mat': return journalAct(t);
     case 'j-style-save': {
       try {
         await api('PUT', '/api/journal-style', { instructions: $('#j-style').value, use_report: $('#j-report').checked });
@@ -3394,6 +4018,11 @@ $('#view').addEventListener('click', async e => {
     }
     case 'j-sample-rm': {
       try { await api('PUT', '/api/journal-style', { samples: state.jstyle.samples.filter(x => x.id !== t.dataset.id).map(x => ({ id: x.id })) }); }
+      catch (err) { toast(L('失败：') + err.message); return; }
+      await openConfig(); { const el = $('#sec-journal'); if (el) el.scrollIntoView(); } return;
+    }
+    case 'j-unmark': {
+      try { await api('PUT', `/api/journal/${t.dataset.date}/sample`, { on: false }); }
       catch (err) { toast(L('失败：') + err.message); return; }
       await openConfig(); { const el = $('#sec-journal'); if (el) el.scrollIntoView(); } return;
     }
@@ -3776,7 +4405,7 @@ $('#view').addEventListener('keydown', async e => {
     if (e.target.id === 'summary-editor') { e.preventDefault(); $('[data-act=summary-save]').click(); }
   }
 });
-window.addEventListener('beforeunload', e => { if (state.editing || state.jedit) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (state.editing || (state.jedit && jedDirty())) e.preventDefault(); });
 
 // ---- status and settings ----
 async function openStatus() {
@@ -3989,10 +4618,11 @@ async function openConfig() {
     <label class="check"><input type="checkbox" id="j-report" ${js.use_report ? 'checked' : ''}><span>${L('写日记时可以参考当天的工作日报')}</span></label>
     <p class="help">${L('只是单向参考：日记里可以提一句当天的工作；工作日报永远不会读日记。')}</p>
     <div class="bar" style="margin:10px 0 18px"><button class="btn primary" data-act="j-style-save">${L('保存写法')}</button></div>
-    <p class="help">${L('文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。也可以在某一天的日记上点“作为文风参考”。', js.limits.samples)}</p>
+    <p class="help">${L('文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。', js.limits.samples)}</p>
     ${js.samples.map(x => `<div class="jsample"><span><b>${esc(x.title || L('（没有标题）'))}</b> <span class="wd">${esc(clip(x.text.replace(/\s+/g, ' '), 60))}</span></span>
       <button class="btn small" data-act="j-sample-rm" data-id="${esc(x.id)}">${L('移除')}</button></div>`).join('')}
-    ${js.marked.map(x => `<div class="jsample"><span><a href="/journal/${esc(x.date)}" data-jday="${esc(x.date)}">${esc(x.date)}</a> <span class="wd">${esc(x.excerpt)}</span></span><span class="wd end">${L('标记过的日记')}</span></div>`).join('')}
+    ${js.marked.map(x => `<div class="jsample"><span><a href="/journal/${esc(x.date)}" data-jday="${esc(x.date)}">${esc(x.date)}</a> <span class="wd">${esc(x.excerpt)}</span></span><span class="wd end">${L('标记过的日记')}</span>
+      <button class="btn small" data-act="j-unmark" data-date="${esc(x.date)}">${L('移除')}</button></div>`).join('')}
     ${js.samples.length < js.limits.samples ? `<div class="bar" style="margin:12px 0 8px"><input type="text" id="j-sample-title" placeholder="${esc(L('标题（可以不填）'))}"></div>
     <textarea id="j-sample-text" rows="5" style="font-family:inherit" maxlength="${js.limits.sample}" placeholder="${esc(L('把一篇以前的日记贴在这里'))}"></textarea>
     <div class="bar" style="margin:10px 0 30px"><button class="btn" data-act="j-sample-add">${L('加为文风参考')}</button></div>` : '<div style="height:30px"></div>'}` : ''}
@@ -4153,7 +4783,6 @@ document.addEventListener('touchend', e => {
 document.addEventListener('touchcancel', () => { swipe = null; });
 $('#nav-home').onclick = openHome;
 $('#nav-inbox').onclick = () => openInbox('active');
-$('#nav-journal').onclick = () => openJournal();
 $('#nav-boards').onclick = () => openBoards(state.boardPart);
 $('#nav-out').onclick = async () => { try { await api('POST', '/api/signout'); } catch (_) {} location.replace('/'); };
 $('#nav-status').onclick = openStatus;

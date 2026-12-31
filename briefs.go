@@ -462,7 +462,8 @@ func cleanTags(in []string) ([]string, error) {
 	var out []string
 	for _, t := range in {
 		// One spelling per tag, so that "Returns" and "#returns" are the same.
-		t = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(t), "#")))
+		// "#travel#" is how some sites write a topic; the marks are not part of it.
+		t = strings.ToLower(strings.TrimSpace(strings.Trim(strings.TrimSpace(t), "#＃")))
 		if t == "" || contains(out, t) {
 			continue
 		}
@@ -472,7 +473,7 @@ func cleanTags(in []string) ([]string, error) {
 		out = append(out, t)
 	}
 	if len(out) > 20 {
-		return nil, usageErr("", "a brief holds at most 20 tags.")
+		return nil, usageErr("", "at most 20 tags.")
 	}
 	return out, nil
 }
@@ -1697,6 +1698,16 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 			return nil, "", true, err
 		}
 		return map[string]any{"ok": true, "brief": out.Brief}, out.Brief.Title + " is now " + out.Brief.Status + ".", true, nil
+	case "tag":
+		if len(c.Args) == 1 && !c.Has("clear") {
+			if err := call("GET", one, nil); err != nil {
+				return nil, "", true, err
+			}
+		} else if err := call("PATCH", one, map[string]any{"tags": briefTagArgs(c)}); err != nil {
+			return nil, "", true, err
+		}
+		res, text := briefTagsSaid(out.Brief, len(c.Args) > 1 || c.Has("clear"))
+		return res, text, true, nil
 	case "attach":
 		ref, err := hubUpload(cfg, one+"/attachments", c.Arg(1))
 		if err != nil {
@@ -1705,6 +1716,35 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		return map[string]any{"ok": true, "attachment": ref}, "Attached " + ref.Name + ".", true, nil
 	}
 	return nil, "", true, fail("open the hub's page: "+cfg.HubURL, "a brief is thrown away and brought back on the hub, by the user.")
+}
+
+// briefTagArgs is what `brief tag` was given after the id: none with --clear.
+func briefTagArgs(c *Ctx) []string {
+	if c.Has("clear") || len(c.Args) < 2 {
+		return []string{}
+	}
+	return c.Args[1:]
+}
+
+// briefTagsSaid is the answer of `brief tag`, after a change or a look.
+func briefTagsSaid(b Brief, changed bool) (any, string) {
+	tags := b.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	res := map[string]any{"id": b.ID, "tags": tags}
+	if changed {
+		res["ok"] = true
+	}
+	switch {
+	case len(tags) == 0 && changed:
+		return res, b.Title + " has no topics now."
+	case len(tags) == 0:
+		return res, b.Title + " has no topics."
+	case changed:
+		return res, b.Title + " is now #" + strings.Join(tags, " #") + "."
+	}
+	return res, "#" + strings.Join(tags, " #")
 }
 
 func briefText(b Brief) string {
@@ -1876,6 +1916,38 @@ func briefCommands() []*Cmd {
 					return nil, "", err
 				}
 				return map[string]any{"ok": true, "brief": b.linked(baseURL(loadConfig()))}, b.Title + " is now " + b.Status + ".", nil
+			},
+		},
+		{
+			Path:    []string{"brief", "tag"},
+			Summary: "Show, or set, the topics of a brief.",
+			Discussion: "With tags, they replace the ones the brief has; with none, the ones it has are printed. A brief's tags and the journal's topics are the same: " +
+				"`daybook tag list` shows every one in use, `daybook tag show <tag>` what carries one.",
+			Args:     []Arg{idArg, {Name: "tag", Summary: "A topic, with or without the #.", Optional: true, Rest: true}},
+			Opts:     []Opt{{Name: "clear", Summary: "Take every topic off the brief."}},
+			Examples: []string{"daybook brief tag brief_1a2b3c travel japan", "daybook brief tag brief_1a2b3c --clear"},
+			Run: func(c *Ctx) (any, string, error) {
+				if len(c.Args) > 1 && c.Has("clear") {
+					return nil, "", usageErr("", "give tags, or --clear, not both.")
+				}
+				if res, text, handled, err := briefOnHub("tag", c); handled {
+					return res, text, err
+				}
+				if len(c.Args) == 1 && !c.Has("clear") {
+					b, err := readBrief(c.Arg(0))
+					if err != nil {
+						return nil, "", err
+					}
+					res, text := briefTagsSaid(b, false)
+					return res, text, nil
+				}
+				tags := briefTagArgs(c)
+				b, err := updateBrief(c.Arg(0), BriefInput{Tags: &tags}, cliAuthor())
+				if err != nil {
+					return nil, "", err
+				}
+				res, text := briefTagsSaid(b, true)
+				return res, text, nil
 			},
 		},
 		{

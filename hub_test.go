@@ -718,10 +718,10 @@ func TestMCPTools(t *testing.T) {
 		adminTools  = "list_devices device_status create_collector_job get_job list_jobs get_config update_config generate_report save_theme"
 	)
 	for tok, want := range map[string]string{
-		muse:       "create_brief update_brief complete_checklist_item archive_brief list_briefs get_brief get_brief_photo upload_attachment search_entries",
-		reader:     "list_briefs get_brief get_brief_photo search_entries",
+		muse:       "create_brief update_brief complete_checklist_item archive_brief list_briefs get_brief get_brief_photo upload_attachment search_entries list_tags get_tag",
+		reader:     "list_briefs get_brief get_brief_photo search_entries list_tags get_tag",
 		journal:    "search_entries get_day get_letter get_effort list_projects get_project list_summaries get_summary get_document_history list_days",
-		everything: "create_brief update_brief complete_checklist_item archive_brief list_briefs get_brief get_brief_photo upload_attachment search_entries get_day add_note " + stateTools + " " + metricTools + " " + boardTools + " generate_summary draft_roadmap get_letter generate_letter rename_project hide_project get_effort list_projects get_project write_roadmap list_summaries get_summary write_summary get_document_history list_days update_report transfer_state restore_widget delete_board",
+		everything: "create_brief update_brief complete_checklist_item archive_brief list_briefs get_brief get_brief_photo upload_attachment search_entries get_day add_note " + stateTools + " " + metricTools + " " + boardTools + " list_tags get_tag generate_summary draft_roadmap get_letter generate_letter rename_project hide_project get_effort list_projects get_project write_roadmap list_summaries get_summary write_summary get_document_history list_days update_report transfer_state restore_widget delete_board",
 		s.token("watcher", "state:read", "metrics:read", "boards:read"): "list_states get_state state_history list_metrics query_series list_sources describe_source query_snapshots list_boards get_board",
 		// The hub itself is not part of "all": it is given by name.
 		s.token("operator", "admin:write"): adminTools,

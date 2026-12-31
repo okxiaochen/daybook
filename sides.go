@@ -42,6 +42,8 @@ var sidedRoutes = map[string]bool{
 	"POST /api/attachments": true, "GET /api/attachments/{id}": true,
 	"GET /api/boards": true, "GET /api/boards/{id}": true, "GET /api/widgets/{id}/view": true,
 	"GET /widget-frame/{id}": true,
+	// The topics of the briefs of that side; the journal's are left out.
+	"GET /api/tags": true, "GET /api/tags/{tag}": true,
 }
 
 // sidedTools are the tools such a token is shown and may call.
@@ -49,6 +51,7 @@ var sidedTools = map[string]bool{
 	"create_brief": true, "update_brief": true, "complete_checklist_item": true, "archive_brief": true,
 	"list_briefs": true, "get_brief": true, "get_brief_photo": true, "upload_attachment": true, "search_entries": true,
 	"list_boards": true, "get_board": true,
+	"list_tags": true, "get_tag": true,
 }
 
 func otherSide(area string) error {

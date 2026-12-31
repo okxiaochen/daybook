@@ -379,6 +379,7 @@ func commands() []*Cmd {
 	all = append(all, letterCommand())
 	all = append(all, briefCommands()...)
 	all = append(all, journalCommands()...)
+	all = append(all, tagCommands()...)
 	all = append(all, toolCommands()...)
 	all = append(all, shareCommands()...)
 	all = append(all, tokenCommands()...)

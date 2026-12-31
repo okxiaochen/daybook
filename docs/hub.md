@@ -275,7 +275,10 @@ How every tool behaves:
 | `list_journal` | `journal:read` | The days of the journal: which have an entry, and how much is pending. |
 | `get_journal_day` | `journal:read` | A day: the entry and its `version`, the material, the user's `style`, and the `work_report` when they allow it and the token has `days:read`. |
 | `get_journal_photo` | `journal:read` | One of the day's photos, as a picture the model can look at (up to 5 MB). Not a video. |
-| `write_journal` | `journal:write` | Save the day's entry. With an entry there: `if_version`. `used_material_ids` says which pieces it took in (default all). |
+| `write_journal` | `journal:write` | Save the day's entry. With an entry there: `if_version`. `used_material_ids` says which pieces it took in (default all). `tags` sets its topics; left out, they stay. |
+| `set_journal_tags` | `journal:write` | Give an entry its topics, replacing the ones it has, without touching its text. An empty list takes them off. |
+| `list_tags` | `briefs:read` or `journal:read` | The topics that entries and briefs carry, the most used first. The journal's are counted only with `journal:read`. |
+| `get_tag` | `briefs:read` or `journal:read` | The entries and the briefs that carry one topic. |
 | `update_journal_style` | `journal:write` | Set how the journal is written: `instructions`, `use_report`, `add_samples`, `remove_sample_ids`. Only what is sent changes. |
 | `list_states`, `get_state`, `state_history` | `state:read` | What there is, one state, and who held or changed it. |
 | `claim_state` | `state:write` | Take something only one can hold. Taken: `claimed: false` and who holds it. |
@@ -346,7 +349,7 @@ any of your machines:
 
 | Command | Tool |
 |---|---|
-| `daybook brief add`, `list`, `show`, `check`, `status`, `attach` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment` |
+| `daybook brief add`, `list`, `show`, `check`, `status`, `attach`, `tag` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment`, `update_brief` |
 | `daybook note`, `show`, `days`, `search` | `add_note`, `get_day`, `list_days`, `search_entries` |
 | `daybook edit` | `update_report` |
 | `daybook project list`, `show`, `roadmap`, `roadmap --draft` | `list_projects`, `get_project`, `write_roadmap`, `draft_roadmap` |
@@ -356,6 +359,7 @@ any of your machines:
 | `daybook stats` | `get_effort` |
 | `daybook history` | `get_document_history` (and the write tools, to restore) |
 | `daybook journal add`, `list`, `show`, `write` | `add_journal_material`, `list_journal`, `get_journal_day`, `write_journal` |
+| `daybook journal tag`, `daybook tag list`, `tag show` | `set_journal_tags`, `list_tags`, `get_tag` |
 | `daybook journal style`, `sample add`, `sample rm` | `update_journal_style` |
 | `daybook state list`, `get`, `set`, `claim`, `release`, `transfer`, `history` | `list_states`, `get_state`, `set_state`, `claim_state`, `release_state`, `transfer_state`, `state_history` |
 | `daybook metric list`, `report`, `series`, `snapshot` | `list_metrics`, `report_metric`, `query_series`, `report_snapshot` |
@@ -512,8 +516,8 @@ the volume larger and raises this setting with it
 ([self-hosting](self-hosting.md#the-short-way-flyio)). Files are kept on the
 hub only; a collector holds none of them.
 
-**From a collector.** `daybook brief add`, `list`, `show`, `check`, `status`
-and `attach`, run on a machine that joined a hub, act on the hub's briefs
+**From a collector.** `daybook brief add`, `list`, `show`, `check`, `status`,
+`attach` and `tag`, run on a machine that joined a hub, act on the hub's briefs
 with that machine's device token. Deleting and restoring are done on the
 hub.
 
@@ -699,12 +703,22 @@ days are listed. It is the first line of the report, after the date:
   the title of each day's journal entry and shows that one first; with the
   page turned to "work" it shows the report's. A journal title is never in
   anything a token without `journal:read` can read.
+- Above the list of days, on a hub, a row filters it: **All**, **Journal**
+  (days with an entry or material waiting), **Report** (days with work), and
+  a topic. A filter also picks the title a day shows, and opening a day from
+  the journal list or a topic lands on its journal. The choice is kept in the
+  browser. There is no separate journal page in the sidebar any more;
+  `/journal` opens today with the list turned to the journal.
 
 ## The journal
 
-A private diary beside the work reports. On the page a day has two sides,
-Work report and Journal, with a switch under the date; each is a page of
-its own, and a dot on the other side's name says there is something there.
+A private diary beside the work reports. On the page a day is one page that
+holds both: with a journal and a report they stand side by side (the journal
+on the left), one above the other where the window is narrow; with one of
+them, that one has the page and the other is a small way in underneath. The
+sidebar's list of days can be held to the days that have a journal, or to
+those that have a report. Each side has its own Share: a link to the journal
+never carries the report, nor the other way round.
 The two are kept apart on purpose:
 a report is a record of work, written again from what the machines gathered,
 and may be read by an agent you gave the days to; the journal is what you
@@ -729,12 +743,13 @@ that an agent added to or wrote a day, never what.
 
 - *Material*: what was dropped into the day. A piece is a few lines (up to
   4000 characters), up to 20 files, or both, with the time it was added. On
-  the page: the box on the Journal page (for today or an earlier day), the
-  "To the journal" button on the home page, or `daybook journal add`.
+  the page: the box under the journal on a day's page, the "To the journal"
+  button on the home page, or `daybook journal add`.
 - *The entry*: the day written up, in Markdown, at most 60 000 characters. A
   first line `# Title` is its title. A line of its own,
   `![a caption](att_…)`, places one of the day's photos, clips or
   recordings there; files the entry does not place are shown after it.
+  Besides what a brief's text takes, `==words==` are highlighted.
 
 A piece of material is *pending* until an entry was written from it. Material
 added after the entry exists is pending again, and the page offers to work it
@@ -744,7 +759,7 @@ in. A day that has not begun has no journal.
 
 | | Sees photos | How |
 |---|---|---|
-| You | yes | "Write it myself" / "Edit" on the day, or `daybook journal write` |
+| You | yes | "Write it myself" / "Edit" on the day (the editor below), or `daybook journal write` |
 | An AI of yours over MCP, given `journal:write` | yes, with `get_journal_photo` | "write up today's journal" in that AI |
 | The hub's own model | no: it is given your words, and each file's kind, id and name | "Have AI write it up" on the day, or `daybook journal draft` |
 
@@ -753,6 +768,34 @@ one (the day's words are sent to it, and it writes with its own
 `review_cmd`), else the hub's `review_cmd`, else its `summarizer_cmd`. A hub
 with none of them says so and writes nothing. No model is shown a video or a
 recording: it goes by what you wrote next to it.
+
+**The editor.** Writing or editing an entry on the page shows it as it will
+read: a title (the entry's first line, `# Title`), a row of tools (heading,
+bold, highlight, strikethrough, lists, quote, divider, photo or video,
+link), the text with its photos in place and a caption under each, and the
+entry's topics. What it saves is the same Markdown everyone else writes. A
+photo put in there joins the day's material; one taken out of the text again
+is not deleted, it waits as material. Before it opens an entry the editor
+draws the text both ways, and an entry it could not hand back unchanged (one
+with an HTML comment, say) is edited as Markdown instead; "Markdown" in the
+tool row switches by hand. What is being written is kept for that browser
+tab until it is saved or given up, so a phone that drops the page gives the
+text back.
+
+**Topics.** An entry can carry up to 20 tags, and they are the same topics a
+brief's `tags` are: lower-case, without the `#`, one spelling however they
+were typed. `GET /api/tags` lists the topics in use with how many entries and
+briefs carry each; `GET /api/tags/{tag}` and the page `/tag/{tag}` list what
+carries one. They are set with the entry (`tags` of `write_journal`, of
+`PUT /api/journal/{date}` and `--tag` of `daybook journal write`) or by
+themselves (`set_journal_tags`, `PUT /api/journal/{date}/tags`,
+`daybook journal tag`); removing the entry removes them. A brief's are its
+`tags` (`create_brief`, `update_brief`, `--tag` of `daybook brief add`,
+`daybook brief tag <id>`, the Tags field of its form). Nothing else has to
+be kept: a topic that nothing carries any more is gone. What a caller is
+shown follows its scopes: the journal's topics and entries only with
+`journal:read`, the briefs' with `briefs:read`, and a caller held to one side
+gets the briefs of that side and nothing of the journal.
 
 **Whose text it is.** Every text an entry ever had is in its history, with
 who wrote it (`/api/history?doc=journal:<date>`, "History" on the day), and
@@ -768,7 +811,10 @@ agent as `style`:
   characters). Empty means a few plain paragraphs in the first person,
   without headings, lists or a summing up.
 - `examples`: up to 8 entries you wrote before and pasted in (8000 characters
-  each), and the newest 3 entries you marked "Use as an example of my voice".
+  each), and the newest 3 entries marked as an example. The page no longer
+  offers the mark on each entry; the ones marked before are listed under
+  Settings → Journal, where the mark can be taken off
+  (`PUT /api/journal/{date}/sample`).
   They are for tone, length and form; the instructions tell the model to take
   none of their content.
 
@@ -777,7 +823,11 @@ daybook journal add "带孩子去了海边" --attach beach.jpg
 daybook journal add --date 2026-12-28 "补一句：那天下雪了"
 daybook journal show                 # today: the entry, and what is pending
 daybook journal draft                # the hub's model writes it up; --rewrite starts over
-daybook journal write --file entry.md
+daybook journal write --file entry.md --tag travel --tag family
+daybook journal tag                  # today's topics; with words, sets them; --clear takes them off
+daybook brief tag brief_1a2b3c travel   # a brief's topics, the same way
+daybook tag list                     # every topic, with how much carries it
+daybook tag show travel              # the entries and briefs under one
 daybook journal style "短一点，口语，不要小标题" --report off
 daybook journal sample add --file old-entry.md --title "去年冬天"
 ```
@@ -1134,7 +1184,10 @@ for a file over 25 MB, `507` when the room for files is used up.
 | `GET /api/journal?from=…&to=…&limit=60` | `journal:read` | `{days, today}`: the days that have an entry or material, newest first. |
 | `GET /api/journal/{date}` | `journal:read` | `{day, writer, has_report}`; `day` is `{entry, material, pending}`. |
 | `POST /api/journal/{date}/material` | `journal:write` | `{"text": …, "attachment_ids": […], "idempotency_key": …}` |
-| `PUT /api/journal/{date}` | `journal:write` | `{"text_md": …, "if_version": n, "used_material_ids": […]}`. Stale: `409`. |
+| `PUT /api/journal/{date}` | `journal:write` | `{"text_md": …, "if_version": n, "used_material_ids": […], "unused_material_ids": […], "tags": […]}`. Stale: `409`. `unused_material_ids` makes pieces pending again; `tags` left out keeps the topics. |
+| `PUT /api/journal/{date}/tags` | `journal:write` | `{"tags": […]}`: the entry's topics, replacing the ones it has. |
+| `GET /api/tags` | any token | `{tags: [{tag, count, journal, briefs}]}`, of what the caller's scopes read. |
+| `GET /api/tags/{tag}` | any token | `{tag, journal, briefs, tags}`: the entries and briefs that carry it. |
 | `POST /api/journal/files?name=…` | `journal:write` | A photo, a clip (up to 100 MB) or a recording for the journal. |
 | `POST /api/journal/{date}/draft` | `journal:write` | Has the hub's own model write the day up. `{"rewrite": true}` starts over. |
 | `GET /api/journal-style`, `PUT /api/journal-style` | `journal:read`, `journal:write` | How the journal is written: `instructions`, `use_report`, the examples. |

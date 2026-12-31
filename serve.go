@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -261,6 +262,7 @@ func newServer(port int) http.Handler {
 	oauthRoutes(hub)
 	briefRoutes(hub)
 	journalRoutes(hub)
+	tagRoutes(hub)
 	shareRoutes(hub)
 	deviceRoutes(hub)
 	stateRoutes(hub)
@@ -304,19 +306,42 @@ func newServer(port int) http.Handler {
 			Report       bool   `json:"report"`
 			Title        string `json:"title,omitempty"`
 			JournalTitle string `json:"journal_title,omitempty"`
+			// Work says that the day has work collected or a report; Journal
+			// that it has an entry or material for one. Tags are that
+			// entry's topics.
+			Work    bool     `json:"work,omitempty"`
+			Journal bool     `json:"journal,omitempty"`
+			Tags    []string `json:"tags,omitempty"`
 		}
 		today := time.Now().Format(dateFmt)
-		days := []day{}
-		seenToday := false
-		for _, d := range listDays() {
-			if d == today {
-				seenToday = true
+		// A day is listed for its work, for its journal, or for both: one
+		// with a journal and no work at all is a day like any other.
+		written := map[string]bool{}
+		for _, d := range journalDates() {
+			if st, err := os.Stat(materialPath(d)); fileExists(journalPath(d)) || (err == nil && st.Size() > 0) {
+				written[d] = true
 			}
-			days = append(days, day{d, fileExists(reportPath(d)), dayTitle(d), journalDayTitle(d)})
 		}
-		if !seenToday {
-			days = append([]day{{Date: today, JournalTitle: journalDayTitle(today)}}, days...)
+		worked := map[string]bool{}
+		for _, d := range listDays() {
+			worked[d] = true
 		}
+		listed := map[string]bool{}
+		days := []day{}
+		add := func(d string) {
+			if !listed[d] {
+				listed[d] = true
+				days = append(days, day{d, fileExists(reportPath(d)), dayTitle(d), journalDayTitle(d), worked[d], written[d], journalTags(d)})
+			}
+		}
+		add(today)
+		for d := range worked {
+			add(d)
+		}
+		for d := range written {
+			add(d)
+		}
+		sort.Slice(days, func(i, j int) bool { return days[i].Date > days[j].Date })
 		cfg := loadConfig()
 		sendJSON(w, 200, map[string]any{"today": today, "days": days, "host": cfg.Host, "version": Version, "uiLanguage": cfg.UILanguage, "appearance": cfg.Appearance, "binary": selfForUpdate(), "project": projectURL(cfg), "briefs": briefCounts(), "hub": hubCounts(), "role": cfg.Role, "hubURL": cfg.HubURL,
 			"writer": reportWriter(cfg), "journalWriter": journalWriter(cfg)})
