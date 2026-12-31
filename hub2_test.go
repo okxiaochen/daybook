@@ -2714,3 +2714,110 @@ func TestSourceChecksAreMarked(t *testing.T) {
 		}
 	}
 }
+
+// A hub that has a device write its reports has it write the rest too, and
+// says only what kind of writing it is.
+func TestAHubAsksItsWriterForReviewsAndTheLetterToo(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.Role, cfg.SummarizerCmd, cfg.ReviewCmd = "hub", "none", ""
+	if _, _, err := addDevice("devbox", byYou); err != nil {
+		t.Fatal(err)
+	}
+	cfg.SummarizerDevice = "devbox"
+	oldWait, oldLook := deviceModelWait, jobLookEvery
+	deviceModelWait, jobLookEvery = 5*time.Second, 5*time.Millisecond
+	defer func() { deviceModelWait, jobLookEvery = oldWait, oldLook }()
+	// The device: it answers each job with the kind of writing it was asked for.
+	stop, stopped := make(chan struct{}), false
+	away := func() {
+		if !stopped {
+			close(stop)
+			stopped = true
+		}
+	}
+	defer away()
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(2 * time.Millisecond):
+			}
+			for _, j := range loadJobs() {
+				if j.Device != "devbox" || j.Capability != "model.run" || j.Status != jobPending {
+					continue
+				}
+				var p map[string]string
+				_ = json.Unmarshal(j.Params, &p)
+				_, named := p["use"]
+				res, _ := json.Marshal(map[string]string{"text": fmt.Sprintf("use=%q named=%v fields=%d from %q", p["use"], named, len(p), p["prompt"])})
+				_, _ = reportJob("devbox", j.ID, jobDone, res, "")
+			}
+		}
+	}()
+	for name, c := range map[string]struct {
+		write func(Config, string) (string, error)
+		want  string
+	}{
+		"a report":    {summarize, `use="" named=false fields=1 from "the text"`},
+		"a review":    {review, `use="review" named=true fields=2 from "the text"`},
+		"the letter":  {writeAsLetter, `use="letter" named=true fields=2 from "the text"`},
+		"the journal": {journalModel, `use="review" named=true fields=2 from "the text"`},
+	} {
+		if got, err := c.write(cfg, "the text"); err != nil || got != c.want {
+			t.Errorf("%s: %q %v, want %q", name, got, err, c.want)
+		}
+	}
+	// With the device away nothing is written here in its place, and nothing
+	// is left waiting for it to write later.
+	away()
+	deviceModelWait = 20 * time.Millisecond
+	_, err := review(cfg, "later")
+	var failed *CLIError
+	if !errors.As(err, &failed) || !strings.Contains(failed.Msg, "devbox") || !strings.Contains(failed.Hint, "try again when devbox is online") {
+		t.Errorf("with the device away: %v", err)
+	}
+	for _, j := range loadJobs() {
+		if j.Status == jobPending {
+			t.Errorf("%s is still waiting", j.ID)
+		}
+	}
+}
+
+// The device chooses the command: the hub's word picks among the ones set here
+// and can add none.
+func TestALentModelIsTheDevicesOwnCommand(t *testing.T) {
+	cfg := sandbox(t)
+	cfg.LendModel = "on"
+	cfg.SummarizerCmd, cfg.ReviewCmd = "cat >/dev/null; echo daily", "cat >/dev/null; echo strong"
+	for use, want := range map[string]string{"": "daily", writeReview: "strong", writeLetter: "strong", "poem": "daily", "echo x; id": "daily"} {
+		if got, err := lentText(cfg, use, "hi"); err != nil || strings.TrimSpace(got) != want {
+			t.Errorf("%q: %q %v", use, got, err)
+		}
+	}
+	// Without a command for reviews, the one for reports writes them.
+	for _, none := range []string{"", "none"} {
+		cfg.ReviewCmd = none
+		for _, use := range []string{writeReview, writeLetter} {
+			if got, err := lentText(cfg, use, "hi"); err != nil || strings.TrimSpace(got) != "daily" {
+				t.Errorf("review_cmd %q, %q: %q %v", none, use, got, err)
+			}
+		}
+	}
+	// And the other way round.
+	cfg.SummarizerCmd, cfg.ReviewCmd = "none", "cat >/dev/null; echo strong"
+	if got, err := lentText(cfg, "", "hi"); err != nil || strings.TrimSpace(got) != "strong" {
+		t.Errorf("only a review command: %q %v", got, err)
+	}
+	cfg.ReviewCmd = "none"
+	if _, err := lentText(cfg, writeReview, "hi"); err == nil {
+		t.Error("a machine with no command wrote")
+	}
+	// The same through a job, as the hub sends it.
+	cfg.SummarizerCmd, cfg.ReviewCmd = "cat >/dev/null; echo daily", "cat >/dev/null; echo strong"
+	raw, _ := json.Marshal(map[string]string{"prompt": "hi", "use": writeReview})
+	res, err := doJob(cfg, Job{ID: "job_t", Capability: "model.run", Params: raw})
+	if out, _ := json.Marshal(res); err != nil || !strings.Contains(string(out), "strong") {
+		t.Errorf("through a job: %s %v", out, err)
+	}
+}

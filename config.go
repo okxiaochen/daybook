@@ -74,9 +74,9 @@ type Config struct {
 	HubURL           string   `json:"hub_url" help:"on a collector: the address of the hub it sends to; set by daybook join, emptied by daybook leave"`
 	HubToken         string   `json:"-"` // the device token; kept in a file of its own that only the user can read
 	PushDetail       string   `json:"push_detail" help:"on a collector: how much of what it gathers leaves the machine. full sends prompts, commit subjects and titles; short cuts each prompt to 80 characters and leaves file names out; counts sends only how many and when"`
-	LendModel        string   `json:"lend_model" help:"on a collector: on lets its hub have the reports written by this machine's AI command line (summarizer_cmd), for a hub on a server where nobody is logged in to one. The hub sends the text to write from, never a command"`
+	LendModel        string   `json:"lend_model" help:"on a collector: on lets its hub have reports, reviews, roadmaps and the journal written by this machine's AI command lines (summarizer_cmd, review_cmd), for a hub on a server where nobody is logged in to one. The hub sends the text to write from and the kind of writing, never a command"`
 	ApprovedSources  []string `json:"approved_sources,omitempty"` // metric sources allowed here once, by what exactly was allowed
-	SummarizerDevice string   `json:"summarizer_device" help:"on a hub: the device that writes the reports with its own AI command line, instead of summarizer_cmd here; it needs lend_model on. Empty writes here"`
+	SummarizerDevice string   `json:"summarizer_device" help:"on a hub: the device that writes for this hub (reports, reviews, roadmaps, the journal) with its own AI command lines, instead of summarizer_cmd and review_cmd here; it needs lend_model on. Empty writes here"`
 	Timezone         string   `json:"timezone" help:"on a hub: the time zone its days are cut in, e.g. Asia/Shanghai; for a server whose own clock is in another zone. Empty uses the machine's, or the first device's that says where it is"`
 	MetricCmds       []string `json:"metric_cmds" help:"commands a metric source may run on this machine, each as name=command line, e.g. signups=psql -Atc 'select count(*) from users'. A source names one of them and can pass plain words as arguments; it never supplies a command line"`
 	// ProjectNames corrects project names: old name -> new name, or "-" to

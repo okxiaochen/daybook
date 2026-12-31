@@ -490,7 +490,9 @@ func doctor(cfg Config, checkRemotes bool) []Check {
 
 	// A review command that silently falls back or is missing its program
 	// would only be discovered at the end of a quarter.
-	if rc := strings.TrimSpace(cfg.ReviewCmd); rc == "" {
+	if rc := strings.TrimSpace(cfg.ReviewCmd); cfg.Role == "hub" && cfg.SummarizerDevice != "" {
+		add("review model", "ok", "reviews, roadmaps and the journal are written by "+cfg.SummarizerDevice+" with the command it keeps for them", "")
+	} else if rc == "" {
 		add("review model", "ok", "uses summarizer_cmd; a stronger model is recommended for reviews and roadmaps", "")
 	} else if !onModelPath(cfg, strings.Fields(rc)[0]) {
 		add("review model", "problem", strings.Fields(rc)[0]+" is not on PATH",

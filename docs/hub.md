@@ -749,8 +749,9 @@ in. A day that has not begun has no journal.
 | An AI of yours over MCP, given `journal:write` | yes, with `get_journal_photo` | "write up today's journal" in that AI |
 | The hub's own model | no: it is given your words, and each file's kind, id and name | "Have AI write it up" on the day, or `daybook journal draft` |
 
-The hub's own model is `review_cmd`, else `summarizer_cmd`, else the device
-named by `summarizer_device`, to which the day's words are then sent. A hub
+The hub's own model is the device named by `summarizer_device` when there is
+one (the day's words are sent to it, and it writes with its own
+`review_cmd`), else the hub's `review_cmd`, else its `summarizer_cmd`. A hub
 with none of them says so and writes nothing. No model is shown a video or a
 recording: it goes by what you wrote next to it.
 
@@ -1027,7 +1028,13 @@ in to one, a device's: `daybook join … --lend-model` on that machine and
 on that device's row under Settings → Devices. The hub then sends that
 machine the text to write from, never a command, and waits for it to be
 online. This holds for a hub whose own `summarizer_cmd` is `none`, as in the
-container image. Where nobody writes, the buttons that need a model stay on
+container image. That device writes the rest too: month, quarter and year
+reviews, roadmap drafts, the journal and the year's letter. The hub says
+which kind of writing it is and the device picks among its own commands:
+`summarizer_cmd` for a report, `review_cmd` for a review, a roadmap or the
+journal, and for the letter the strongest model that answers. A device on a
+version from before 0.1.26-beta.5 writes them all with `summarizer_cmd`.
+These are asked for when you ask, so they need that machine online then. Where nobody writes, the buttons that need a model stay on
 the page and say what is missing and the ways to get it.
 
 **Whose settings are whose.** Every setting is one machine's own, kept in
@@ -1070,7 +1077,7 @@ version from before this reports no `collect`, and the page says so.
 | `collector.config` | changes one of its own collection settings (`exclude`, `authors`, `disabled_sources`, `push_detail`) | yes |
 | `collector.update` | installs the newest Daybook release and starts its sender again | no |
 | `metric.fetch` | reads an enabled source from inside its network | once per source |
-| `model.run` | writes a text with its AI command line, when `lend_model` is on | no |
+| `model.run` | writes a text with its AI command line, when `lend_model` is on. `use` (`review`, `letter`) names the kind of writing and picks among that machine's own commands | no |
 
 The first five can be asked by you, the page or an agent with `admin:write`;
 the last two are the hub's own. **There is no job that runs a command.**

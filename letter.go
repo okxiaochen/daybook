@@ -359,10 +359,19 @@ func letterCmds(cfg Config) []string {
 }
 
 func writeAsLetter(cfg Config, prompt string) (text string, err error) {
+	// Which model is the strongest is known where the models are.
+	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
+		return modelOnDevice(cfg, prompt, writeLetter)
+	}
+	return letterHere(cfg, prompt)
+}
+
+// letterHere writes the letter with this machine's own commands.
+func letterHere(cfg Config, prompt string) (text string, err error) {
 	for _, c := range letterCmds(cfg) {
 		with := cfg
 		with.ReviewCmd = c
-		if text, err = review(with, prompt); err == nil {
+		if text, err = reviewHere(with, prompt); err == nil {
 			return text, nil
 		}
 	}

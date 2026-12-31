@@ -512,12 +512,20 @@ func reportWriter(cfg Config) string {
 	return "here"
 }
 
+// What a hub asks a device to write. It names the kind of writing and never a
+// command: which of its own commands that means is the device's to decide.
+const (
+	writeReport = ""       // the daily report and a day's title: summarizer_cmd
+	writeReview = "review" // reviews, roadmaps and the journal: review_cmd
+	writeLetter = "letter" // the year's letter: the strongest model there is
+)
+
 // summarize sends a prompt to the configured command and returns its output.
 func summarize(cfg Config, prompt string) (string, error) {
 	// A hub on a server may have no AI command line of its own, and a device
 	// that does: that one writes, from the text it is sent.
 	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
-		return modelOnDevice(cfg, prompt)
+		return modelOnDevice(cfg, prompt, writeReport)
 	}
 	cmdline := strings.TrimSpace(cfg.SummarizerCmd)
 	if cmdline == "" {
@@ -530,6 +538,16 @@ func summarize(cfg Config, prompt string) (string, error) {
 // days against each other: period reviews and roadmaps. It runs rarely, so it
 // defaults to a stronger model than the daily report does.
 func review(cfg Config, prompt string) (string, error) {
+	// The device that writes the reports for a hub writes these too, with the
+	// command it keeps for them.
+	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
+		return modelOnDevice(cfg, prompt, writeReview)
+	}
+	return reviewHere(cfg, prompt)
+}
+
+// reviewHere is review with this machine's own command.
+func reviewHere(cfg Config, prompt string) (string, error) {
 	cmdline := strings.TrimSpace(cfg.ReviewCmd)
 	if cmdline == "" {
 		cmdline = strings.TrimSpace(cfg.SummarizerCmd)

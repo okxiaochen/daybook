@@ -618,9 +618,6 @@ func journalWriter(cfg Config) string {
 
 // journalModel is a var so that a test can stand in for the model.
 var journalModel = func(cfg Config, prompt string) (string, error) {
-	if cfg.Role == "hub" && cfg.SummarizerDevice != "" {
-		return modelOnDevice(cfg, prompt)
-	}
 	return review(cfg, prompt)
 }
 

@@ -487,7 +487,7 @@ var jobKinds = map[string]jobKind{
 	"source.enable":    {Summary: "start reading commits from repositories or folders, or switch a built-in source back on; params: {\"repos\": [...], \"scan_roots\": [...], \"source\": \"git\"}", Approval: true, Asked: true},
 	"collector.config": {Summary: "change one of that machine's own collection settings (exclude, authors, disabled_sources, push_detail); params: {\"key\": …, \"value\": …, \"op\": \"set|add|rm\"}", Approval: true, Asked: true},
 	"collector.update": {Summary: "install the newest Daybook release on that machine. It asks its own release feed and installs only what the release key signed, never an older version; the hub says when, and has no say in what", Asked: true},
-	"model.run":        {Summary: "write a text with that machine's AI command line", Limit: 2 << 20},
+	"model.run":        {Summary: "write a text with one of that machine's own AI command lines; params: {\"prompt\": …, \"use\": \"review|letter\"}, where use only picks among the commands set there", Limit: 2 << 20},
 	"metric.fetch":     {Summary: "read a metric source's numbers from inside that machine's network", Approval: true},
 }
 
@@ -637,7 +637,7 @@ func noJob(id string) error {
 
 // waitForJob blocks until a job is over, or the time is up.
 func waitForJob(id string, limit time.Duration) (Job, error) {
-	for end := time.Now().Add(limit); ; time.Sleep(2 * time.Second) {
+	for end := time.Now().Add(limit); ; time.Sleep(jobLookEvery) {
 		for _, j := range loadJobs() {
 			if j.ID != id {
 				continue
@@ -656,13 +656,24 @@ func waitForJob(id string, limit time.Duration) (Job, error) {
 }
 
 // modelOnDevice has a device write a text with its own AI command line: for
-// a hub on a server where nobody is logged in to one.
-func modelOnDevice(cfg Config, prompt string) (string, error) {
-	j, err := createJob(cfg.SummarizerDevice, "model.run", map[string]string{"prompt": prompt}, byDaybook, 6*time.Hour)
+// a hub on a server where nobody is logged in to one. use is the kind of
+// writing (writeReport, writeReview, writeLetter); a device from before there
+// were kinds writes everything with the command it has for reports.
+func modelOnDevice(cfg Config, prompt, use string) (string, error) {
+	params := map[string]string{"prompt": prompt}
+	wait := deviceModelWait
+	switch use {
+	case writeReview:
+		params["use"], wait = use, 2*deviceModelWait
+	case writeLetter:
+		// Up to three models are tried for a letter, each given time to think.
+		params["use"], wait = use, 3*deviceModelWait
+	}
+	j, err := createJob(cfg.SummarizerDevice, "model.run", params, byDaybook, 6*time.Hour)
 	if err != nil {
 		return "", err
 	}
-	done, err := waitForJob(j.ID, deviceModelWait)
+	done, err := waitForJob(j.ID, wait)
 	if err != nil {
 		_ = changeJobs(func(all *[]Job) error {
 			for i := range *all {
@@ -672,8 +683,12 @@ func modelOnDevice(cfg Config, prompt string) (string, error) {
 			}
 			return nil
 		})
-		return "", fail("the report is written at the next run after "+cfg.SummarizerDevice+" is online; `daybook device list` shows when it was last heard from",
-			"%s, which writes the reports (summarizer_device), did not answer: %v", cfg.SummarizerDevice, err)
+		hint := "the report is written at the next run after " + cfg.SummarizerDevice + " is online"
+		if use != writeReport {
+			hint = "try again when " + cfg.SummarizerDevice + " is online"
+		}
+		return "", fail(hint+"; `daybook device list` shows when it was last heard from",
+			"%s, which writes for this hub (summarizer_device), did not answer: %v", cfg.SummarizerDevice, err)
 	}
 	var res struct {
 		Text string `json:"text"`
@@ -686,6 +701,39 @@ func modelOnDevice(cfg Config, prompt string) (string, error) {
 }
 
 var deviceModelWait = 12 * time.Minute
+
+// jobLookEvery is how often the hub looks whether a job it waits for is done.
+var jobLookEvery = 2 * time.Second
+
+// lentText writes for the hub with this machine's own commands. The hub says
+// what kind of writing it is, and that only chooses between the commands set
+// here: the one for reports, the one for reviews, and for a letter the
+// strongest that answers. A kind this version does not know is written like a
+// report.
+func lentText(cfg Config, use, prompt string) (string, error) {
+	usable := func(c string) string {
+		if c = strings.TrimSpace(c); c == "none" {
+			return ""
+		}
+		return c
+	}
+	daily, strong := usable(cfg.SummarizerCmd), usable(cfg.ReviewCmd)
+	if daily == "" {
+		daily = strong
+	}
+	if daily == "" {
+		return "", fail("", "this machine has no AI command line set (summarizer_cmd).")
+	}
+	if strong != "" {
+		switch use {
+		case writeReview:
+			return runModel(cfg, strong, prompt)
+		case writeLetter:
+			return letterHere(cfg, prompt)
+		}
+	}
+	return runModel(cfg, daily, prompt)
+}
 
 // ---- the collector's side ----
 
@@ -1302,16 +1350,13 @@ func doJob(cfg Config, j Job) (any, error) {
 	case "model.run":
 		var p struct {
 			Prompt string `json:"prompt"`
+			Use    string `json:"use"`
 		}
 		_ = json.Unmarshal(j.Params, &p)
 		if cfg.LendModel != "on" {
 			return nil, fail("on that machine: daybook config set lend_model on", "this machine does not write for the hub.")
 		}
-		cmdline := strings.TrimSpace(cfg.SummarizerCmd)
-		if cmdline == "" || cmdline == "none" {
-			return nil, fail("", "this machine has no AI command line set (summarizer_cmd).")
-		}
-		text, err := runModel(cfg, cmdline, p.Prompt)
+		text, err := lentText(cfg, p.Use, p.Prompt)
 		if err != nil {
 			return nil, err
 		}

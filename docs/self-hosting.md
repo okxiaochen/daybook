@@ -279,7 +279,10 @@ them, and it has to be one you are logged in to. Three ways:
   (step 6). On the hub: `daybook config set summarizer_device <its name>`,
   or press "Let it write" on its row under Settings → Devices.
   The hub sends that machine the text to write from, never a command, and
-  the report is written when that machine is next online.
+  the report is written when that machine is next online. Reviews, roadmap
+  drafts, the journal and the year's letter are written by it too, with the
+  stronger command it keeps for them (`review_cmd`), when you ask and it is
+  online.
 - **None.** `summarizer_cmd none`: a report is a plain outline of what was
   gathered.
 
