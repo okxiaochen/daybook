@@ -257,12 +257,40 @@ func installSchedule(cfg Config, only ...string) error {
 		if !real {
 			continue
 		}
-		_, _ = runTool(20*time.Second, nil, "launchctl", "bootout", "gui/"+uid+"/"+label)
-		if _, err := runTool(20*time.Second, nil, "launchctl", "bootstrap", "gui/"+uid, path); err != nil {
+		if err := launchdLoad(label, path); err != nil {
 			return fail("run `launchctl bootstrap gui/"+uid+" "+path+"` to see why", "launchd refused %s: %v", label, err)
 		}
 	}
 	return nil
+}
+
+// launchdLoad loads a launch agent, in place of the one of that name if
+// there is one. bootout answers before the old one is gone, and launchd
+// refuses to load over one that is still leaving ("Bootstrap failed: 5:
+// Input/output error"), which left a machine joined a second time with
+// nothing sending. So it waits for the old one to leave, and asks again if
+// refused.
+func launchdLoad(label, path string) error {
+	uid := fmt.Sprint(os.Getuid())
+	_, _ = runTool(20*time.Second, nil, "launchctl", "bootout", "gui/"+uid+"/"+label)
+	// launchd gives a job 20 seconds to stop before it kills it.
+	for end := time.Now().Add(25 * time.Second); launchdLoaded(label) && time.Now().Before(end); {
+		time.Sleep(200 * time.Millisecond)
+	}
+	var err error
+	for try := 0; try < 5; try++ {
+		if _, err = runTool(20*time.Second, nil, "launchctl", "bootstrap", "gui/"+uid, path); err == nil {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return err
+}
+
+// launchdLoaded reports whether launchd has a launch agent of this user's.
+func launchdLoaded(label string) bool {
+	_, err := runTool(5*time.Second, nil, "launchctl", "print", "gui/"+fmt.Sprint(os.Getuid())+"/"+label)
+	return err == nil
 }
 
 func removeSchedule() {
@@ -823,7 +851,10 @@ func collectorChecks(cfg Config) []Check {
 	} else {
 		out = append(out, Check{Name: "hub", State: "ok", Detail: "sends to " + cfg.HubURL + " (" + cfg.PushDetail + ")"})
 	}
-	if pusherInstalled() {
+	if pusherInstalled() && !pusherLoaded() {
+		out = append(out, Check{Name: "sending", State: "problem", Detail: "`daybook push --watch` is set up but launchd is not running it, so the hub hears from this machine only when you run `daybook push`",
+			Fix: "daybook join " + cfg.HubURL + "   # loads it again, with the token already here"})
+	} else if pusherInstalled() {
 		out = append(out, Check{Name: "sending", State: "ok", Detail: "`daybook push --watch` is kept running; it sends every quarter of an hour and takes the hub's jobs"})
 	} else {
 		out = append(out, Check{Name: "sending", State: "problem", Detail: "nothing keeps `daybook push --watch` running, so the hub hears from this machine only when you run `daybook push`",
@@ -849,4 +880,17 @@ func pusherInstalled() bool {
 	}
 	dir, _ := launchDir()
 	return fileExists(filepath.Join(dir, labelPush+".plist"))
+}
+
+// pusherLoaded reports whether the sender that is set up is also running
+// under launchd. Where that cannot be asked (not a Mac, or a sandbox whose
+// launch folder is not the real one) it is taken to be.
+func pusherLoaded() bool {
+	if runtime.GOOS != "darwin" {
+		return true
+	}
+	if _, real := launchDir(); !real {
+		return true
+	}
+	return launchdLoaded(labelPush)
 }

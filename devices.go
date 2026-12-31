@@ -978,7 +978,7 @@ func collectorGlance(cfg Config) map[string]any {
 	if u, err := url.Parse(cfg.HubURL); err == nil && u.Host != "" {
 		host = u.Host
 	}
-	g := map[string]any{"hub": cfg.HubURL, "hub_host": host, "sending": pusherInstalled(), "error": st.Error, "waiting": waiting}
+	g := map[string]any{"hub": cfg.HubURL, "hub_host": host, "sending": pusherInstalled() && pusherLoaded(), "error": st.Error, "waiting": waiting}
 	if !st.OK.IsZero() {
 		g["ok_at"] = st.OK
 	}
@@ -2153,10 +2153,8 @@ func installPusher() error {
 	if !real {
 		return nil
 	}
-	uid := fmt.Sprint(os.Getuid())
-	_, _ = runTool(20*time.Second, nil, "launchctl", "bootout", "gui/"+uid+"/"+labelRun)
-	_, _ = runTool(20*time.Second, nil, "launchctl", "bootout", "gui/"+uid+"/"+labelPush)
-	if _, err := runTool(20*time.Second, nil, "launchctl", "bootstrap", "gui/"+uid, path); err != nil {
+	_, _ = runTool(20*time.Second, nil, "launchctl", "bootout", "gui/"+fmt.Sprint(os.Getuid())+"/"+labelRun)
+	if err := launchdLoad(labelPush, path); err != nil {
 		return fail("run `daybook push --watch` yourself to see why", "launchd refused %s: %v", labelPush, err)
 	}
 	return nil

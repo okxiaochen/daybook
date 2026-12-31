@@ -78,6 +78,7 @@ the release notes and does not publish a version without one.
 - “设置”页开头写明这是哪台机器、是 hub 还是采集端。“配置项”按用途分了组：这台机器采集什么、发给 hub 什么、日报怎么写、AI 助手、页面和访问、这台机器；只列出对这台机器起作用的那些。采集端的设置页不再显示“Agent 接入”和“日报要求”，这两样在 hub 上。
 - Fly 上的 hub 可以加大磁盘：`DAYBOOK_DISK_GB=10 deploy/fly.sh <名字>`，第一次部署或以后任何一次都行。数据原地不动，Daybook 自己的文件上限（`attachments_max_mb`）跟着调到同样大小。范围 1 到 500 GB；只能加大，不能再缩小；Fly 按容量收费，不管用没用。脚本会打印每月多少钱。
 - Fly 上的 hub 可以用自己的域名：`DAYBOOK_DOMAIN=daybook.example.com deploy/fly.sh <名字>`。脚本向 Fly 申请这个域名的证书，让 hub 用它发链接，并打印要在域名服务商那里加的 DNS 记录。要在创建通行密钥之前做：通行密钥是跟着域名走的。以后再部署不用重复写，hub 会保持原来的地址。
+- 修复：已经加入 hub 的电脑再运行一次 `daybook join`（比如换成新的地址）时，后台的发送进程可能没能重新启动，launchd 报 `Bootstrap failed: 5: Input/output error`，之后这台电脑就不再往 hub 发东西。现在会等旧的进程退出再启动新的，被拒绝了会再试。安装和更新时重启页面服务也是同样的做法。`daybook doctor` 和菜单栏现在能看出“发送进程装了但没在运行”，并告诉你怎么恢复。
 
 ### English
 - New: briefs. Have an AI file what you will need away from the keyboard (a shopping list, installation steps, return labels) as a brief in Daybook. Open it on your phone, tick its items, download or print its files; Show puts the part meant for a shop assistant on the whole screen in large type. Mark it done or archive it and it is filed under that day, where search still finds it. Briefs appear on the home page and in the sidebar once there is one.
@@ -150,6 +151,7 @@ the release notes and does not publish a version without one.
 - Settings says at the top which machine this is and whether it is a hub or a collector. The list of settings is grouped by what each is about: what this machine gathers, what it sends to the hub, how reports are written, the assistant, the page and who reaches it, this machine; only those that do something on this machine are listed. A collector's Settings no longer shows Agent access and the report requirements, which are the hub's.
 - A hub on Fly can be given a larger disk: `DAYBOOK_DISK_GB=10 deploy/fly.sh <name>`, at the first deploy or any later one. The data stays where it is, and Daybook's own limit on files (`attachments_max_mb`) is raised to the same size. From 1 to 500 GB; a volume only grows and cannot be made smaller again; Fly charges for the size, used or not. The script prints what it comes to a month.
 - A hub on Fly can have a name of your own: `DAYBOOK_DOMAIN=daybook.example.com deploy/fly.sh <name>`. The script asks Fly for the name's certificate, has the hub hand out its links there, and prints the records to make at your DNS provider. Do it before making a passkey: a passkey belongs to the name it was made at. Later deploys need not repeat it; the hub keeps the address it has.
+- Fixed: on a machine that had already joined a hub, running `daybook join` again (to move to a new address, say) could leave the background sender not running, with launchd saying `Bootstrap failed: 5: Input/output error`; the machine then sent nothing more. It now waits for the old one to stop before starting the new one, and asks again if refused. Restarting the page's server on install and update works the same way. `daybook doctor` and the menu bar now notice a sender that is set up but not running, and say how to bring it back.
 
 ## 0.1.25 — 2026-12-24
 
