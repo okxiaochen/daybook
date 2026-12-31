@@ -324,6 +324,46 @@ On a work computer, send only what your employer's rules allow.
   where you choose what it may do. Connected apps are listed in Settings →
   Agents and can be disconnected there.
 
+## On a private network
+
+A hub that only machines on one network use (a development server at work,
+and the computer you work on) needs neither a domain nor a proxy. On the
+server:
+
+```sh
+daybook config set listen lan     # answer the network, not only this machine
+daybook device add work-pc        # prints the command for the other machine
+daybook access                    # the links that open the page from a browser there
+```
+
+On the other machine, with the server's name or address:
+
+```sh
+daybook join http://devbox:7788 --token dbk_…
+```
+
+Nothing leaves that network: the machine sends to the server, the server
+asks nobody. The one exception is the AI command line that writes the
+reports, which talks to whoever runs its model; `summarizer_cmd none` writes
+a plain outline and calls nothing.
+
+This is plain HTTP: the token and what is sent can be read by whoever can
+listen on that network, and passkeys and the offline copy are not offered.
+Where that matters, leave the hub on `listen local` and go through ssh,
+which the machine already has to the server:
+
+```sh
+ssh -N -L 7790:127.0.0.1:7788 me@devbox     # keep it running
+daybook join http://127.0.0.1:7790 --token dbk_…
+```
+
+The page is then at `http://127.0.0.1:7790` on that machine, and what comes
+through the tunnel counts as the server itself: whoever can use that
+machine's port is in.
+
+A server with no way out to GitHub cannot run the install command; copy the
+program over instead, as under [Install](#1-install).
+
 ## Moving a Daybook you already have
 
 To take the reports, briefs and everything else from a Mac to the server:

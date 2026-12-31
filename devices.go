@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -986,6 +987,77 @@ func collectorGlance(cfg Config) map[string]any {
 		g["tried_at"] = st.Tried
 	}
 	return g
+}
+
+// hubToday is what a machine that joined a hub was last told by it: the
+// other machines' activity today and what the last report left open. The
+// menu bar asks every time it is opened and once a minute besides; the hub
+// is asked at most that often.
+var hubToday struct {
+	sync.Mutex
+	asked, got time.Time
+	hub, day   string
+	activity   []ProjectActivity
+	carryover  map[string]any
+}
+
+func forgetHubGlance() {
+	hubToday.Lock()
+	hubToday.asked, hubToday.got, hubToday.activity, hubToday.carryover = time.Time{}, time.Time{}, nil, nil
+	hubToday.Unlock()
+}
+
+// joinedGlance is today on a machine that joined a hub: what this machine
+// did, gathered now, then what the hub has from the other machines, and
+// what the last report left open. With the hub out of reach for more than a
+// quarter of an hour it is this machine alone.
+func joinedGlance(cfg Config, today string) ([]ProjectActivity, map[string]any) {
+	hubToday.Lock()
+	if hubToday.hub != cfg.HubURL || hubToday.day != today {
+		hubToday.hub, hubToday.day, hubToday.asked, hubToday.got = cfg.HubURL, today, time.Time{}, time.Time{}
+		hubToday.activity, hubToday.carryover = nil, nil
+	}
+	ask := time.Since(hubToday.asked) > time.Minute
+	if ask {
+		hubToday.asked = time.Now()
+	}
+	hubToday.Unlock()
+	if ask {
+		var g struct {
+			Activity  []ProjectActivity `json:"activity"`
+			Carryover map[string]any    `json:"carryover"`
+			Host      string            `json:"host"`
+			You       string            `json:"you"`
+		}
+		if err := hubCall(cfg, "GET", "/api/glance", nil, &g, 6*time.Second); err == nil {
+			others := []ProjectActivity{}
+			for _, a := range g.Activity {
+				if a.Host == "" {
+					a.Host = g.Host // the hub's own work, on a hub that is somebody's computer
+				}
+				if a.Host != g.You && a.Host != cfg.Host {
+					others = append(others, a)
+				}
+			}
+			hubToday.Lock()
+			hubToday.got, hubToday.activity, hubToday.carryover = time.Now(), others, g.Carryover
+			hubToday.Unlock()
+		}
+	}
+	activity := todayActivity(cfg)
+	carry := map[string]any{"date": "", "items": []CarryItem{}, "summary": ""}
+	hubToday.Lock()
+	if time.Since(hubToday.got) < 15*time.Minute {
+		activity = append(activity, hubToday.activity...)
+		if hubToday.carryover != nil {
+			carry = hubToday.carryover
+		}
+	}
+	hubToday.Unlock()
+	sort.SliceStable(activity, func(i, j int) bool {
+		return activity[i].Prompts+activity[i].Commits > activity[j].Prompts+activity[j].Commits
+	})
+	return activity, carry
 }
 
 // localJob is a job as the collector keeps it while it waits for the person

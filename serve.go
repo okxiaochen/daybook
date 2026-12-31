@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -412,21 +413,28 @@ func newServer(port int) http.Handler {
 	})
 
 	// What the menu bar shows: today's activity by project, and what the
-	// previous report left open.
-	mux.HandleFunc("GET /api/glance", func(w http.ResponseWriter, r *http.Request) {
+	// previous report left open. A machine that joined a hub shows the same:
+	// it asks its hub, with its own token, and adds what it did since it
+	// last sent.
+	hub.scoped("GET /api/glance", "days:read", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()
 		today := time.Now().Format(dateFmt)
 		g := map[string]any{"today": today, "notes": dayNotes(cfg, today)}
 		if cfg.joined() {
-			// The reports are on the hub: here there is only how sending goes.
 			g["collector"] = collectorGlance(cfg)
+			g["activity"], g["carryover"] = joinedGlance(cfg, today)
 		} else {
-			g["activity"], g["carryover"] = todayActivity(cfg), carryover(today)
+			g["activity"], g["carryover"], g["host"] = todayActivity(cfg), carryover(today), cfg.Host
+			// A device is told its name here, to leave its own lines out:
+			// what it gathers now is newer than what it sent.
+			if d, ok := deviceOf(r); ok {
+				g["you"] = d.Name
+			}
 		}
 		sendJSON(w, 200, g)
 	})
 
-	mux.HandleFunc("POST /api/carryover/{date}/{id}", func(w http.ResponseWriter, r *http.Request) {
+	hub.scoped("POST /api/carryover/{date}/{id}", "days:write", func(w http.ResponseWriter, r *http.Request) {
 		date, err := pathDate(r)
 		var body struct {
 			Action string `json:"action"`
@@ -435,8 +443,12 @@ func newServer(port int) http.Handler {
 			err = readBody(r, &body)
 		}
 		var res map[string]any
-		if err == nil {
-			res, err = resolveCarry(loadConfig(), date, r.PathValue("id"), body.Action)
+		if cfg := loadConfig(); err == nil && cfg.joined() {
+			// The report and what was dismissed from it are on the hub.
+			err = hubCall(cfg, "POST", "/api/carryover/"+date+"/"+url.PathEscape(r.PathValue("id")), body, &res, 20*time.Second)
+			forgetHubGlance()
+		} else if err == nil {
+			res, err = resolveCarry(cfg, date, r.PathValue("id"), body.Action)
 		}
 		if err != nil {
 			sendErr(w, err)

@@ -644,7 +644,7 @@ func TestOAuthSignInComesBack(t *testing.T) {
 	if err := saveConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
-	s := &hub{t, newServer(7788)}
+	s := &hub{t: t, h: newServer(7788)}
 	c, err := registerClient("Claude", "", []string{"https://claude.ai/api/mcp/auth_callback"})
 	if err != nil {
 		t.Fatal(err)

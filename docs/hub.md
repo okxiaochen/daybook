@@ -1164,6 +1164,8 @@ for a file over 25 MB, `507` when the room for files is used up.
 | `DELETE /api/widgets/{id}` | `boards:write` | Puts it away for 30 days. |
 | `POST /api/widgets/{id}/restore` | `boards:write` | Brings it back, on no board. |
 | `DELETE /api/boards/{id}` | `boards:write` | Removes the board and keeps its widgets. |
+| `GET /api/glance` | `days:read` | Today at a glance, as a menu bar shows it: activity by project and machine, and what the last report left open. A device is also told its own name (`you`). |
+| `POST /api/carryover/{date}/{id}` | `days:write` | `{"action": "dismiss"}`: stop showing an item the report of that day left open. |
 | `POST /api/device/hello`, `/api/ingest`, `/api/device/poll`, `/api/device/jobs/{id}` | `device:write` | A collector's own. |
 | `POST /mcp` | any token | |
 | `GET /healthz` | none | `ok`, to anybody, and nothing else: for whatever keeps the hub up to ask whether it answers. |

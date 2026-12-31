@@ -172,10 +172,9 @@ enum UI {
         "%d 个来源有问题，打开页面查看": "%d sources have a problem; open the page",
         "新版本 %@": "Version %@ is out", "更新": "Update", "正在更新，稍后会自动重新打开…": "Updating; the app reopens by itself…",
         "打开日报": "Open reports", "复制%@摘要": "Copy summary (%@)", "退出": "Quit",
-        "发往 %@": "Sending to %@", "连不上：%@": "Cannot reach it: %@", "上次发送 %@": "Last sent %@",
-        "上次成功 %@": "Last worked %@", "还没有发送过。": "Nothing sent yet.",
+        "发往 %@ · 上次发送 %@": "Sending to %@ · last sent %@", "连不上 %@：%@": "Cannot reach %@: %@",
+        "上次成功 %@": "Last worked %@", "发往 %@ · 还没有发送过": "Sending to %@ · nothing sent yet",
         "没有后台程序在定时发送。在终端运行 daybook join 可以重新登记。": "Nothing sends on a schedule. Run daybook join in a terminal to register it again.",
-        "日报、资料和面板在 hub 上看。": "Reports, briefs and boards are on the hub.",
         "等你点头": "Waiting for your answer", "允许": "Allow", "拒绝": "Deny", "已允许": "Allowed", "已拒绝": "Denied",
         "另有 %d 个": "%d more", "打开 hub": "Open the hub",
     ]
@@ -459,11 +458,21 @@ struct PopoverView: View {
             capture
             Divider()
             if model.online, let hub = model.hub {
-                sending(hub)
+                // A Mac that joined a hub shows what a hub's own Mac shows:
+                // today, and what the last report left open. What only it
+                // has comes first (a request waiting for a yes) and last
+                // (whether it is sending).
                 if !model.waiting.isEmpty {
-                    Divider()
                     jobs
+                    Divider()
                 }
+                today
+                if !model.carry.isEmpty {
+                    Divider()
+                    carryover
+                }
+                Divider()
+                sending(hub)
             } else if model.online {
                 today
                 if !model.carry.isEmpty {
@@ -526,21 +535,23 @@ struct PopoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// On a Mac that joined a hub: one glance at whether it is sending.
+    /// On a Mac that joined a hub: whether it is sending, in one line while
+    /// all is well and in as many as it takes to say what is wrong.
     private func sending(_ hub: HubStatus) -> some View {
         let bad = !hub.error.isEmpty || !hub.sending
-        return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(text: L("发往 %@", hub.host))
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Circle().fill(bad ? Color.orange : (hub.okAt == nil ? Color.secondary : Color.green))
                     .frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 if !hub.error.isEmpty {
-                    Text(L("连不上：%@", hub.error)).font(.system(size: 12))
+                    Text(L("连不上 %@：%@", hub.host, hub.error)).font(.system(size: 11))
                         .fixedSize(horizontal: false, vertical: true).lineLimit(3)
                 } else if let at = hub.okAt {
-                    Text(L("上次发送 %@", Model.when(at))).font(.system(size: 12))
+                    Text(L("发往 %@ · 上次发送 %@", hub.host, Model.when(at)))
+                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 } else {
-                    Text(L("还没有发送过。")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("发往 %@ · 还没有发送过", hub.host))
+                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             if !hub.error.isEmpty, let at = hub.okAt {
@@ -550,9 +561,8 @@ struct PopoverView: View {
                 Text(L("没有后台程序在定时发送。在终端运行 daybook join 可以重新登记。"))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text(L("日报、资料和面板在 hub 上看。")).font(.system(size: 11)).foregroundStyle(.tertiary)
         }
-        .padding(12)
+        .padding(.horizontal, 12).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

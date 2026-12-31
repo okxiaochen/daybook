@@ -23,6 +23,7 @@ func (s *hub) collector(name string, scopes []string) func(args ...string) (any,
 		s.t.Fatal(err)
 	}
 	home := s.t.TempDir()
+	s.joined = home
 	cfg := loadConfig()
 	cfg.Role, cfg.Host, cfg.HubURL, cfg.HubToken = "collector", name, "http://hub.example", secret
 	os.Setenv("DAYBOOK_HOME", home)

@@ -1956,9 +1956,12 @@ func TestStrangersIn(t *testing.T) {
 	}
 }
 
-// On a Mac that joined a hub the menu bar asks this computer one thing: how
-// sending goes. The reports are on the hub.
+// On a Mac that joined a hub the menu bar asks this computer how sending
+// goes, besides the day at a glance (which comes from the hub:
+// TestAJoinedMachinesGlanceComesFromItsHub).
 func TestCollectorGlance(t *testing.T) {
+	forgetHubGlance()
+	t.Cleanup(forgetHubGlance)
 	cfg := sandbox(t)
 	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, 200, map[string]any{"ok": true})
@@ -1990,8 +1993,9 @@ func TestCollectorGlance(t *testing.T) {
 	if c["ok_at"] == nil || c["error"] != "" {
 		t.Fatalf("after a push that worked: %v", c)
 	}
-	if g["activity"] != nil || g["carryover"] != nil {
-		t.Fatal("a collector's glance still carries the local report's material")
+	// The day is there as well, empty where the hub says nothing about it.
+	if _, ok := g["activity"].([]any); !ok || g["carryover"] == nil {
+		t.Fatalf("a joined machine's glance has no day in it: %v", g)
 	}
 	// The hub goes away: the failure is kept, and so is when it last worked.
 	hub.Close()
@@ -3031,4 +3035,87 @@ func TestAHeadingNamesItsProjectWithWordsBesideIt(t *testing.T) {
 	if got := projectLines(report, "daybook"); len(got) != 1 || got[0] != "- hub" {
 		t.Errorf("the next project's lines: %q", got)
 	}
+}
+
+// A machine that joined a hub shows in its menu bar what a hub's own Mac
+// shows: today by project, with the other machines as the hub has them, and
+// what the last report left open. Putting one of those away is done on the
+// hub. Out of the hub's reach it is this machine alone.
+func TestAJoinedMachinesGlanceComesFromItsHub(t *testing.T) {
+	s := newHub(t)
+	forgetHubGlance()
+	t.Cleanup(forgetHubGlance)
+	now := time.Now()
+	today, yesterday := now.Format(dateFmt), now.AddDate(0, 0, -1).Format(dateFmt)
+	if err := os.MkdirAll(dayDir(yesterday), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	report := "# " + yesterday + "\n\n## Summary\n\nShipped the importer.\n\n" + openMarker + "\n\n## Open items\n\n- Write the migration note\n- Ask about the staging database\n"
+	if err := os.WriteFile(reportPath(yesterday), []byte(report), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for host, project := range map[string]string{"devbox": "api", "laptop": "site"} {
+		if err := writeRecord(Bundle{Host: host, Date: today, Commits: []Commit{{Project: project, Hash: "abc", Time: now, Subject: "work"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A token that may not read the days gets no glance.
+	if rec := s.agent(s.token("briefs only", "briefs:read"), "GET", "/api/glance", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("a token without days:read asked for the glance: %d", rec.Code)
+	}
+
+	s.collector("laptop", nil)
+	hubHome := os.Getenv("DAYBOOK_HOME")
+	atLaptop := func(do func(cfg Config)) {
+		t.Helper()
+		os.Setenv("DAYBOOK_HOME", s.joined)
+		defer os.Setenv("DAYBOOK_HOME", hubHome)
+		do(loadConfig())
+	}
+	var first string
+	atLaptop(func(cfg Config) {
+		activity, carry := joinedGlance(cfg, today)
+		// What the laptop sent earlier is not listed a second time: what it
+		// gathers itself is the newer account of it.
+		if len(activity) != 1 || activity[0].Project != "api" || activity[0].Host != "devbox" {
+			t.Fatalf("activity on the joined machine: %+v", activity)
+		}
+		raw, _ := json.Marshal(carry)
+		var c struct {
+			Date  string
+			Items []CarryItem
+		}
+		_ = json.Unmarshal(raw, &c)
+		if c.Date != yesterday || len(c.Items) != 2 {
+			t.Fatalf("what the last report left open: %s", raw)
+		}
+		first = c.Items[0].ID
+		// Put away at the laptop, through its own page.
+		req := httptest.NewRequest("POST", "/api/carryover/"+yesterday+"/"+first, strings.NewReader(`{"action":"dismiss"}`))
+		req.Host, req.RemoteAddr = "127.0.0.1:7788", "127.0.0.1:50000"
+		req.Header.Set("X-Daybook", "1")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		newServer(7788).ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("dismissing at the joined machine: %d %s", rec.Code, rec.Body)
+		}
+		if _, carry = joinedGlance(cfg, today); len(carry["items"].([]any)) != 1 {
+			t.Fatalf("after putting one away: %v", carry["items"])
+		}
+	})
+	if got := carryover(today)["items"].([]CarryItem); len(got) != 1 || got[0].ID == first {
+		t.Fatalf("on the hub after the laptop put one away: %+v", got)
+	}
+	// With the hub out of reach and nothing remembered: this machine alone.
+	old := hubDo
+	hubDo = func(*http.Request, time.Duration) (*http.Response, error) { return nil, errors.New("no route to host") }
+	defer func() { hubDo = old }()
+	forgetHubGlance()
+	atLaptop(func(cfg Config) {
+		activity, carry := joinedGlance(cfg, today)
+		if len(activity) != 0 || len(carry["items"].([]CarryItem)) != 0 {
+			t.Fatalf("without the hub: %+v %v", activity, carry)
+		}
+	})
 }

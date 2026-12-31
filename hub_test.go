@@ -21,6 +21,8 @@ import (
 type hub struct {
 	t *testing.T
 	h http.Handler
+	// joined is the data folder of the machine collector() last set up.
+	joined string
 }
 
 func newHub(t *testing.T) *hub {
@@ -29,7 +31,7 @@ func newHub(t *testing.T) *hub {
 	if err := saveConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
-	return &hub{t, newServer(7788)}
+	return &hub{t: t, h: newServer(7788)}
 }
 
 func reqBody(t *testing.T, body any) *bytes.Reader {
