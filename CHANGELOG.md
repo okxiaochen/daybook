@@ -100,7 +100,7 @@ the release notes and does not publish a version without one.
 - 每个页面上方有了一条顶部栏，内容不再顶着窗口上沿。平时它写着这一页属于哪里（比如“Daybook / 资料”），点一下就过去；往下滚、标题看不见以后，它显示这一页的标题（点一下回到顶部），看资料时右边还有“编辑”和“分享”。侧边栏收起后，叫回它的按钮也在这条栏上。手机和平板上原来只写着“Daybook”的那条也换成了它。
 - 修复：在一页很靠下的地方点开另一页，新页面会从同样靠下的位置开始。现在新打开的页面从顶部开始，按“后退”会回到离开时的位置。
 - 日报里每个项目的标题旁边又能看到投入时间了：hub 上的日报不写机器名，之前因此对不上，时间全挤在开头一行里，每项还重复同一个机器名。
-- 资料的状态、日期和作者移到了标题下面一行，不再跟在标题后面；分享出去的资料、项目页和总结页也一样。
+- 资料的状态、日期和作者移到了标题下面一行，不再跟在标题后面；分享出去的资料、项目页和总结页也一样。分享出去的日记和日报也是标题在前，日期在标题下面。
 - 每篇日记上的“作为文风参考”按钮去掉了。文风参考在“设置 → 日记”里贴；以前标记过的日记也列在那里，可以移除。
 - 正文里可以用 `==高亮==`。
 - 修复：接进来的 AI 会以为只能写今天和昨天的日记（日报和笔记也一样）。其实任何一天都能写，是工具说明里“YYYY-MM-DD, today or yesterday”这句被读成了限制。现在说明里写清楚：哪一天都可以，today 和 yesterday 只是两个可以直接用的词。
@@ -200,7 +200,7 @@ the release notes and does not publish a version without one.
 - Every page has a bar above it, so the content no longer starts at the window's very edge. At rest it says where the page belongs ("Daybook / Briefs"), and a click goes there; once the heading has scrolled away it holds the page's title (a click goes back up) and, on a brief, Edit and Share. With the sidebar put away, the button that brings it back is on this bar too. On a phone or a tablet it takes the place of the bar that only said "Daybook".
 - Fixed: a page opened from far down another one started just as far down. A page now opens at its top, and going back returns to where you left.
 - A report shows the time spent beside each project's heading again. On a hub the headings do not name the machine, so none matched, and every time was in one line at the top with the same machine's name on each.
-- A brief's status, days and author are on a line under its title instead of trailing it; so are the details on a shared brief, a project and a review.
+- A brief's status, days and author are on a line under its title instead of trailing it; so are the details on a shared brief, a project and a review. A shared journal entry or report starts with its title too, with the date under it.
 - The "Use as an example of my voice" button on each entry is gone. Examples are pasted under Settings → Journal; entries marked before are listed there and can be taken off.
 - `==highlight==` is understood in text.
 - Fixed: a connected AI took it that only today's and yesterday's journal could be written (the same for reports and notes). Any day can: the tools described a date as "YYYY-MM-DD, today or yesterday", which read as a limit. They now say that any day will do and that today and yesterday are two words that are understood.

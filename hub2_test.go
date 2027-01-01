@@ -553,10 +553,15 @@ func TestReportedNumbers(t *testing.T) {
 	s := newHub(t)
 	agent, reader := s.token("muse", "metrics:write"), s.token("reader", "metrics:read")
 
+	// The series is last month's, whatever the month, and today's value this one's.
+	now := time.Now()
+	month := time.Date(now.Year(), now.Month(), 1, 12, 0, 0, 0, time.Local).AddDate(0, -1, 0)
+	first, second := month.Format(dateFmt), month.AddDate(0, 0, 7).Format(dateFmt)
+
 	// Numbers read off a dashboard become a source's card; the source is made on the spot.
 	out, failed := s.call(agent, "report_snapshot", map[string]any{"source": "Project B board", "source_url": "https://b.example/board", "summary": "steady",
 		"stats":  []map[string]any{{"label": "Weekly users", "value": 5400}, {"label": "Plan", "text": "Team"}},
-		"series": []map[string]any{{"label": "Weekly users", "points": [][]any{{"2026-12-01", 5000}, {"2026-12-08", 5200}}}}})
+		"series": []map[string]any{{"label": "Weekly users", "points": [][]any{{first, 5000}, {second, 5200}}}}})
 	id, _ := out["source_id"].(string)
 	if failed || out["created_source"] != true || id == "" {
 		t.Fatalf("report_snapshot: %v", out)
@@ -593,7 +598,7 @@ func TestReportedNumbers(t *testing.T) {
 		t.Fatalf("raw points: %v", out)
 	}
 	out, _ = s.call(reader, "query_series", map[string]any{"metric": "weekly_users", "range": "all", "bucket": "month", "agg": "max"})
-	if n := len(out["points"].([]any)); n != 1 || at(out, "points", 0, "value") != float64(5500) {
+	if n := len(out["points"].([]any)); n != 2 || at(out, "points", 0, "value") != float64(5200) || at(out, "points", 1, "value") != float64(5500) {
 		t.Fatalf("by month: %v", out)
 	}
 	if !s.hidden(reader, "report_metric", map[string]any{"metric": "x", "value": 1}) {

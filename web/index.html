@@ -2702,10 +2702,11 @@ async function sharedBoot(secret) {
         <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : ''}
       ${parts.files}${parts.sections}`;
   } else if (d.kind === 'journal') {
-    head = `<header class="day dated"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
-    body = jentryHTML(d.day);
+    const titled = /^\s*#\s+\S/.test(d.day.entry.text_md);
+    head = titled ? '' : dated;
+    body = jentryHTML(d.day, titled ? under : '');
   } else {
-    head = `<header class="day${d.day_title ? ' dated' : ''}"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${d.day_title ? `<div class="day-title"><span>${esc(d.day_title)}</span></div>` : ''}`;
+    head = d.day_title ? `<h1 class="day-title">${esc(d.day_title)}</h1>${under}` : dated;
     body = `<div class="md">${markdown(d.text_md)}</div>`;
   }
   const foot = `<p class="shared-foot">${d.expires_at ? L('这是一个分享链接，{0} 之前有效。', stamp(d.expires_at)) : L('这是一个分享链接。')} · Daybook</p>`;
@@ -2724,6 +2725,11 @@ const jfiles = [];   // uploaded for the piece being written
 let jUploading = 0;
 
 function media(f, caption, src) {
+  // One thing was shared, so its title comes first and the day goes under it.
+  // (On the user's own page the day is above: it holds the journal and the
+  // report.) Without a title the day is the heading.
+  const dated = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
+  const under = `<p class="byline">${d.date} · ${weekday(d.date)}</p>`;
   const cap = caption ? `<figcaption>${esc(caption)}</figcaption>` : '';
   if (/^image\//.test(f.mime)) return `<figure class="jfig"><a href="${src(f.id)}" data-zoom><img src="${src(f.id)}" alt="${esc(caption || f.name)}" loading="lazy"></a>${cap}</figure>`;
   if (/^video\//.test(f.mime)) return `<figure class="jfig"><video src="${src(f.id)}" controls playsinline preload="metadata"></video>${cap}</figure>`;
