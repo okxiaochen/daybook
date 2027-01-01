@@ -849,9 +849,15 @@ func collectorChecks(cfg Config) []Check {
 		}
 		out = append(out, Check{Name: "hub", State: "problem", Detail: cut(err.Error(), 240), Fix: fix})
 	} else {
-		out = append(out, Check{Name: "hub", State: "ok", Detail: "sends to " + cfg.HubURL + " (" + cfg.PushDetail + ")"})
+		out = append(out, Check{Name: "hub", State: "ok", Detail: "joined to " + cfg.HubURL})
 	}
-	if pusherInstalled() && !pusherLoaded() {
+	if err := heldBack(cfg); err != nil {
+		c := Check{Name: "sending", State: "problem", Detail: err.Error()}
+		if ce, ok := err.(*CLIError); ok {
+			c.Fix = ce.Hint
+		}
+		out = append(out, c)
+	} else if pusherInstalled() && !pusherLoaded() {
 		out = append(out, Check{Name: "sending", State: "problem", Detail: "`daybook push --watch` is set up but launchd is not running it, so the hub hears from this machine only when you run `daybook push`",
 			Fix: "daybook join " + cfg.HubURL + "   # loads it again, with the token already here"})
 	} else if pusherInstalled() {

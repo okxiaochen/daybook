@@ -1085,14 +1085,25 @@ as you let it ([The command line and the tools](#the-command-line-and-the-tools)
 what was sent is kept.
 
 **What is sent.** One record per machine per day, in the format `daybook
-export` prints: the prompts you typed (cut short), commit subjects, calendar
-titles, finished tasks and notes. Sending a day again replaces that
+export` prints: the prompts you typed (cut to `prompt_chars`, with keys and
+tokens in well-known shapes masked), the project, folder and branch each was
+typed in, the names of the files a session changed, commit subjects and
+version tags, calendar titles, finished tasks, notes, and what your own
+`source_cmds` print. Code, diffs and the assistant's answers are not in it,
+except for what you pasted into a prompt. Sending a day again replaces that
 machine's record of it, so a repeated or late push does no harm; a day is
 sent again only when its record changed. With the hub out of reach nothing
 is lost: the records stay on the machine and go with the next push.
-`push_detail` on the collector decides how much leaves it: `full`, `short`
-(prompts cut to 80 characters, no file names) or `counts` (how many and
-when, no text).
+
+There are no levels of detail: a record goes as it is. What is to stay on a
+machine is kept out of the record there, before joining, because joining
+sends the last days at once: `daybook config add exclude <folder>` leaves out
+the sessions and commits of a folder, and `daybook config add
+disabled_sources <source>` a whole source, such as `lark` for the calendar.
+`daybook export --from <time>` prints what this machine would send. A
+machine that one of the 0.1.26 betas had set to send less (`push_detail`)
+sends nothing after the update until you run `daybook config reset
+push_detail` on it; `daybook doctor` says so there.
 
 **Reports.** They are written on the hub, from every machine's records, at
 the report times, whether or not any collector is on. A day that is over is
@@ -1122,9 +1133,8 @@ the page and say what is missing and the ways to get it.
 that machine's `config.json` and changed there: `daybook config set`, or
 Settings on that machine's own page (`http://localhost:7788`). The hub's
 settings say how reports are written, who gets in and which devices are
-joined. A collector's say what it gathers and how much of it leaves the
-machine (`disabled_sources`, `scan_roots`, `repos`, `exclude`, `authors`,
-`push_detail`). `daybook config list --json` gives each setting a `group`
+joined. A collector's say what it gathers, which is also what it sends
+(`disabled_sources`, `scan_roots`, `repos`, `exclude`, `authors`). `daybook config list --json` gives each setting a `group`
 (`collect`, `send`, `write`, `serve`, `machine`) and, where it does
 something on one kind of machine only, `for` (`hub` or `collector`); the
 Settings page lists a machine's own under those headings.
@@ -1132,19 +1142,19 @@ Settings page lists a machine's own under those headings.
 The hub's Sources page shows three things: what the hub's own machine
 gathers (one line on a server, which has nothing to gather), what each
 device gathers, and how the hub runs. For each device it lists the sources
-of its last push with their state, the sources switched off there, and how
-much it sends. A collector reports these with every hello:
+of its last push with their state, and the sources switched off there. A
+collector reports these with every hello:
 
 ```json
 {"version": "0.1.26", "platform": "darwin/arm64", "capabilities": ["model"],
- "collect": {"disabled_sources": ["lark"], "push_detail": "full",
+ "collect": {"disabled_sources": ["lark"],
              "scan_roots": 2, "repos": 0, "exclude": 1, "authors": 0}}
 ```
 
 The lists that hold paths and addresses are counted, not sent: the name of
 an excluded path is the very thing that was to stay on the machine. From
-that page a source can be switched off or back on, the detail changed and
-one more path excluded. Each of these is a `collector.config` job, so it
+that page a source can be switched off or back on and one more path
+excluded. Each of these is a `collector.config` job, so it
 changes nothing until the person at that machine allows it. A device on a
 version from before this reports no `collect`, and the page says so.
 
@@ -1155,7 +1165,7 @@ version from before this reports no `collect`, and the page says so.
 | `collect.now` | gathers and sends now | no |
 | `source.discover` | lists the git repositories under a folder of the home directory: their paths, nothing in them | yes |
 | `source.enable` | starts reading commits from repositories or folders, or switches a built-in source back on | yes |
-| `collector.config` | changes one of its own collection settings (`exclude`, `authors`, `disabled_sources`, `push_detail`) | yes |
+| `collector.config` | changes one of its own collection settings (`exclude`, `authors`, `disabled_sources`) | yes |
 | `collector.update` | installs the newest Daybook release and starts its sender again | no |
 | `metric.fetch` | reads an enabled source from inside its network | once per source |
 | `model.run` | writes a text with its AI command line, when `lend_model` is on. `use` (`review`, `letter`) names the kind of writing and picks among that machine's own commands | no |
@@ -1387,7 +1397,7 @@ Everything is a file you can read. Copying the folder copies everything;
   ([self-hosting.md](self-hosting.md)).
 - **No end-to-end encrypted vault.** What is on the hub is readable by
   whoever runs the machine it is on, which is you. Keeping something off the
-  hub is done at the collector: `push_detail`, `exclude`, and sources read
+  hub is done at the collector: `exclude`, `disabled_sources`, and sources read
   inside your network that send numbers only.
 - **No hosted AI.** The model that writes the reports is one you are logged
   in to: on the hub (on a server, an image built with `AI=claude` and your

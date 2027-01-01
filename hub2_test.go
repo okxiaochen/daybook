@@ -1143,13 +1143,13 @@ func TestDeviceSide(t *testing.T) {
 		}
 	}
 	// Settings a hub may change on a collector are a short list.
-	for _, key := range []string{"summarizer_cmd", "source_cmds", "metric_cmds", "hub_url", "lend_model", "listen"} {
+	for _, key := range []string{"summarizer_cmd", "source_cmds", "metric_cmds", "hub_url", "lend_model", "listen", "push_detail"} {
 		if _, err := doJob(cfg, job("collector.config", map[string]string{"key": key, "value": "x"})); err == nil {
 			t.Errorf("a hub changed %s on a collector", key)
 		}
 	}
-	if _, err := doJob(cfg, job("collector.config", map[string]string{"key": "push_detail", "value": "counts"})); err != nil || loadConfig().PushDetail != "counts" {
-		t.Fatalf("push_detail: %v", err)
+	if _, err := doJob(cfg, job("collector.config", map[string]string{"key": "disabled_sources", "value": "lark", "op": "add"})); err != nil || !contains(loadConfig().Disabled, "lark") {
+		t.Fatalf("disabled_sources: %v", err)
 	}
 	// It writes for the hub only when its owner said so.
 	if _, err := doJob(cfg, job("model.run", map[string]string{"prompt": "hi"})); err == nil {
@@ -1167,19 +1167,6 @@ func TestDeviceSide(t *testing.T) {
 	changed := job("metric.fetch", fetchParams(MetricSource{ID: "src_1", Name: "Internal", Kind: "url_json", Recipe: Recipe{Endpoint: "http://10.0.0.6/other"}}))
 	if approvedKey(fetch) == approvedKey(changed) {
 		t.Error("a changed recipe would run on the old approval")
-	}
-
-	// What leaves the machine can be less than what was gathered.
-	b := Bundle{Sessions: []Session{{Files: []string{"/secret/path.go"}, Prompts: []Prompt{{Text: strings.Repeat("long prompt ", 30)}}}},
-		Commits: []Commit{{Subject: "Rename the secret project"}}, Extras: []Extra{{Text: "MR 42"}}}
-	if short := thin(b, "short"); len(short.Sessions[0].Prompts[0].Text) > 90 || short.Sessions[0].Files != nil || short.Commits[0].Subject == "" {
-		t.Errorf("short: %+v", short.Sessions[0])
-	}
-	if counts := thin(b, "counts"); counts.Sessions[0].Prompts[0].Text != "" || counts.Commits[0].Subject != "" || counts.Extras[0].Text != "" || len(counts.Commits) != 1 {
-		t.Errorf("counts: %+v", counts)
-	}
-	if b.Sessions[0].Prompts[0].Text == "" || b.Commits[0].Subject == "" {
-		t.Error("thinning changed the machine's own record")
 	}
 
 	// The token is kept apart from the settings, for its owner alone.
@@ -2021,6 +2008,73 @@ func TestCollectorGlance(t *testing.T) {
 	}
 }
 
+// push_detail is gone. A machine that was told to send less must not send
+// everything because it was updated: it sends nothing until its owner says so.
+func TestAMachineSetToSendLessSendsNothingUntilItsOwnerSaysSo(t *testing.T) {
+	cfg := sandbox(t)
+	sent := 0
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/ingest" {
+			sent++
+		}
+		sendJSON(w, 200, map[string]any{"ok": true})
+	}))
+	defer hub.Close()
+	cfg.Role, cfg.HubURL, cfg.HubToken = "collector", hub.URL, "dbk_device"
+	set := func(level string) {
+		t.Helper()
+		if err := saveConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		readJSONFile(configPath(), &m)
+		m["push_detail"] = level
+		if err := writeJSON(configPath(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := appendJSONL(todosPath(), Todo{ID: "todo_1", Time: time.Now(), Text: "something to send"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range []string{"short", "counts"} {
+		set(level)
+		// Changing another setting does not lose it.
+		c := loadConfig()
+		if err := configSet(&c, "language", "en", "set"); err != nil || saveConfig(c) != nil {
+			t.Fatalf("another setting: %v", err)
+		}
+		if _, err := pushOnce(loadConfig(), 1); err == nil || sent != 0 {
+			t.Fatalf("%s: sent %d, %v", level, sent, err)
+		}
+		if st := loadPushStatus(); !strings.Contains(st.Error, "nothing is sent") {
+			t.Fatalf("%s: what is kept of it: %+v", level, st)
+		}
+		said := false
+		for _, k := range collectorChecks(loadConfig()) {
+			said = said || k.Name == "sending" && k.State == "problem" && strings.Contains(k.Fix, "config reset push_detail")
+		}
+		if !said {
+			t.Fatalf("%s: doctor does not say why nothing is sent", level)
+		}
+	}
+	// Nobody but the owner, at that machine, lets it go.
+	c := loadConfig()
+	if err := configSet(&c, "push_detail", "full", "set"); err == nil {
+		t.Fatal("the leftover can be set like a setting")
+	}
+	if code := run([]string{"config", "reset", "push_detail"}); code != 0 {
+		t.Fatalf("config reset push_detail: %d", code)
+	}
+	if _, err := pushOnce(loadConfig(), 1); err != nil || sent == 0 {
+		t.Fatalf("after the owner said so: sent %d, %v", sent, err)
+	}
+	// full is what every machine does now.
+	set("full")
+	if err := heldBack(loadConfig()); err != nil {
+		t.Fatalf("full: %v", err)
+	}
+}
+
 // The user can throw a brief away and bring it back; nobody else can. What
 // is removed for good takes the files only it showed.
 func TestBriefTrash(t *testing.T) {
@@ -2632,7 +2686,7 @@ func TestEverySettingHasItsPlace(t *testing.T) {
 	}
 	// What a collector sends is the collector's; what the reports are
 	// written with is the hub's.
-	for key, want := range map[string]string{"push_detail": "collector", "hub_url": "collector", "report_times": "hub", "summarizer_device": "hub", "exclude": "", "scan_roots": ""} {
+	for key, want := range map[string]string{"hub_url": "collector", "report_times": "hub", "summarizer_device": "hub", "exclude": "", "scan_roots": ""} {
 		if got := settingPlaces[key][1]; got != want {
 			t.Errorf("%s is for %q, want %q", key, got, want)
 		}
@@ -2649,7 +2703,6 @@ func TestACollectorSaysWhatItGathersWithoutThePaths(t *testing.T) {
 	}
 	their := defaultConfig()
 	their.Disabled = []string{"lark", "cadence"}
-	their.PushDetail = "short"
 	their.ScanRoots = []string{"/home/me/code", "/home/me/work"}
 	their.Repos = []string{"/srv/site"}
 	their.Exclude = []string{"/home/me/work/secret-project"}
@@ -2674,7 +2727,7 @@ func TestACollectorSaysWhatItGathersWithoutThePaths(t *testing.T) {
 		t.Fatalf("devices: %s", rec.Body)
 	}
 	c := got.Devices[0].Collect
-	if c == nil || strings.Join(c.Disabled, ",") != "cadence,lark" || c.PushDetail != "short" || c.ScanRoots != 2 || c.Repos != 1 || c.Exclude != 1 || c.Authors != 1 {
+	if c == nil || strings.Join(c.Disabled, ",") != "cadence,lark" || c.ScanRoots != 2 || c.Repos != 1 || c.Exclude != 1 || c.Authors != 1 {
 		t.Fatalf("what the hub knows of the device: %+v", c)
 	}
 	// A collector from before it said any of this takes nothing away.
@@ -2683,7 +2736,7 @@ func TestACollectorSaysWhatItGathersWithoutThePaths(t *testing.T) {
 	if rec := s.agent(secret, "POST", "/api/device/hello", old); rec.Code != 200 {
 		t.Fatalf("an older hello: %d", rec.Code)
 	}
-	if d, _ := deviceNamed("devbox"); d.Collect == nil || d.Collect.PushDetail != "short" {
+	if d, _ := deviceNamed("devbox"); d.Collect == nil || d.Collect.ScanRoots != 2 {
 		t.Fatalf("an older collector's hello wiped what was known: %+v", d.Collect)
 	}
 	// What the hub may ask it to change is asked, and waits for that machine.

@@ -65,9 +65,12 @@ type Config struct {
 	Remotes          []Remote `json:"remotes"`
 	// What makes this machine a collector of a hub somewhere else, and what
 	// a hub that runs on a server needs to know.
-	HubURL           string   `json:"hub_url" help:"on a collector: the address of the hub it sends to; set by daybook join, emptied by daybook leave"`
-	HubToken         string   `json:"-"` // the device token; kept in a file of its own that only the user can read
-	PushDetail       string   `json:"push_detail" help:"on a collector: how much of what it gathers leaves the machine. full sends prompts, commit subjects and titles; short cuts each prompt to 80 characters and leaves file names out; counts sends only how many and when"`
+	HubURL   string `json:"hub_url" help:"on a collector: the address of the hub it sends to; set by daybook join, emptied by daybook leave"`
+	HubToken string `json:"-"` // the device token; kept in a file of its own that only the user can read
+	// HeldDetail is what is left of push_detail, a setting of the 0.1.26 betas
+	// that let a machine send less than it gathered. A machine still set to
+	// less sends nothing until its owner has said that the whole record may go.
+	HeldDetail       string   `json:"push_detail,omitempty"`
 	LendModel        string   `json:"lend_model" help:"on a collector: on lets its hub have reports, reviews, roadmaps and the journal written by this machine's AI command lines (summarizer_cmd, review_cmd), for a hub on a server where nobody is logged in to one. The hub sends the text to write from and the kind of writing, never a command"`
 	ApprovedSources  []string `json:"approved_sources,omitempty"` // metric sources allowed here once, by what exactly was allowed
 	SummarizerDevice string   `json:"summarizer_device" help:"on a hub: the device that writes for this hub (reports, reviews, roadmaps, the journal) with its own AI command lines, instead of summarizer_cmd and review_cmd here; it needs lend_model on. Empty writes here"`
@@ -155,7 +158,6 @@ func defaultConfig() Config {
 		Appearance:       "auto",
 		Theme:            defaultTheme,
 		UpdateRepo:       defaultUpdateRepo,
-		PushDetail:       "full",
 		LendModel:        "off",
 	}
 }
@@ -182,6 +184,9 @@ func loadConfig() Config {
 	cfg.ReportTimes = nil
 	if b, err := os.ReadFile(configPath()); err == nil {
 		_ = json.Unmarshal(b, &cfg)
+	}
+	if cfg.HeldDetail == "full" { // that is what every machine does now
+		cfg.HeldDetail = ""
 	}
 	// A config from before report_times has the one time in report_time.
 	if len(cfg.ReportTimes) == 0 && cfg.ReportTime != "" {
@@ -276,7 +281,7 @@ var settingPlaces = map[string][2]string{
 	"claude_dir": {"collect"}, "codex_homes": {"collect"}, "source_cmds": {"collect"}, "cadence_bin": {"collect"}, "lark_bin": {"collect"},
 	"prompt_chars": {"collect"}, "catchup_days": {"collect"}, "metric_cmds": {"collect"},
 
-	"hub_url": {"send", "collector"}, "push_detail": {"send", "collector"}, "lend_model": {"send", "collector"},
+	"hub_url": {"send", "collector"}, "lend_model": {"send", "collector"},
 
 	"language": {"write", "hub"}, "report_times": {"write", "hub"}, "run_on_login": {"write", "hub"}, "max_input_chars": {"write", "hub"},
 	"summarizer_cmd": {"write"}, "review_cmd": {"write", "hub"}, "summarizer_device": {"write", "hub"}, "timezone": {"write", "hub"}, "shell_env": {"write"},
@@ -431,7 +436,7 @@ func configSet(cfg *Config, key, value, op string) error {
 func protectedSetting(key string) bool {
 	switch key {
 	case "summarizer_cmd", "review_cmd", "source_cmds", "update_repo", "update_channel",
-		"listen", "public_url", "bind", "hub_url", "lend_model", "metric_cmds", "summarizer_device", "push_detail":
+		"listen", "public_url", "bind", "hub_url", "lend_model", "metric_cmds", "summarizer_device":
 		return true
 	}
 	return false
@@ -454,10 +459,6 @@ func validateSetting(key, value string) error {
 	case "role":
 		if value != "hub" && value != "collector" {
 			return usageErr("", "role is hub or collector, not %q.", value)
-		}
-	case "push_detail":
-		if value != "full" && value != "short" && value != "counts" {
-			return usageErr("", "push_detail is full, short or counts, not %q.", value)
 		}
 	case "timezone":
 		if _, err := time.LoadLocation(value); err != nil {

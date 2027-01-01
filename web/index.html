@@ -885,13 +885,12 @@ const EN = {
   '这台机器自己没有可采集的来源，内容都来自下面的设备。': 'This machine has nothing of its own to gather from; everything comes from the devices below.',
   '每台设备采集什么，是它自己的设置。在这里改是请它改：要那台机器上的人点一下允许才生效（Mac 上是弹窗，别的机器上是 daybook job allow）。在那台机器上直接改也一样：daybook config set。': 'What a device gathers is its own setting. A change made here is a request: it takes effect once the person at that machine allows it (a dialog on a Mac, `daybook job allow` elsewhere). Changing it on that machine works just the same: daybook config set.',
   '在那台机器上关掉了': 'switched off on that machine', '最近一次发来 {0} 条': '{0} in what it last sent', '还没有发来内容': 'has sent nothing yet',
-  '完整': 'full', '简短': 'short', '只发数量': 'counts only', '发来的详细程度': 'How much it sends',
   '搜索 {0} 个文件夹': 'searches {0} folder(s)', '另加 {0} 个仓库': '{0} more repositories', '排除了 {0} 个路径': '{0} path(s) excluded', '{0} 个别名': '{0} more author name(s)',
   '再排除一个路径，比如 ~/work/secret': 'One more path to leave out, e.g. ~/work/secret', '排除': 'Exclude', '先写要排除的路径': 'Write the path to leave out first',
-  '文件夹和路径的名字只留在那台机器上，这里只看得到数量。': 'The names of folders and paths stay on that machine; only how many there are is shown here.',
+  '搜索和排除的是哪些路径，只有那台机器知道，这里只看得到数量。': 'Which paths are searched or excluded is known to that machine only; here you see how many.',
   '这台设备的 Daybook 还不会报告自己的采集设置，更新之后这里才能看和改。': 'The Daybook on this device does not report its collection settings yet; update it to see and change them here.',
   '已发给 {0}：那台机器上的人允许后才会改。': 'Sent to {0}: it changes once the person at that machine allows it.',
-  '恢复来源 {0}': 'switch {0} back on', '关闭来源 {0}': 'switch {0} off', '发来的详细程度改成 {0}': 'send {0}', '不再排除 {0}': 'stop excluding {0}', '排除 {0}': 'exclude {0}',
+  '恢复来源 {0}': 'switch {0} back on', '关闭来源 {0}': 'switch {0} off', '不再排除 {0}': 'stop excluding {0}', '排除 {0}': 'exclude {0}',
   '采集端': 'collector', '这台机器采集什么': 'What this machine gathers', '发给 hub 什么': 'What it sends to the hub', '日报怎么写': 'How reports are written', '页面和访问': 'The page and who reaches it', '这台机器': 'This machine',
   '这里是这台 hub 自己的设置：日报怎么写、谁能进来、连着哪些设备。各台设备采集什么是它们自己的设置，在"来源状态"里看和改。': 'These are this hub\'s own settings: how reports are written, who gets in, which devices are joined. What each device gathers is that device\'s own setting; see and change it under Sources.',
   '这里是这台采集端自己的设置：采集什么、发给 hub 多少。日报怎么写、谁能看、给 AI 的令牌，在 hub 上设置。': 'These are this collector\'s own settings: what it gathers and how much of it goes to the hub. How reports are written, who may read them and the tokens for agents are set on the hub.',
@@ -4753,7 +4752,6 @@ function jobWords(j) {
   const p = j.params || {};
   if (j.capability === 'collector.config') {
     if (p.key === 'disabled_sources') return (p.op === 'rm' ? L('恢复来源 {0}', p.value) : L('关闭来源 {0}', p.value));
-    if (p.key === 'push_detail') return L('发来的详细程度改成 {0}', p.value);
     if (p.key === 'exclude') return (p.op === 'rm' ? L('不再排除 {0}', p.value) : L('排除 {0}', p.value));
     return `${p.key} ${p.op || 'set'} ${p.value}`;
   }
@@ -4766,7 +4764,6 @@ function deviceSourcesHTML(dv, devices) {
   if (!devices.length) return '';
   const label = { ok: L('正常'), skipped: L('未启用'), error: L('有问题'), off: L('已关闭') };
   const cls = { ok: '', skipped: 'off', error: 'problem', off: 'off' };
-  const detail = [['full', L('完整')], ['short', L('简短')], ['counts', L('只发数量')]];
   return `<h2 class="sec">${L('各台设备采集的')}</h2>
     <p class="help">${L('每台设备采集什么，是它自己的设置。在这里改是请它改：要那台机器上的人点一下允许才生效（Mac 上是弹窗，别的机器上是 daybook job allow）。在那台机器上直接改也一样：daybook config set。')}</p>` +
     devices.map(d => {
@@ -4784,10 +4781,9 @@ function deviceSourcesHTML(dv, devices) {
           <span class="help">${[d.platform, d.version].filter(Boolean).map(esc).concat(d.last_push_at ? [L('{0}发来内容', ago(d.last_push_at))] : [L('还没有发来内容')]).join(' · ')}</span>
           <button class="btn small" data-act="device-collect" data-name="${esc(d.name)}">${L('现在采集')}</button></h3>
         ${names.length ? `<table>${names.map(row).join('')}</table>` : ''}
-        ${c ? `<div class="ask"><label>${L('发来的详细程度')} <select class="dev-detail" data-name="${esc(d.name)}" data-was="${esc(c.push_detail)}">${detail.map(([v, t]) => `<option value="${v}" ${c.push_detail === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-            <span>${counts}</span></div>
+        ${c ? `<p class="help">${counts}</p>
           <div class="ask"><input type="text" class="dev-exclude" data-name="${esc(d.name)}" placeholder="${esc(L('再排除一个路径，比如 ~/work/secret'))}"><button class="btn small" data-act="dev-exclude" data-name="${esc(d.name)}">${L('排除')}</button></div>
-          <p class="help">${L('文件夹和路径的名字只留在那台机器上，这里只看得到数量。')}</p>`
+          <p class="help">${L('搜索和排除的是哪些路径，只有那台机器知道，这里只看得到数量。')}</p>`
           : `<p class="help">${L('这台设备的 Daybook 还不会报告自己的采集设置，更新之后这里才能看和改。')}</p>`}
         ${asked.length ? `<ul class="wait">${asked.map(j => `<li>${esc(jobWords(j))} · ${j.status === 'pending' ? L('等 {0} 上线', esc(d.name)) : L('等那台机器上的人允许')}
           <button class="hist-link" data-act="job-cancel" data-id="${esc(j.id)}">${L('取消')}</button></li>`).join('')}</ul>` : ''}</div>`;
@@ -5020,10 +5016,6 @@ async function addPasskey() {
   await api('POST', '/api/passkey/register/finish', { name, id: cred.id, clientData: enc(r.clientDataJSON), authData: enc(r.getAuthenticatorData()), key: enc(r.getPublicKey()) });
 }
 $('#view').addEventListener('change', async e => {
-  if (e.target.classList.contains('dev-detail')) {
-    if (!await askDevice(e.target.dataset.name, { key: 'push_detail', value: e.target.value, op: 'set' })) { e.target.value = e.target.dataset.was; return; }
-    return openStatus();
-  }
   if (e.target.id === 'lan-listen') {
     try {
       const r = await api('PUT', '/api/lan', { listen: e.target.value });

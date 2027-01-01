@@ -309,9 +309,15 @@ It opens no port: it asks the hub. A Mac that wrote its own reports until
 now keeps them, and stops writing new ones; see
 [Moving](#moving-a-daybook-you-already-have) to take the old ones along.
 
-How much leaves a machine is its own setting: `daybook config set
-push_detail short` (or `counts`), and `daybook config add exclude <folder>`.
-On a work computer, send only what your employer's rules allow.
+Each day's record goes whole: the prompts you typed, project, folder and file
+names, commit subjects, calendar titles, finished tasks and notes ([what is
+sent](hub.md#devices-and-jobs)). Keep something back before you join, because
+joining sends the last days at once: `daybook config add exclude <folder>`,
+or `daybook config add disabled_sources lark` for a whole source.
+
+On a work computer, ask first whether your employer allows this on a server of
+your own. If not, do not join it to that hub: give work a hub of its own on a
+machine inside the company, or leave the computer out.
 
 ## 7. Connect agents
 

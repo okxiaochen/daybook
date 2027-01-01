@@ -291,16 +291,15 @@ type hello struct {
 // lists that hold paths and addresses are counted, not sent: an excluded
 // path names the very thing that was to stay on the machine.
 type collecting struct {
-	Disabled   []string `json:"disabled_sources"`
-	PushDetail string   `json:"push_detail"`
-	ScanRoots  int      `json:"scan_roots"`
-	Repos      int      `json:"repos"`
-	Exclude    int      `json:"exclude"`
-	Authors    int      `json:"authors"`
+	Disabled  []string `json:"disabled_sources"`
+	ScanRoots int      `json:"scan_roots"`
+	Repos     int      `json:"repos"`
+	Exclude   int      `json:"exclude"`
+	Authors   int      `json:"authors"`
 }
 
 func myCollecting(cfg Config) *collecting {
-	c := &collecting{Disabled: append([]string{}, cfg.Disabled...), PushDetail: cfg.PushDetail,
+	c := &collecting{Disabled: append([]string{}, cfg.Disabled...),
 		ScanRoots: len(cfg.ScanRoots), Repos: len(cfg.Repos), Exclude: len(cfg.Exclude), Authors: len(cfg.Authors)}
 	sort.Strings(c.Disabled)
 	return c
@@ -486,7 +485,7 @@ var jobKinds = map[string]jobKind{
 	"collect.now":      {Summary: "gather and send now, instead of at the next quarter hour", Asked: true},
 	"source.discover":  {Summary: "list the git repositories under a folder in the home directory (their paths, nothing in them); params: {\"path\": \"~/projects\"}", Approval: true, Asked: true},
 	"source.enable":    {Summary: "start reading commits from repositories or folders, or switch a built-in source back on; params: {\"repos\": [...], \"scan_roots\": [...], \"source\": \"git\"}", Approval: true, Asked: true},
-	"collector.config": {Summary: "change one of that machine's own collection settings (exclude, authors, disabled_sources, push_detail); params: {\"key\": …, \"value\": …, \"op\": \"set|add|rm\"}", Approval: true, Asked: true},
+	"collector.config": {Summary: "change one of that machine's own collection settings (exclude, authors, disabled_sources); params: {\"key\": …, \"value\": …, \"op\": \"set|add|rm\"}", Approval: true, Asked: true},
 	"collector.update": {Summary: "install the newest Daybook release on that machine. It asks its own release feed and installs only what the release key signed, never an older version; the hub says when, and has no say in what", Asked: true},
 	"model.run":        {Summary: "write a text with one of that machine's own AI command lines; params: {\"prompt\": …, \"use\": \"review|letter\"}, where use only picks among the commands set there", Limit: 2 << 20},
 	"metric.fetch":     {Summary: "read a metric source's numbers from inside that machine's network", Approval: true},
@@ -814,45 +813,14 @@ func viaHub(method, path string, in any) (res map[string]any, handled bool, err 
 	return res, true, err
 }
 
-// thin makes a bundle say less before it leaves the machine, for a source
-// whose detail should stay on it.
-func thin(b Bundle, detail string) Bundle {
-	if detail == "" || detail == "full" {
-		return b
+// heldBack is why a machine that was told to send less sends nothing: that
+// setting is gone, and its owner has not said yet that the whole record may go.
+func heldBack(cfg Config) error {
+	if cfg.HeldDetail == "" {
+		return nil
 	}
-	limit := 80
-	if detail == "counts" {
-		limit = 0
-	}
-	sessions := make([]Session, len(b.Sessions))
-	for i, s := range b.Sessions {
-		s.Files = nil
-		s.Prompts = append([]Prompt{}, s.Prompts...)
-		for k := range s.Prompts {
-			if limit == 0 {
-				s.Prompts[k].Text = ""
-			} else {
-				s.Prompts[k].Text = cut(s.Prompts[k].Text, limit)
-			}
-		}
-		sessions[i] = s
-	}
-	b.Sessions = sessions
-	if detail == "counts" {
-		b.Commits = append([]Commit{}, b.Commits...)
-		for i := range b.Commits {
-			b.Commits[i].Subject = ""
-		}
-		b.Runs = append([]Run{}, b.Runs...)
-		for i := range b.Runs {
-			b.Runs[i].Title = ""
-		}
-		b.Extras = append([]Extra{}, b.Extras...)
-		for i := range b.Extras {
-			b.Extras[i].Text = ""
-		}
-	}
-	return b
+	return fail("keep folders back with `daybook config add exclude <folder>`, then let it send: daybook config reset push_detail",
+		"nothing is sent: this machine was set to send less (push_detail %s), and Daybook now sends a day's whole record or none.", cfg.HeldDetail)
 }
 
 func pushedPath() string { return filepath.Join(homeDir(), "pushed.json") }
@@ -886,6 +854,9 @@ func pushOnce(cfg Config, days int) (out map[string]any, err error) {
 	now := time.Now()
 	dates := datesBetween(now.AddDate(0, 0, -days).Format(dateFmt), now.Format(dateFmt))
 	res := syncDates(cfg, dates)
+	if err := heldBack(cfg); err != nil {
+		return nil, err
+	}
 	pushed := map[string]string{}
 	readJSONFile(pushedPath(), &pushed)
 	me := myHello(cfg)
@@ -905,8 +876,9 @@ func pushOnce(cfg Config, days int) (out map[string]any, err error) {
 		if err != nil && !(last && len(todos) > 0) {
 			continue
 		}
-		mark := hashOf(raw) + ":" + cfg.PushDetail
-		if err == nil && pushed[d] == mark && !(last && len(todos) > 0) {
+		mark := hashOf(raw)
+		// A version with push_detail wrote how much it sent behind the hash.
+		if err == nil && strings.TrimSuffix(pushed[d], ":full") == mark && !(last && len(todos) > 0) {
 			continue
 		}
 		body := ingestBody{Device: me}
@@ -916,7 +888,7 @@ func pushOnce(cfg Config, days int) (out map[string]any, err error) {
 				continue
 			}
 			b.Todos = nil
-			body.Bundles = []Bundle{thin(b, cfg.PushDetail)}
+			body.Bundles = []Bundle{b}
 		}
 		if last {
 			body.Todos = todos
@@ -1411,8 +1383,8 @@ func doJob(cfg Config, j Job) (any, error) {
 		if p.Op == "" {
 			p.Op = "set"
 		}
-		if !contains([]string{"exclude", "authors", "disabled_sources", "push_detail"}, p.Key) || !contains([]string{"set", "add", "rm"}, p.Op) {
-			return nil, fail("", "a hub may change exclude, authors, disabled_sources and push_detail on a collector, nothing else.")
+		if !contains([]string{"exclude", "authors", "disabled_sources"}, p.Key) || !contains([]string{"set", "add", "rm"}, p.Op) {
+			return nil, fail("", "a hub may change exclude, authors and disabled_sources on a collector, nothing else.")
 		}
 		c := loadConfig()
 		if err := configSet(&c, p.Key, p.Value, p.Op); err != nil {
@@ -2097,6 +2069,9 @@ func cmdJoin(c *Ctx) (any, string, error) {
 	} else {
 		out["warning"] = err.Error()
 		text += "warning: the first push failed: " + err.Error() + "\n"
+		if ce, ok := err.(*CLIError); ok && ce.Hint != "" {
+			text += "hint: " + ce.Hint + "\n"
+		}
 	}
 	if wasHub {
 		text += "This machine wrote its own reports until now. To take them along: `daybook backup` here, `daybook restore <file>` on the hub.\n"

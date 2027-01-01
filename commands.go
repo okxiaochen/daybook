@@ -195,6 +195,10 @@ func commands() []*Cmd {
 			Examples:   []string{"daybook config reset review_cmd"},
 			Run: func(c *Ctx) (any, string, error) {
 				cfg := loadConfig()
+				if c.Arg(0) == "push_detail" && cfg.HeldDetail != "" {
+					cfg.HeldDetail = ""
+					return map[string]any{"ok": true, "key": "push_detail"}, "This machine sends each day's whole record from the next push on.", saveConfig(cfg)
+				}
 				if err := configReset(&cfg, c.Arg(0)); err != nil {
 					return nil, "", err
 				}
