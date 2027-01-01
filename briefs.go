@@ -1382,7 +1382,9 @@ func serveAttachment(w http.ResponseWriter, r *http.Request, m AttachmentMeta) {
 		w.Header().Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": m.Name}))
 		w.Header().Set("Content-Type", m.Mime)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		}
 		http.ServeContent(w, r, "", m.Created, f)
 	}
 }
@@ -1867,7 +1869,7 @@ func briefCommands() []*Cmd {
 			Path:    []string{"brief", "add"},
 			Summary: "File a brief for the user: a list, steps, a page to show someone, files, with a deadline.",
 			Discussion: "For something the user will act on away from the keyboard, on a phone, in a shop, at a counter. Not for a one-line " +
-				"reminder (`daybook todo`) or for what happened today (`daybook note`).\n\nGive --file with the whole brief as JSON, or the pieces as options. " +
+				"reminder (that belongs in a task manager) or for what happened today (`daybook note`).\n\nGive --file with the whole brief as JSON, or the pieces as options. " +
 				briefJSONHelp,
 			Opts: []Opt{
 				{Name: "file", Value: "path", Summary: "The brief as JSON. `-` reads stdin. Options given beside it win."},

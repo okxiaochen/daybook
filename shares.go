@@ -436,8 +436,9 @@ func shareRoutes(mux *hubMux) {
 			http.NotFound(w, r)
 			return
 		}
+		// Asked for again each time, so that a link taken back shows no more.
+		w.Header().Set("Cache-Control", "private, no-cache")
 		serveAttachment(w, r, m)
-		w.Header().Set("Cache-Control", "private, no-store")
 	})
 
 	// The user's own: making, listing and taking back. No token and no guest

@@ -67,6 +67,9 @@ func TestShareLinks(t *testing.T) {
 			t.Errorf("the shared data gives away %q: %s", hidden, raw)
 		}
 	}
+	if rec := s.anyone(path + "/files/" + label); rec.Header().Get("Cache-Control") != "private, no-cache" {
+		t.Errorf("a shared file is kept past the link: %q", rec.Header().Get("Cache-Control"))
+	}
 	if rec := s.anyone(path + "/files/" + label); rec.Code != 200 || rec.Body.String() != "%PDF-1.4 label" {
 		t.Fatalf("the brief's file through the link: %d", rec.Code)
 	}

@@ -2774,11 +2774,15 @@ const jmedia = (f, caption = '') => media(f, caption, jsrc);
 // files it came with (the server reads the same line: placedRe). Such lines
 // that follow each other are laid out side by side. Each file is shown once;
 // what was placed is noted in `placed`.
+// A link in the text to one of those files, written with the address it has
+// for somebody signed in, goes to the address it has on this page: on a shared
+// page that is the one under the link.
+const FILE_HREF = /href="https?:\/\/[^"\/]+\/api\/(?:attachments|journal\/files)\/(att_[0-9a-f]+)(\?download=1)?"/g;
 const PLACED = /^\s*!\[([^\]]*)\]\((att_[0-9a-f]+)\)\s*$/;
 function placedMarkdown(text, files, src, placed) {
   const out = [], lines = text.split('\n');
   let run = [], group = [];
-  const flushText = () => { if (run.some(l => l.trim())) out.push(markdown(run.join('\n'))); run = []; };
+  const flushText = () => { if (run.some(l => l.trim())) out.push(markdown(run.join('\n')).replace(FILE_HREF, (all, id, dl) => files.has(id) ? `href="${src(id)}${dl || ''}"` : all)); run = []; };
   const flushGroup = () => {
     if (group.length) out.push(group.length === 1 ? media(group[0][0], group[0][1], src) : `<div class="mgal ${group.length > 2 ? 'n3' : ''}">${group.map(g => media(g[0], g[1], src)).join('')}</div>`);
     group = [];

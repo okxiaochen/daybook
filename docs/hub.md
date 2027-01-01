@@ -551,7 +551,9 @@ into a form:
   out side by side, two or three across. A placed file is shown where it is
   placed and not again in the list of files, which keeps what is to be
   opened or printed. The file need not be listed under `attachments` as
-  well; an id that names no file is refused, with the line that used it.
+  well; an id that names no file is refused, with the line that used it. A
+  link in a sentence to one of the brief's files, written with the file's
+  address on the hub, opens the file on a shared page as well.
 - **A cover**: `"cover": "att_…"`, a picture among its files.
 - A picture on another site is not shown, only linked: the page loads
   nothing from elsewhere.
