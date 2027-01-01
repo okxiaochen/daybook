@@ -147,8 +147,9 @@ DAYBOOK_AI=claude deploy/fly.sh my-daybook-7f3a
   requirement is 4 GB, which is for an agent at work in a large repository.
   Daybook hands it one text at a time and no tools: starting it and being
   told it is not signed in took 145 MB here, and its processes at work on a
-  Mac hold 150 to 340 MB each. A report written on Fly with a real token has
-  not been tried yet. `DAYBOOK_MEMORY=256` in front of the same line tries
+  Mac hold 150 to 340 MB each. On Fly with 512 MB and a real token, a daily
+  report took 22 seconds, and a one-word answer left about 350 MB free and
+  the swap untouched. `DAYBOOK_MEMORY=256` in front of the same line tries
   it on the smallest machine at no extra cost, with the swap to lean on;
   should writing fail or crawl on 512, `DAYBOOK_MEMORY=1024` gives it more.
 
