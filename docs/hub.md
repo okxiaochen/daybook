@@ -271,7 +271,7 @@ How every tool behaves:
 | `hide_project` | `days:write` | Stop counting a project that is not work; `undo: true` counts it again. Its records are kept. |
 | `get_effort` | `days:read` | Minutes per project and per day between `from` and `to`, estimated from when prompts and commits happened. |
 | `get_document_history` | `days:read` or `journal:read` | Who changed a report (`doc`: a date), a roadmap (`project:<name>`) or a review (`review:<period>`) and when; with `version`, that version's text. Also `letter:<year>`; `journal:<date>` needs the journal's scope. |
-| `add_journal_material` | `journal:write` | Drop a line, photos or a clip into a day of the journal, to be written up later. |
+| `add_journal_material` | `journal:write` | Drop a line, photos or a clip into a day of the journal, to be written up later. `place` says where; alone, it is given to the day. |
 | `list_journal` | `journal:read` | The days of the journal: which have an entry, and how much is pending. |
 | `get_journal_day` | `journal:read` | A day: the entry and its `version`, the material, the user's `style`, and the `work_report` when they allow it and the token has `days:read`. With `briefs:read`, also the `briefs` that cover the day (a trip's plan, say), by id and title. |
 | `get_journal_photo` | `journal:read` | One of the day's photos, as a picture the model can look at (up to 5 MB). Not a video. |
@@ -779,6 +779,33 @@ A piece of material is *pending* until an entry was written from it. Material
 added after the entry exists is pending again, and the page offers to work it
 in. A day that has not begun has no journal.
 
+**Where, and the weather.** A piece of material can carry the place it was
+written at ("Place" in its box), and a day can be given places of its own
+(the line under the date). Nothing is located unless you press "Use where I
+am now", which a browser allows only on an HTTPS address or on the computer
+itself; a name can be typed, a town looked up, and a place used before is
+offered again and recognised when you are within about 1.5 km of it.
+
+A place with a position brings the day's weather. The hub reads it from
+[Open-Meteo](https://open-meteo.com/), which needs no key: when the day is
+opened on the page, read by an agent, shown with `journal show` or written
+up, never while something is being added. The weather of a day that is not
+over is a forecast and is read again, at most every 3 hours, until the day
+has ended there. Up to 4 places a day are asked for.
+
+- A position is kept to 0.01 degree (about 1 km) and sent to Open-Meteo as
+  0.1 degree (about 10 km), with the day. Looking up a town sends the name
+  you typed. "Read the weather for days that have a place" under Settings →
+  Journal, or `daybook journal style --weather off`, stops all of it.
+- Both belong to the journal and its scope: they are in no work report and
+  on no shared page (words of the entry itself are shared as written).
+- Whoever writes the entry gets them as background, to be named only where
+  they belong.
+- An agent can file a place you told it, and cannot move one you have or
+  take one away.
+- Open-Meteo's free service is for non-commercial use, and its data is
+  CC BY 4.0.
+
 **Who writes the entry.**
 
 | | Sees photos | How |
@@ -846,6 +873,8 @@ agent as `style`:
 ```sh
 daybook journal add "带孩子去了海边" --attach beach.jpg
 daybook journal add --date 2026-12-28 "补一句：那天下雪了"
+daybook journal add "在外滩走了走" --place 上海 --at 31.22,121.46   # --at once per place
+daybook journal add --place 上海 --date yesterday                  # the day itself
 daybook journal show                 # today: the entry, and what is pending
 daybook journal draft                # the hub's model writes it up; --rewrite starts over
 daybook journal write --file entry.md --tag travel --tag family
@@ -1217,15 +1246,19 @@ for a file over 25 MB, `507` when the room for files is used up.
 | `POST /api/briefs/{id}/attachments?name=…` | `briefs:write` | The same, added to the brief. |
 | `POST /api/notes/files?name=…` | `days:write` | A photo for a note. |
 | `GET /api/journal?from=…&to=…&limit=60` | `journal:read` | `{days, today}`: the days that have an entry or material, newest first. |
-| `GET /api/journal/{date}` | `journal:read` | `{day, writer, has_report}`; `day` is `{entry, material, pending}`. |
-| `POST /api/journal/{date}/material` | `journal:write` | `{"text": …, "attachment_ids": […], "idempotency_key": …}` |
+| `GET /api/journal/{date}` | `journal:read` | `{day, writer, has_report}`; `day` is `{entry, material, pending, places, weather, weather_due}`. |
+| `POST /api/journal/{date}/places` | `journal:write` | `{"name": …, "lat": …, "lon": …}`: gives the day a place. A known name needs no position. |
+| `POST /api/journal/{date}/weather` | `journal:write` | Reads the weather the day is missing (`weather_due`), and answers the day. |
+| `GET /api/journal-places` | `journal:read` | `{places, weather}`: the places used before, and whether the weather is read. |
+| `GET /api/journal-places/search?q=…&lang=zh` | `journal:write` | Towns by that name, from Open-Meteo. |
+| `POST /api/journal/{date}/material` | `journal:write` | `{"text": …, "attachment_ids": […], "place": {"name": …, "lat": …, "lon": …}, "idempotency_key": …}`; `place` is optional. |
 | `PUT /api/journal/{date}` | `journal:write` | `{"text_md": …, "if_version": n, "used_material_ids": […], "unused_material_ids": […], "tags": […]}`. Stale: `409`. `unused_material_ids` makes pieces pending again; `tags` left out keeps the topics. |
 | `PUT /api/journal/{date}/tags` | `journal:write` | `{"tags": […]}`: the entry's topics, replacing the ones it has. |
 | `GET /api/tags` | any token | `{tags: [{tag, count, journal, briefs}]}`, of what the caller's scopes read. |
 | `GET /api/tags/{tag}` | any token | `{tag, journal, briefs, tags}`: the entries and briefs that carry it. |
 | `POST /api/journal/files?name=…` | `journal:write` | A photo, a clip (up to 100 MB) or a recording for the journal. |
 | `POST /api/journal/{date}/draft` | `journal:write` | Has the hub's own model write the day up. `{"rewrite": true}` starts over. |
-| `GET /api/journal-style`, `PUT /api/journal-style` | `journal:read`, `journal:write` | How the journal is written: `instructions`, `use_report`, the examples. |
+| `GET /api/journal-style`, `PUT /api/journal-style` | `journal:read`, `journal:write` | How the journal is written: `instructions`, `use_report`, the examples; and `use_weather`. |
 | `PUT /api/journal/{date}/sample` | `journal:write` | Marks a day's entry as an example of your voice, or unmarks it. |
 | `GET /api/journal/files/{id}` | `journal:read` | The file, in ranges when asked. |
 | `GET /api/attachments/{id}` | by what it belongs to | The file. `?download=1` saves it instead of showing it. |
@@ -1319,7 +1352,9 @@ days/<date>/                   the report, and each machine's record of that day
 briefs/<id>/brief.json         a brief; log.jsonl and versions/ beside it
 trash/briefs/<id>/             a brief you deleted, for 30 days
 attachments/<id>/              meta.json (name, type, size, sha256, who, whose) and data
-journal/<date>/                entry.md (history/ beside it), material.jsonl, meta.json
+journal/<date>/                entry.md (history/ beside it), material.jsonl, meta.json,
+                               around.json (the day's places and weather)
+journal/places.json            the places used before
 journal/style.json             how the journal is to be written, and the pasted examples
 states/<ns>/<key>.json         a state; <key>.log.jsonl is its history
 metrics/<project>/<metric>.jsonl   the points of a metric

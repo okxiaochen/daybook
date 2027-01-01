@@ -600,6 +600,7 @@
   .jn.rm { grid-template-columns: 3.2em 1fr auto; }
   .jn .x { border: 0; background: none; color: var(--dim); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; align-self: start; }
   .jn .x:hover { color: var(--warn); }
+  .jn .at { margin-left: 10px; font-size: 12px; color: var(--dim); white-space: nowrap; }
   .jn-photos video { width: 168px; max-height: 126px; border-radius: 8px; border: 1px solid var(--line); background: #000; display: block; }
   .jn-photos audio { width: 100%; max-width: 320px; }
   .jadd { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 22px; }
@@ -609,6 +610,25 @@
   .jadd-bar input[type=date] { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); }
   .jday { display: block; padding: 14px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
   .jday .chip { margin-left: 8px; }
+  /* Where a day was and the weather there: one quiet line under the date. */
+  .around { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; font-size: 13px; color: var(--dim); margin: 2px 0 8px; }
+  .around button { font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
+  .around button:hover { color: var(--accent); }
+  .around button b { font-weight: 600; color: var(--text); }
+  .around button:hover b { color: inherit; }
+  .jplace { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0 14px; max-width: 620px; }
+  .jadd .jplace { margin: 10px 0 2px; max-width: none; }
+  .jplace .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+  .jplace .row:last-child { margin-bottom: 0; }
+  .jplace input { flex: 1; min-width: 130px; font: inherit; font-size: 14px; padding: 6px 10px; }
+  .jplace .help { margin: 0; }
+  .pl { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); font-size: 13px; }
+  .pl button { font: inherit; color: var(--text); background: none; border: 0; cursor: pointer; padding: 3px 11px; }
+  .pl button:hover { color: var(--accent); }
+  .pl button small { color: var(--dim); font-size: 12px; margin-left: 5px; }
+  .pl span { padding: 3px 0 3px 11px; }
+  .pl button.x { color: var(--dim); padding: 3px 9px 3px 4px; margin-left: -6px; }
+  .pl span + button.x { margin-left: 0; }
   .jday .jt { font-weight: 600; margin: 4px 0 0; }
   .jday p { margin: 2px 0 0; color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
   .jthumbs { display: flex; gap: 6px; margin-top: 8px; }
@@ -1095,6 +1115,19 @@ const EN = {
   '素材有了，还没有整理成日记。': 'There is material, and no entry yet.',
   '素材（{0}）': 'Material ({0})',
   '自己写': 'Write it myself',
+  '加上地点': 'Add a place', '地点': 'Place', '这一天在哪里': 'Where this day was', '写这条的时候在哪里': 'Where you are writing this',
+  '用现在的位置': 'Use where I am now', '地点的名字，比如 家、上海': 'A name, e.g. home or Shanghai', '用这个名字': 'Use this name', '查城市': 'Look up a town',
+  '正在定位…': 'Finding where you are…', '正在查找…': 'Looking it up…', '没有找到这个城市。': 'No town by that name.',
+  '找到位置了，给这里起个名字；下次会自动认出来。': 'Found you. Give this place a name; it is recognised next time.',
+  '没有拿到位置：请在浏览器或系统设置里允许定位，或者直接写名字。': 'No position: allow it in the browser’s or the system’s settings, or just write a name.',
+  '浏览器只在 HTTPS 地址上提供定位，这里请写名字或查城市。': 'A browser gives the position only on an HTTPS address. Write a name or look up a town here.',
+  '位置只保留到约 1 公里。查天气时，发给 Open-Meteo 的只有约 10 公里精度的位置和日期；查城市时会发送你输入的名字。': 'A position is kept to about 1 km. For the weather, Open-Meteo is told only a position about 10 km coarse and the day; looking up a town sends the name you typed.',
+  '位置只保留到约 1 公里，不会发给别人。': 'A position is kept to about 1 km and sent to nobody else.',
+  '不再提示这个地点': 'Stop offering this place', '从这一天拿掉': 'Take off this day', '天气数据来自 Open-Meteo': 'Weather data by Open-Meteo',
+  '降水 {0} 毫米': '{0} mm of precipitation',
+  '把“{0}”从这一天拿掉？素材上写的也会去掉。': 'Take “{0}” off this day, and off the material that carries it?',
+  '给有地点的日子查天气': 'Read the weather for days that have a place',
+  '天气来自 {0}：只发送约 10 公里精度的位置和日期。关掉后不再查天气，也不能查城市。地点和天气只属于日记，不进工作日报，也不会出现在分享链接里。': 'The weather comes from {0}, which is told only a position about 10 km coarse and the day. Switched off, neither the weather nor towns are looked up. Places and weather are the journal’s alone: not in a work report, and not on a shared page.',
   '让 AI 整理成日记': 'Have AI write it up',
   '记下': 'Add',
   '记到日记': 'Journal',
@@ -2691,6 +2724,11 @@ async function sharedBoot(secret) {
   applyAppearance(d.appearance || 'auto');
   document.title = (d.title || 'Daybook') + ' · Daybook';
   const file = id => `/s/${secret}/files/${encodeURIComponent(id)}`;
+  // One thing was shared, so its title comes first and the day goes under it.
+  // (On the user's own page the day is above: it holds the journal and the
+  // report.) Without a title the day is the heading.
+  const dated = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
+  const under = `<p class="byline">${d.date} · ${weekday(d.date)}</p>`;
   let head, body;
   if (d.kind === 'brief') {
     const b = d.brief, meta = [];
@@ -2725,11 +2763,6 @@ const jfiles = [];   // uploaded for the piece being written
 let jUploading = 0;
 
 function media(f, caption, src) {
-  // One thing was shared, so its title comes first and the day goes under it.
-  // (On the user's own page the day is above: it holds the journal and the
-  // report.) Without a title the day is the heading.
-  const dated = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
-  const under = `<p class="byline">${d.date} · ${weekday(d.date)}</p>`;
   const cap = caption ? `<figcaption>${esc(caption)}</figcaption>` : '';
   if (/^image\//.test(f.mime)) return `<figure class="jfig"><a href="${src(f.id)}" data-zoom><img src="${src(f.id)}" alt="${esc(caption || f.name)}" loading="lazy"></a>${cap}</figure>`;
   if (/^video\//.test(f.mime)) return `<figure class="jfig"><video src="${src(f.id)}" controls playsinline preload="metadata"></video>${cap}</figure>`;
@@ -2790,12 +2823,128 @@ function jentryHTML(day, byline) {
   return `<div class="md jentry">${said}</div>${rest.length ? `<div class="jgal">${rest.map(f => jmedia(f)).join('')}</div>` : ''}`;
 }
 
+// ---- where it was, and the weather there ----
+// A place is there because it was asked for: nothing is located by itself.
+// One small panel picks it, for the day (under the date) or for the piece
+// being written (in its box).
+const WEATHER_ZH = { 0: '晴', 1: '大致晴朗', 2: '多云', 3: '阴', 45: '雾', 48: '冻雾', 51: '毛毛雨', 53: '毛毛雨', 55: '密集毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨',
+  61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨', 71: '小雪', 73: '中雪', 75: '大雪', 77: '米雪', 80: '阵雨', 81: '阵雨', 82: '强阵雨', 85: '阵雪', 86: '强阵雪',
+  95: '雷雨', 96: '雷雨伴冰雹', 99: '雷雨伴冰雹' };
+const jpl = { open: '', text: '', at: null, known: [], weather: true, found: null, msg: '' };   // the panel; open: '', 'day' or 'mat'
+let jplace = null;   // {date, place}: chosen for the piece being written
+const placeFor = date => jplace && jplace.date === date ? jplace.place : null;
+// 6–11°, and with a minus in it -12° ~ -5°, which a dash would blur.
+const degrees = (lo, hi) => { const a = Math.round(lo) + 0, b = Math.round(hi) + 0; return a < 0 || b < 0 ? `${a}° ~ ${b}°` : `${a}–${b}°`; };
+function aroundHTML(day) {
+  const said = (day.weather || []).map(w => ({ name: w.place, text: `${(LANG === 'zh' && WEATHER_ZH[w.code]) || w.text} ${degrees(w.min_c, w.max_c)}`,
+    tip: [w.precipitation_mm >= 0.1 ? L('降水 {0} 毫米', w.precipitation_mm) : '', L('天气数据来自 Open-Meteo')].filter(Boolean).join(' · ') }));
+  for (const p of day.places || []) if (!said.some(x => x.name === p.name)) said.push({ name: p.name, text: '', tip: '' });
+  return `<div class="around">${said.map(x => `<button type="button" data-pl="open-day" title="${esc(x.tip)}"><b>${esc(x.name)}</b>${x.text ? ' · ' + esc(x.text) : ''}</button>`).join('')
+    || `<button type="button" data-pl="open-day">${L('加上地点')}</button>`}</div>${jpl.open === 'day' ? placePanel(day) : ''}`;
+}
+function placePanel(day) {
+  const own = jpl.open === 'day' ? day.places || [] : [], offered = jpl.known.filter(k => !own.some(p => p.name === k.name)).slice(0, 8);
+  const can = window.isSecureContext && navigator.geolocation;
+  return `<div class="jplace" id="j-place">
+    ${own.length ? `<div class="row">${own.map(p => `<span class="pl"><span>${esc(p.name)}</span><button type="button" class="x" data-pl="off" data-name="${esc(p.name)}" title="${L('从这一天拿掉')}" aria-label="${L('从这一天拿掉')}">×</button></span>`).join('')}</div>` : ''}
+    <div class="row">${can ? `<button type="button" class="btn" data-pl="here">${L('用现在的位置')}</button>` : ''}${offered.map(k => `<span class="pl"><button type="button" data-pl="known" data-name="${esc(k.name)}">${esc(k.name)}</button><button type="button" class="x" data-pl="forget" data-name="${esc(k.name)}" title="${L('不再提示这个地点')}" aria-label="${L('不再提示这个地点')}">×</button></span>`).join('')}</div>
+    <div class="row"><input type="text" id="j-place-name" maxlength="60" value="${esc(jpl.text)}" placeholder="${L('地点的名字，比如 家、上海')}" aria-label="${jpl.open === 'day' ? L('这一天在哪里') : L('写这条的时候在哪里')}">
+      <button type="button" class="btn" data-pl="name">${L('用这个名字')}</button>${jpl.weather && !jpl.at ? `<button type="button" class="btn" data-pl="search">${L('查城市')}</button>` : ''}</div>
+    ${jpl.found && jpl.found.length ? `<div class="row">${jpl.found.map((f, i) => `<span class="pl"><button type="button" data-pl="found" data-i="${i}">${esc(f.name)}<small>${esc(f.region || '')}</small></button></span>`).join('')}</div>` : ''}
+    <p class="help" role="status">${jpl.msg || (can ? '' : L('浏览器只在 HTTPS 地址上提供定位，这里请写名字或查城市。') + ' ') + (jpl.weather ? L('位置只保留到约 1 公里。查天气时，发给 Open-Meteo 的只有约 10 公里精度的位置和日期；查城市时会发送你输入的名字。') : L('位置只保留到约 1 公里，不会发给别人。'))}</p></div>`;
+}
+// Only these two spots are drawn again, so that what is being typed elsewhere
+// on the page keeps its caret.
+function drawPlaces(focus) {
+  const r = state.jday;
+  if (!r || state.page) return;
+  const around = $('#j-around'), mat = $('#j-place-mat'), pick = $('#j-place-btn'), p = placeFor(r.day.date);
+  if (around) around.innerHTML = aroundHTML(r.day);
+  if (mat) mat.innerHTML = jpl.open === 'mat' ? placePanel(r.day) : '';
+  if (pick) pick.innerHTML = p ? esc(p.name) + ' ×' : L('地点');
+  if (focus && $('#j-place-name')) $('#j-place-name').focus();
+}
+async function openPlaces(what) {
+  Object.assign(jpl, { open: jpl.open === what ? '' : what, text: '', at: null, found: null, msg: '' });
+  drawPlaces();
+  if (!jpl.open) return;
+  try { const k = await api('GET', '/api/journal-places'); jpl.known = k.places; jpl.weather = k.weather; drawPlaces(); } catch (_) { /* a name can still be typed */ }
+}
+async function pickPlace(place) {
+  const r = state.jday, what = jpl.open;
+  if (what === 'mat') jplace = { date: r.day.date, place };
+  else {
+    try { r.day = (await api('POST', `/api/journal/${r.day.date}/places`, place)).day; }
+    catch (err) { jpl.msg = esc(L('失败：') + err.message); return drawPlaces(); }
+  }
+  jpl.open = '';
+  drawPlaces();
+  if (what === 'day') readWeather(r);
+}
+// Asked for once each time a day is opened, and nothing waits for it.
+async function readWeather(r) {
+  if (!r || !r.day.weather_due) return;
+  try {
+    const d = (await api('POST', `/api/journal/${r.day.date}/weather`, {})).day;
+    Object.assign(r.day, { places: d.places, weather: d.weather, weather_due: d.weather_due });
+    if (state.jday === r && jpl.open !== 'day') drawPlaces();
+  } catch (_) { /* the day is read without it */ }
+}
+const kmApart = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180));
+function locateHere() {
+  jpl.msg = L('正在定位…'); drawPlaces();
+  const r = state.jday, what = jpl.open, still = () => state.jday === r && jpl.open === what;
+  navigator.geolocation.getCurrentPosition(pos => {
+    if (!still()) return;
+    const at = { lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2) };
+    const near = jpl.known.filter(k => k.lat !== undefined && kmApart(at, k) < 1.5).sort((a, b) => kmApart(at, a) - kmApart(at, b))[0];
+    if (near) return pickPlace({ name: near.name });
+    Object.assign(jpl, { at, found: null, msg: L('找到位置了，给这里起个名字；下次会自动认出来。') });
+    drawPlaces(true);
+  }, () => { if (still()) { jpl.msg = L('没有拿到位置：请在浏览器或系统设置里允许定位，或者直接写名字。'); drawPlaces(); } }, { maximumAge: 10 * 60e3, timeout: 15000 });
+}
+async function placeAct(t) {
+  const act = t.dataset.pl, name = t.dataset.name, r = state.jday;
+  switch (act) {
+    case 'open-day': return openPlaces('day');
+    case 'open-mat':
+      if (placeFor(r.day.date)) { jplace = null; return drawPlaces(); }
+      return openPlaces('mat');
+    case 'here': return locateHere();
+    case 'known': return pickPlace({ name });
+    case 'found': { const f = jpl.found[+t.dataset.i]; return pickPlace({ name: f.name, lat: f.lat, lon: f.lon }); }
+    case 'name': if (!jpl.text.trim()) return $('#j-place-name').focus(); return pickPlace({ name: jpl.text, ...(jpl.at || {}) });
+    case 'search':
+      if (!jpl.text.trim()) return $('#j-place-name').focus();
+      jpl.msg = L('正在查找…'); drawPlaces();
+      try { jpl.found = (await api('GET', `/api/journal-places/search?lang=${LANG}&q=` + encodeURIComponent(jpl.text))).places; jpl.msg = jpl.found.length ? '' : L('没有找到这个城市。'); }
+      catch (err) { jpl.msg = esc(L('失败：') + err.message); }
+      return drawPlaces();
+    case 'forget':
+      try { jpl.known = (await api('DELETE', '/api/journal-places?name=' + encodeURIComponent(name))).places; } catch (err) { jpl.msg = esc(L('失败：') + err.message); }
+      return drawPlaces();
+    case 'off':
+      if (!confirm(L('把“{0}”从这一天拿掉？素材上写的也会去掉。', name))) return;
+      try { const day = (await api('DELETE', `/api/journal/${r.day.date}/places?name=` + encodeURIComponent(name))).day; if (state.jday === r) { r.day = day; renderDay(); } }
+      catch (err) { toast(L('失败：') + err.message); }
+  }
+}
+$('#view').addEventListener('click', e => { const t = e.target.closest('[data-pl]'); if (t) placeAct(t); });
+$('#view').addEventListener('input', e => { if (e.target.id === 'j-place-name') jpl.text = e.target.value; });
+$('#view').addEventListener('keydown', e => {
+  if (e.target.id !== 'j-place-name' || e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); placeAct({ dataset: { pl: 'name' } }); }
+  if (e.key === 'Escape') { jpl.open = ''; drawPlaces(); }
+});
+
 function jcomposer(date) {
   return `<div class="jadd"><textarea id="j-text" rows="2" placeholder="${L('记点什么：一句话，几张照片，一段视频…')}"></textarea>
     <div id="j-files" class="note-photos"></div>
     <div class="jadd-bar"><button class="btn" data-act="j-pick">${L('照片 / 视频')}</button>
+      <button class="btn" id="j-place-btn" data-pl="open-mat" title="${L('写这条的时候在哪里')}">${placeFor(date) ? esc(placeFor(date).name) + ' ×' : L('地点')}</button>
       <span class="grow" id="j-up"></span>
       <button class="btn primary" data-act="j-add" data-date="${date}">${L('记下')}</button></div>
+    <div id="j-place-mat">${jpl.open === 'mat' && state.jday ? placePanel(state.jday.day) : ''}</div>
     <input type="file" id="j-file" accept="image/*,video/*,audio/*" multiple hidden></div>`;
 }
 // A clip can be a hundred megabytes over a phone's connection: it is sent
@@ -2838,8 +2987,8 @@ async function jadd(date) {
   if (jUploading) return toast(L('文件还在上传，稍等一下'));
   if (!text && !jfiles.length) return box.focus();
   try {
-    await api('POST', `/api/journal/${date}/material`, { text, attachment_ids: jfiles.map(f => f.id) });
-    box.value = ''; jfiles.length = 0;
+    await api('POST', `/api/journal/${date}/material`, { text, attachment_ids: jfiles.map(f => f.id), place: placeFor(date) });
+    box.value = ''; jfiles.length = 0; jplace = null; jpl.open = '';
     toast(date === state.today ? L('已记到今天的日记素材') : L('已记到 {0} 的日记素材', date));
     if (!state.page) await loadJournalDay();
     loadDays().catch(() => {});
@@ -2903,6 +3052,7 @@ async function loadJournalDay() {
   if (state.page || state.date !== date) return;
   state.jday = r;
   renderDay();
+  readWeather(r);
 }
 // ---- writing an entry ----
 // The entry is Markdown; the editor shows it the way it will read: a title,
@@ -3443,7 +3593,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.que
 function journalSide(r) {
   const d = r.day, e = d.entry;
   const pending = d.material.filter(m => m.pending), used = d.material.filter(m => !m.pending);
-  const piece = m => `<div class="jn rm"><time>${hm(m.t)}</time><div>${m.text ? esc(m.text).replace(/\n/g, '<br>') : ''}${m.by && m.by !== 'you' ? ` <span class="wd">${esc(jwho(m.by))}</span>` : ''}${jsmall(m.files)}</div>
+  const piece = m => `<div class="jn rm"><time>${hm(m.t)}</time><div>${m.text ? esc(m.text).replace(/\n/g, '<br>') : ''}${m.by && m.by !== 'you' ? ` <span class="wd">${esc(jwho(m.by))}</span>` : ''}${m.place ? `<span class="at">${esc(m.place.name)}</span>` : ''}${jsmall(m.files)}</div>
     <button class="x" data-act="j-rm-mat" data-id="${esc(m.id)}" ${m.pending ? '' : 'data-used="1"'} title="${L('删除')}">×</button></div>`;
   const head = acts => `<div class="side-head"><h2>${L('日记')}</h2>${acts || ''}</div>`;
   if (state.jedit && state.jed) return jedHTML(r);
@@ -3811,6 +3961,7 @@ async function openDay(date, toJournal) {
   if (!leaving()) return;
   if (state.page) state.duo = false;
   Object.assign(state, { date, page: null });
+  jpl.open = '';
   // Opening a day opens the groups it is in; closing them again is up to the user.
   groupState['m:' + date.slice(0, 7)] = true;
   if (date.slice(0, 4) !== state.today.slice(0, 4)) groupState['y:' + date.slice(0, 4)] = true;
@@ -3821,6 +3972,7 @@ async function openDay(date, toJournal) {
     hasJournal() && date <= state.today ? api('GET', '/api/journal/' + date).catch(() => null) : null]);
   if (state.page || state.date !== date) return;   // something else was opened meanwhile
   state.day = day; state.jday = journal;
+  readWeather(journal);
   // An entry that was being written when the page went away is taken up again.
   if (journal && jedDraft(date, journal.day.entry.version)) return jedOpen(journal);
   renderDay();
@@ -3905,7 +4057,7 @@ function renderDay() {
   if (state.jedit) jedSync();   // what is being written is carried over a redraw
   const typed = { note: ($('#note') || {}).value || '', text: ($('#j-text') || {}).value || '' };
   const headed = !state.editing && !state.jedit && (d.exists || (r && r.day.entry.exists));
-  const head = `<header class="day${headed ? ' dated' : ''}"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${dayBriefs(d)}`;
+  const head = `<header class="day${headed ? ' dated' : ''}"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${r ? `<div id="j-around">${aroundHTML(r.day)}</div>` : ''}${dayBriefs(d)}`;
   const written = !!r && (r.day.entry.exists || r.day.material.length > 0);
   state.duo = false;
   if (state.editing) v.innerHTML = head + workSide(d);
@@ -4308,7 +4460,7 @@ $('#view').addEventListener('click', async e => {
     case 'j-edit': case 'j-cancel': case 'j-save': case 'j-draft': case 'j-redraft': case 'j-rm': case 'j-rm-mat': return journalAct(t);
     case 'j-style-save': {
       try {
-        await api('PUT', '/api/journal-style', { instructions: $('#j-style').value, use_report: $('#j-report').checked });
+        await api('PUT', '/api/journal-style', { instructions: $('#j-style').value, use_report: $('#j-report').checked, use_weather: $('#j-weather').checked });
         toast(L('已保存，从下一篇日记开始生效'));
       } catch (err) { toast(L('失败：') + err.message); }
       return;
@@ -4920,6 +5072,8 @@ async function openConfig() {
     <p class="help">${L('用自己的话写你希望日记怎么写：长短、语气、要不要标题。留空时：第一人称，几段平实的文字，不加小标题、列表和结尾的总结。')}</p>
     <label class="check"><input type="checkbox" id="j-report" ${js.use_report ? 'checked' : ''}><span>${L('写日记时可以参考当天的工作日报')}</span></label>
     <p class="help">${L('只是单向参考：日记里可以提一句当天的工作；工作日报永远不会读日记。')}</p>
+    <label class="check"><input type="checkbox" id="j-weather" ${js.use_weather ? 'checked' : ''}><span>${L('给有地点的日子查天气')}</span></label>
+    <p class="help">${L('天气来自 {0}：只发送约 10 公里精度的位置和日期。关掉后不再查天气，也不能查城市。地点和天气只属于日记，不进工作日报，也不会出现在分享链接里。', '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>')}</p>
     <div class="bar" style="margin:10px 0 18px"><button class="btn primary" data-act="j-style-save">${L('保存写法')}</button></div>
     <p class="help">${L('文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。', js.limits.samples)}</p>
     ${js.samples.map(x => `<div class="jsample"><span><b>${esc(x.title || L('（没有标题）'))}</b> <span class="wd">${esc(clip(x.text.replace(/\s+/g, ' '), 60))}</span></span>

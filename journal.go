@@ -52,6 +52,7 @@ type Material struct {
 	Time  time.Time       `json:"t"`
 	Text  string          `json:"text,omitempty"`
 	Files []AttachmentRef `json:"files,omitempty"`
+	Place *Place          `json:"place,omitempty"` // where it was written, when they said so
 	By    string          `json:"by"`
 }
 
@@ -85,7 +86,12 @@ type JournalDay struct {
 	Entry    JournalEntry   `json:"entry"`
 	Material []MaterialView `json:"material"`
 	Pending  int            `json:"pending"`
-	URL      string         `json:"url,omitempty"`
+	// Places are where the day was; Weather is the weather there. WeatherDue
+	// says that some of it is still to be read.
+	Places     []Place      `json:"places,omitempty"`
+	Weather    []DayWeather `json:"weather,omitempty"`
+	WeatherDue bool         `json:"weather_due,omitempty"`
+	URL        string       `json:"url,omitempty"`
 }
 
 // JournalSummary is a day in a list.
@@ -118,6 +124,8 @@ type JournalStyle struct {
 	Samples      []StyleSample `json:"samples"`
 	// SkipReport keeps the day's work report from whoever writes the journal.
 	SkipReport bool `json:"skip_report,omitempty"`
+	// SkipWeather keeps the hub from asking Open-Meteo for anything.
+	SkipWeather bool `json:"skip_weather,omitempty"`
 }
 
 var (
@@ -203,7 +211,9 @@ func readJournalDay(date, base string) JournalDay {
 			used[id] = true
 		}
 	}
-	for _, m := range readMaterial(date) {
+	material := readMaterial(date)
+	d.Places, d.Weather, d.WeatherDue = dayAround(date, material)
+	for _, m := range material {
 		v := MaterialView{Material: m, Pending: !used[m.ID]}
 		v.Files = linkedFiles(m.Files, base)
 		if v.Pending {
@@ -292,7 +302,7 @@ func jsonLine(v any) (string, error) {
 }
 
 // addMaterial drops a line, files, or both into a day.
-func addMaterial(date, text string, files []string, key, by string) (Material, bool, error) {
+func addMaterial(date, text string, files []string, place *Place, key, by string) (Material, bool, error) {
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
 	if text == "" && len(files) == 0 {
 		return Material{}, false, usageErr("", "there is nothing to add: give a line, a photo or a clip.")
@@ -302,6 +312,10 @@ func addMaterial(date, text string, files []string, key, by string) (Material, b
 	}
 	if len(files) > maxMaterialFiles {
 		return Material{}, false, usageErr("", "a piece of material takes at most %d files.", maxMaterialFiles)
+	}
+	place, err := cleanPlace(place)
+	if err != nil {
+		return Material{}, false, err
 	}
 	release, err := lockFile("hub.lock")
 	if err != nil {
@@ -324,7 +338,11 @@ func addMaterial(date, text string, files []string, key, by string) (Material, b
 		}
 		return Material{ID: id}, false, nil
 	}
-	m := Material{ID: "mat_" + newID(), Time: time.Now(), Text: text, Files: refs, By: by}
+	if place != nil {
+		p := usePlace(*place, by)
+		place = &p
+	}
+	m := Material{ID: "mat_" + newID(), Time: time.Now(), Text: text, Files: refs, Place: place, By: by}
 	if err := os.MkdirAll(journalDir(date), 0o755); err != nil {
 		return m, false, err
 	}
@@ -400,6 +418,10 @@ func removeMaterial(date, id string) error {
 	if !found {
 		return &CLIError{Msg: fmt.Sprintf("there is no material %q on %s.", id, date), Code: exitFailure, HTTP: http.StatusNotFound}
 	}
+	return saveMaterial(date, keep)
+}
+
+func saveMaterial(date string, keep []Material) error {
 	if len(keep) == 0 {
 		return os.Remove(materialPath(date))
 	}
@@ -656,8 +678,19 @@ func journalPrompt(date string, day JournalDay, style JournalStyle, examples []S
 	t, _ := time.ParseInLocation(dateFmt, date, time.Local)
 	b.WriteString("You are writing one day's entry of a person's private journal, for them, from what they jotted down during that day. It is theirs: first person, their voice, in the language their notes are in.\n\n")
 	fmt.Fprintf(&b, "Date: %s (%s)\n\n", date, t.Weekday())
+	around := aroundLines(day)
+	if len(around) > 0 {
+		b.WriteString("Where they were that day, with the weather there where it is known. It is background:\n")
+		for _, line := range around {
+			b.WriteString("- " + line + "\n")
+		}
+		b.WriteString("\n")
+	}
 	piece := func(m MaterialView) {
 		fmt.Fprintf(&b, "- %s", m.Time.Local().Format("15:04"))
+		if m.Place != nil {
+			fmt.Fprintf(&b, " (at %s)", m.Place.Name)
+		}
 		if m.Text != "" {
 			b.WriteString(" " + strings.ReplaceAll(m.Text, "\n", "\n  "))
 		}
@@ -718,6 +751,9 @@ Rules:
 - Markdown. A first line "# " with a short title is optional; then the entry. No preamble and no explanation of what you did.
 - To place a photo or a video in the entry, put it alone on a line where it belongs, as ![a short caption](its id), for example ![the harbour at dusk](att_0123abcd). Each at most once. Any you leave out is shown after the entry.
 `)
+	if len(around) > 0 {
+		b.WriteString("- Name the place or the weather only where it belongs to what they noted. Leaving both out is fine: the page shows them above the entry. Read no mood or event into them.\n")
+	}
 	return b.String()
 }
 
@@ -760,6 +796,10 @@ func draftJournal(cfg Config, date string, rewrite bool) (JournalDay, error) {
 	if journalWriter(cfg) == "" {
 		return day, fail("connect an AI of your own over MCP with the journal scope, or set review_cmd, or let a device lend its model (summarizer_device)",
 			"no model is set up here to write the journal.")
+	}
+	if day.WeatherDue && refreshWeather(date) == nil {
+		now := readJournalDay(date, "")
+		day.Places, day.Weather = now.Places, now.Weather
 	}
 	style := loadJournalStyle()
 	report := ""
@@ -878,6 +918,7 @@ func saveJournalFile(name, mimeType string, w http.ResponseWriter, r *http.Reque
 // ---- routes ----
 
 func journalRoutes(mux *hubMux) {
+	placeRoutes(mux)
 	day := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		date, err := journalDate(r.PathValue("date"))
 		if err != nil {
@@ -910,6 +951,7 @@ func journalRoutes(mux *hubMux) {
 		var body struct {
 			Text  string   `json:"text"`
 			Files []string `json:"attachment_ids"`
+			Place *Place   `json:"place"`
 			Key   string   `json:"idempotency_key"`
 		}
 		if err := readBody(r, &body); err != nil {
@@ -919,7 +961,7 @@ func journalRoutes(mux *hubMux) {
 		if body.Key == "" {
 			body.Key = r.Header.Get("Idempotency-Key")
 		}
-		m, added, err := addMaterial(date, body.Text, body.Files, body.Key, actorOf(r))
+		m, added, err := addMaterial(date, body.Text, body.Files, body.Place, body.Key, actorOf(r))
 		if err != nil {
 			sendErr(w, err)
 			return
@@ -1042,7 +1084,7 @@ func journalRoutes(mux *hubMux) {
 		for _, x := range markedEntries("") {
 			marked = append(marked, map[string]string{"date": x.ID, "excerpt": journalExcerpt(x.Text, 80)})
 		}
-		sendJSON(w, 200, map[string]any{"instructions": s.Instructions, "samples": s.Samples, "use_report": !s.SkipReport, "marked": marked,
+		sendJSON(w, 200, map[string]any{"instructions": s.Instructions, "samples": s.Samples, "use_report": !s.SkipReport, "use_weather": !s.SkipWeather, "marked": marked,
 			"default": defaultJournalStyle, "writer": journalWriter(loadConfig()),
 			"limits": map[string]int{"instructions": maxStyleChars, "samples": maxSamples, "sample": maxSampleChars}})
 	})
@@ -1051,18 +1093,19 @@ func journalRoutes(mux *hubMux) {
 			Instructions *string        `json:"instructions"`
 			Samples      *[]StyleSample `json:"samples"`
 			UseReport    *bool          `json:"use_report"`
+			UseWeather   *bool          `json:"use_weather"`
 		}
 		if err := readBody(r, &body); err != nil {
 			sendErr(w, err)
 			return
 		}
-		s, err := patchJournalStyle(stylePatch{Instructions: body.Instructions, Samples: body.Samples, UseReport: body.UseReport})
+		s, err := patchJournalStyle(stylePatch{Instructions: body.Instructions, Samples: body.Samples, UseReport: body.UseReport, UseWeather: body.UseWeather})
 		if err != nil {
 			sendErr(w, err)
 			return
 		}
 		auditToken(r, "journal.style", "", fmt.Sprintf("%d characters of instructions, %d example(s)", len([]rune(s.Instructions)), len(s.Samples)))
-		sendJSON(w, 200, map[string]any{"ok": true, "instructions": s.Instructions, "samples": s.Samples, "use_report": !s.SkipReport})
+		sendJSON(w, 200, map[string]any{"ok": true, "instructions": s.Instructions, "samples": s.Samples, "use_report": !s.SkipReport, "use_weather": !s.SkipWeather})
 	})
 }
 
@@ -1080,11 +1123,13 @@ func journalTools() []mcpTool {
 			Title: "Drop something into a day of the journal",
 			Description: "File a line, photos or a clip under a day of the user's private journal, to be written up later. " +
 				"Use it when the user tells you something about their day that they want kept (\"今天带孩子去了海边\"), or hands you a picture for it. It is not the entry: that is write_journal, when they ask for the day to be written up. " +
-				"Files are uploaded first with upload_attachment, then named here.",
+				"Files are uploaded first with upload_attachment, then named here. With place, it also says where they were; a place alone, with no text and no files, is given to the day itself. Only a place they told you, never a guess.",
 			Scopes: []string{"journal:write"},
 			Schema: schemaObject(props{
-				"text":            schemaString("What they said, in their words. A few lines at most."),
-				"attachment_ids":  schemaList(schemaString("An id from upload_attachment."), "Photos, a video or a recording that belong to it. May be given without text."),
+				"text":           schemaString("What they said, in their words. A few lines at most."),
+				"attachment_ids": schemaList(schemaString("An id from upload_attachment."), "Photos, a video or a recording that belong to it. May be given without text."),
+				"place": map[string]any{"type": "object", "description": "Where they were, as they call it. A place used before is known by its name. With a position the day also gets the weather there; for a town, give the town's.",
+					"properties": props{"name": schemaString("e.g. 上海, home, the cabin."), "lat": map[string]any{"type": "number"}, "lon": map[string]any{"type": "number"}}, "required": []string{"name"}},
 				"date":            dateArg,
 				"idempotency_key": schemaString("Any string unique to this request, so that a retry does not add it twice."),
 			}),
@@ -1093,6 +1138,7 @@ func journalTools() []mcpTool {
 				var in struct {
 					Text  string   `json:"text"`
 					Files []string `json:"attachment_ids"`
+					Place *Place   `json:"place"`
 					Date  string   `json:"date"`
 					Key   string   `json:"idempotency_key"`
 				}
@@ -1103,7 +1149,14 @@ func journalTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				m, added, err := addMaterial(date, in.Text, in.Files, in.Key, c.by)
+				if in.Place != nil && strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 {
+					if err := addDayPlace(date, in.Place, c.by); err != nil {
+						return nil, err
+					}
+					d := readJournalDay(date, c.base)
+					return map[string]any{"added": true, "date": date, "places": d.Places, "url": d.URL}, nil
+				}
+				m, added, err := addMaterial(date, in.Text, in.Files, in.Place, in.Key, c.by)
 				if err != nil {
 					return nil, err
 				}
@@ -1141,7 +1194,7 @@ func journalTools() []mcpTool {
 			Title: "Read a day of the journal",
 			Description: "A day of the user's journal: the entry as it stands (with its version), every piece of material with its files, which pieces are not in the entry yet (pending), and how the user wants it written (style: their instructions and earlier entries as examples). " +
 				"With days:read as well, and unless the user switched it off, the day's work report comes along as context. With briefs:read, briefs lists the briefs whose dates cover the day " +
-				"(the plan of a trip, for one): read one with get_brief when it helps to say what the day was. Read this before write_journal.",
+				"(the plan of a trip, for one): read one with get_brief when it helps to say what the day was. places and weather, when the day has them, are background: name them only where they belong to what happened, and read no mood into them. Read this before write_journal.",
 			Scopes:   []string{"journal:read"},
 			ReadOnly: true,
 			Schema:   schemaObject(props{"date": dateArg}),
@@ -1156,7 +1209,11 @@ func journalTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				res := map[string]any{"day": readJournalDay(date, c.base), "style": writerStyle(date)}
+				day := readJournalDay(date, c.base)
+				if day.WeatherDue && refreshWeather(date) == nil {
+					day = readJournalDay(date, c.base)
+				}
+				res := map[string]any{"day": day, "style": writerStyle(date)}
 				switch raw, rerr := os.ReadFile(reportPath(date)); {
 				case loadJournalStyle().SkipReport:
 					res["work_report"] = map[string]any{"included": false, "why": "the user keeps the work report out of the journal"}
@@ -1262,6 +1319,7 @@ type stylePatch struct {
 	Instructions *string        `json:"instructions,omitempty"`
 	Samples      *[]StyleSample `json:"samples,omitempty"`
 	UseReport    *bool          `json:"use_report,omitempty"`
+	UseWeather   *bool          `json:"use_weather,omitempty"`
 }
 
 // styleView is the style as a route answers it and a command prints it.
@@ -1269,10 +1327,11 @@ type styleView struct {
 	Instructions string        `json:"instructions"`
 	Samples      []StyleSample `json:"samples"`
 	UseReport    bool          `json:"use_report"`
+	UseWeather   bool          `json:"use_weather"`
 }
 
 func (s JournalStyle) view() styleView {
-	return styleView{Instructions: s.Instructions, Samples: s.Samples, UseReport: !s.SkipReport}
+	return styleView{Instructions: s.Instructions, Samples: s.Samples, UseReport: !s.SkipReport, UseWeather: !s.SkipWeather}
 }
 
 func patchJournalStyle(p stylePatch) (JournalStyle, error) {
@@ -1298,6 +1357,9 @@ func patchJournalStyle(p stylePatch) (JournalStyle, error) {
 	}
 	if p.UseReport != nil {
 		s.SkipReport = !*p.UseReport
+	}
+	if p.UseWeather != nil {
+		s.SkipWeather = !*p.UseWeather
 	}
 	return saveJournalStyle(s)
 }
@@ -1340,7 +1402,7 @@ func (j journalStore) day(date string) (JournalDay, error) {
 }
 
 // add drops a line and files into a day. The files are this machine's.
-func (j journalStore) add(date, text string, paths []string) (Material, JournalDay, error) {
+func (j journalStore) add(date, text string, paths []string, place *Place) (Material, JournalDay, error) {
 	var ids []string
 	for _, path := range paths {
 		if j.remote() {
@@ -1371,14 +1433,48 @@ func (j journalStore) add(date, text string, paths []string) (Material, JournalD
 			Material Material   `json:"material"`
 			Day      JournalDay `json:"day"`
 		}
-		err := hubCall(j.cfg, "POST", "/api/journal/"+date+"/material", map[string]any{"text": text, "attachment_ids": ids}, &out, time.Minute)
+		err := hubCall(j.cfg, "POST", "/api/journal/"+date+"/material", map[string]any{"text": text, "attachment_ids": ids, "place": place}, &out, time.Minute)
 		return out.Material, out.Day, err
 	}
-	m, _, err := addMaterial(date, text, ids, "", cliAuthor())
+	m, _, err := addMaterial(date, text, ids, place, "", cliAuthor())
 	if err != nil {
 		return Material{}, JournalDay{}, err
 	}
 	return m, readJournalDay(date, baseURL(j.cfg)), nil
+}
+
+// place gives the day a place without any material.
+func (j journalStore) place(date string, p *Place) (JournalDay, error) {
+	if !j.remote() {
+		if err := addDayPlace(date, p, cliAuthor()); err != nil {
+			return JournalDay{}, err
+		}
+		return readJournalDay(date, baseURL(j.cfg)), nil
+	}
+	var out struct {
+		Day JournalDay `json:"day"`
+	}
+	err := hubCall(j.cfg, "POST", "/api/journal/"+date+"/places", p, &out, time.Minute)
+	return out.Day, err
+}
+
+// withWeather reads the weather a day is still missing. Without it, the day
+// is shown as it is.
+func (j journalStore) withWeather(d JournalDay) JournalDay {
+	if !d.WeatherDue {
+		return d
+	}
+	if !j.remote() {
+		_ = refreshWeather(d.Date)
+		return readJournalDay(d.Date, baseURL(j.cfg))
+	}
+	var out struct {
+		Day JournalDay `json:"day"`
+	}
+	if hubCall(j.cfg, "POST", "/api/journal/"+d.Date+"/weather", map[string]any{}, &out, time.Minute) != nil {
+		return d
+	}
+	return out.Day
 }
 
 // write saves a day's entry as given. From a collector it says which
@@ -1468,14 +1564,27 @@ func journalCommands() []*Cmd {
 			Summary:    "Drop a line or files into a day of the journal, to be written up later.",
 			Discussion: "The journal is the user's own diary, apart from the work reports. What is dropped in waits until the entry is written: by an agent, by `daybook journal draft`, or by hand." + anywhere,
 			Args:       []Arg{{Name: "text", Summary: "What happened, in a line or a few.", Optional: true, Rest: true}},
-			Opts:       []Opt{dateOpt, {Name: "attach", Value: "path", Summary: "A photo, a video or a recording that belongs to it. Repeat for several.", Repeat: true}},
-			Examples:   []string{`daybook journal add "Hot pot with Lin, then the sunset from the bridge"`, `daybook journal add --attach ~/Pictures/bridge.jpg --date yesterday`},
+			Opts: []Opt{dateOpt, {Name: "attach", Value: "path", Summary: "A photo, a video or a recording that belongs to it. Repeat for several.", Repeat: true},
+				{Name: "place", Value: "name", Summary: "Where you were. With no text and no file, it is given to the day itself. A place whose position is known brings the day's weather along."},
+				{Name: "at", Value: "lat,lon", Summary: "The position of --place, e.g. 31.22,121.46. Needed once per place; kept to about a kilometre."}},
+			Examples: []string{`daybook journal add "Hot pot with Lin, then the sunset from the bridge"`, `daybook journal add --attach ~/Pictures/bridge.jpg --date yesterday`, `daybook journal add "First snow" --place Sapporo --at 43.06,141.35`},
 			Run: func(c *Ctx) (any, string, error) {
 				date, err := journalDate(c.Str("date"))
 				if err != nil {
 					return nil, "", err
 				}
-				m, d, err := openJournal().add(date, strings.Join(c.Args, " "), c.List("attach"))
+				place, err := placeArg(c.Str("place"), c.Str("at"))
+				if err != nil {
+					return nil, "", err
+				}
+				if place != nil && len(c.Args) == 0 && len(c.List("attach")) == 0 {
+					d, err := openJournal().place(date, place)
+					if err != nil {
+						return nil, "", err
+					}
+					return map[string]any{"ok": true, "date": date, "places": d.Places}, date + " is now at " + place.Name + ".", nil
+				}
+				m, d, err := openJournal().add(date, strings.Join(c.Args, " "), c.List("attach"), place)
 				if err != nil {
 					return nil, "", err
 				}
@@ -1519,11 +1628,16 @@ func journalCommands() []*Cmd {
 				if err != nil {
 					return nil, "", err
 				}
-				d, err := openJournal().day(date)
+				j := openJournal()
+				d, err := j.day(date)
 				if err != nil {
 					return nil, "", err
 				}
+				d = j.withWeather(d)
 				var b strings.Builder
+				if around := aroundLines(d); len(around) > 0 {
+					b.WriteString(strings.Join(around, "\n") + "\n\n")
+				}
 				if d.Entry.Exists {
 					b.WriteString(d.Entry.Text + "\n")
 					if len(d.Entry.Tags) > 0 {
@@ -1541,6 +1655,9 @@ func journalCommands() []*Cmd {
 						mark = "+"
 					}
 					fmt.Fprintf(&b, "%s %s  %s  %s", mark, m.ID, m.Time.Local().Format("15:04"), strings.ReplaceAll(m.Text, "\n", " "))
+					if m.Place != nil {
+						b.WriteString("  @ " + m.Place.Name)
+					}
 					for _, f := range m.Files {
 						b.WriteString("  [" + f.Name + "]")
 					}
@@ -1640,8 +1757,9 @@ func journalCommands() []*Cmd {
 			Summary:    "Show, or set, how the journal is to be written.",
 			Discussion: "A few plain sentences: the person, the tense, the length, what to leave out. Examples of earlier entries are added with `daybook journal sample add`.",
 			Args:       []Arg{{Name: "text", Summary: "The instructions, or - for standard input.", Optional: true, Rest: true}},
-			Opts:       []Opt{{Name: "file", Value: "path", Summary: "Read the instructions from this file."}, {Name: "report", Value: "on|off", Summary: "Whether whoever writes the journal may read the day's work report as context."}},
-			Examples:   []string{"daybook journal style", `daybook journal style "First person, past tense, two short paragraphs. No lists."`, "daybook journal style --report off"},
+			Opts: []Opt{{Name: "file", Value: "path", Summary: "Read the instructions from this file."}, {Name: "report", Value: "on|off", Summary: "Whether whoever writes the journal may read the day's work report as context."},
+				{Name: "weather", Value: "on|off", Summary: "Whether the hub asks Open-Meteo for the weather at a day's places (it is told a position about 10 km coarse, and the day)."}},
+			Examples: []string{"daybook journal style", `daybook journal style "First person, past tense, two short paragraphs. No lists."`, "daybook journal style --report off"},
 			Run: func(c *Ctx) (any, string, error) {
 				text, err := readText(c, 0)
 				if err != nil {
@@ -1659,6 +1777,14 @@ func journalCommands() []*Cmd {
 					p.UseReport, changed = &on, true
 				default:
 					return nil, "", usageErr("", "--report is on or off.")
+				}
+				switch c.Str("weather") {
+				case "":
+				case "on", "off":
+					on := c.Str("weather") == "on"
+					p.UseWeather, changed = &on, true
+				default:
+					return nil, "", usageErr("", "--weather is on or off.")
 				}
 				j := openJournal()
 				var s styleView
@@ -1680,6 +1806,11 @@ func journalCommands() []*Cmd {
 					b.WriteString("given to whoever writes the journal, as context.\n")
 				} else {
 					b.WriteString("kept out of the journal.\n")
+				}
+				if s.UseWeather {
+					b.WriteString("The weather at a day's places is read from Open-Meteo.\n")
+				} else {
+					b.WriteString("The weather is not read.\n")
 				}
 				for _, x := range s.Samples {
 					fmt.Fprintf(&b, "example %s  %s  %d characters\n", x.ID, x.Title, len([]rune(x.Text)))

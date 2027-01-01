@@ -432,3 +432,113 @@ func TestJournalDraftedInTheUsersVoice(t *testing.T) {
 		t.Fatalf("what the report is written from holds the journal:\n%s", text)
 	}
 }
+
+// A day's places and the weather there are the journal's: given by the user,
+// told to Open-Meteo only coarsely, and on no shared page.
+func TestWhereADayWas(t *testing.T) {
+	s := newHub(t)
+	var asked []string
+	answer := func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		q := r.URL.Query()
+		if q.Get("name") != "" {
+			fmt.Fprint(w, `{"results":[{"name":"上海","latitude":31.22222,"longitude":121.45806,"country":"中国","admin1":"上海市"}]}`)
+			return
+		}
+		fmt.Fprintf(w, `{"utc_offset_seconds":28800,"daily":{"time":[%q],"weather_code":[61],"temperature_2m_max":[11.2],"temperature_2m_min":[5.8],"precipitation_sum":[4.0]}}`, q.Get("start_date"))
+	}
+	service := httptest.NewServer(http.HandlerFunc(answer))
+	t.Cleanup(service.Close)
+	f, a, g := weatherURL, weatherArchiveURL, placeSearchURL
+	weatherURL, weatherArchiveURL, placeSearchURL = service.URL+"/forecast", service.URL+"/archive", service.URL+"/search"
+	t.Cleanup(func() { weatherURL, weatherArchiveURL, placeSearchURL = f, a, g })
+
+	now := time.Now()
+	day, older := now.AddDate(0, 0, -3).Format(dateFmt), now.AddDate(-1, 0, 0).Format(dateFmt)
+	// Adding never waits for the weather; it is asked for afterwards.
+	rec := s.page("POST", "/api/journal/"+day+"/material", map[string]any{"text": "在外滩走了走", "place": map[string]any{"name": " 上海 ", "lat": 31.23456, "lon": 121.49876}})
+	d := decode(t, rec)
+	if rec.Code != 200 || at(d, "material", "place", "name") != "上海" || at(d, "material", "place", "lat") != 31.23 || at(d, "day", "weather_due") != true || len(asked) != 0 {
+		t.Fatalf("a line with a place: %d %v, asked %v", rec.Code, d, asked)
+	}
+	d = decode(t, s.page("POST", "/api/journal/"+day+"/weather", map[string]any{}))
+	if at(d, "day", "weather", 0, "text") != "light rain" || at(d, "day", "weather", 0, "final") != true || at(d, "day", "weather_due") != nil {
+		t.Fatalf("the weather: %v", d)
+	}
+	if len(asked) != 1 || !strings.HasPrefix(asked[0], "/forecast?") || !strings.Contains(asked[0], "latitude=31.2&longitude=121.5") || strings.Contains(asked[0], "31.23") {
+		t.Fatalf("what Open-Meteo was told: %v", asked)
+	}
+	s.page("POST", "/api/journal/"+day+"/weather", map[string]any{})
+	if len(asked) != 1 {
+		t.Fatalf("a day that is over was asked for again: %v", asked)
+	}
+	// A place that is known by its name brings its position; an old day is in the archive.
+	s.page("POST", "/api/journal/"+older+"/places", map[string]any{"name": "上海"})
+	d = decode(t, s.page("POST", "/api/journal/"+older+"/weather", map[string]any{}))
+	if len(asked) != 2 || !strings.HasPrefix(asked[1], "/archive?") || at(d, "day", "weather", 0, "place") != "上海" {
+		t.Fatalf("an old day: %v %v", asked, d)
+	}
+	// A day with only a place is not a day of the journal yet.
+	if days := listJournal("", "", 0, ""); len(days) != 1 {
+		t.Fatalf("the list: %v", days)
+	}
+	for _, bad := range []map[string]any{{"name": ""}, {"name": "x", "lat": 1}, {"name": "x", "lat": 91, "lon": 0}} {
+		if rec := s.page("POST", "/api/journal/"+day+"/places", bad); rec.Code == 200 {
+			t.Errorf("taken as a place: %v", bad)
+		}
+	}
+
+	// The model is given both as background, and a shared page has neither.
+	old, prompt := journalModel, ""
+	journalModel = func(cfg Config, p string) (string, error) { prompt = p; return "# 走走\n\n走了走。", nil }
+	t.Cleanup(func() { journalModel = old })
+	cfg := loadConfig()
+	cfg.SummarizerCmd = "a-model"
+	if err := saveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	s.page("POST", "/api/journal/"+day+"/draft", map[string]any{})
+	if !strings.Contains(prompt, "上海: light rain, 6 to 11°C, 4.0 mm") || !strings.Contains(prompt, "(at 上海)") || !strings.Contains(prompt, "Read no mood") {
+		t.Fatalf("the prompt:\n%s", prompt)
+	}
+	shared, err := sharedContent(Share{Kind: shareJournal, Ref: day})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := json.Marshal(shared); strings.Contains(string(raw), "上海") || strings.Contains(string(raw), "rain") {
+		t.Fatalf("a shared entry says where it was: %s", raw)
+	}
+
+	// An agent files a place by name, and cannot move the user's or take one away.
+	muse := s.token("muse", "journal:write")
+	if d, _ := s.call(muse, "add_journal_material", map[string]any{"date": day, "place": map[string]any{"name": "上海", "lat": 1, "lon": 1}}); at(d, "added") != true {
+		t.Fatalf("an agent's place: %v", d)
+	}
+	if k := knownPlaces(); len(k) != 1 || *k[0].Lat != 31.23 {
+		t.Fatalf("an agent moved a known place: %v", k)
+	}
+	if rec := s.agent(muse, "DELETE", "/api/journal/"+day+"/places?name=上海", nil); rec.Code == 200 {
+		t.Fatal("an agent took a place away")
+	}
+	if rec := s.agent(s.token("other", "all"), "GET", "/api/journal-places", nil); rec.Code != 403 {
+		t.Fatalf("places without the journal scope: %d", rec.Code)
+	}
+
+	// Taken off the day, it is off the material too, and the weather goes.
+	d = decode(t, s.page("DELETE", "/api/journal/"+day+"/places?name=上海", nil))
+	if at(d, "day", "places") != nil || at(d, "day", "weather") != nil || at(d, "day", "material", 0, "place") != nil {
+		t.Fatalf("taken off: %v", d)
+	}
+
+	// Switched off, nothing is asked.
+	n := len(asked)
+	if d = decode(t, s.page("GET", "/api/journal-places/search?q=上海&lang=zh", nil)); at(d, "places", 0, "lat") != 31.22 || len(asked) != n+1 {
+		t.Fatalf("looking a town up: %v", d)
+	}
+	s.page("PUT", "/api/journal-style", map[string]any{"use_weather": false})
+	s.page("POST", "/api/journal/"+day+"/places", map[string]any{"name": "上海"})
+	s.page("POST", "/api/journal/"+day+"/weather", map[string]any{})
+	if rec := s.page("GET", "/api/journal-places/search?q=x", nil); rec.Code == 200 || len(asked) != n+1 {
+		t.Fatalf("asked although it is off: %d %v", rec.Code, asked[n:])
+	}
+}
