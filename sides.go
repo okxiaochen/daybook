@@ -37,7 +37,7 @@ func cleanArea(s string) (string, error) {
 // of them filters by the side, here or in its handler.
 var sidedRoutes = map[string]bool{
 	"GET /api/me": true, "POST /api/signout": true, "POST /mcp": true,
-	"GET /api/briefs": true, "POST /api/briefs": true, "GET /api/briefs/{id}": true, "PATCH /api/briefs/{id}": true,
+	"GET /api/briefs": true, "POST /api/briefs": true, "GET /api/briefs/{id}": true, "PATCH /api/briefs/{id}": true, "GET /api/briefs/{id}/files.zip": true,
 	"POST /api/briefs/{id}/check": true, "POST /api/briefs/{id}/attachments": true,
 	"POST /api/attachments": true, "GET /api/attachments/{id}": true,
 	"GET /api/boards": true, "GET /api/boards/{id}": true, "GET /api/widgets/{id}/view": true,

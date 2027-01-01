@@ -146,13 +146,19 @@ func recentReports(n int) []RecentDay {
 }
 
 // homeBriefs are the briefs kept on the home page: in progress and pinned.
+// One that has waited long enough to ask again comes first, pinned or not.
 func homeBriefs() []BriefSummary {
 	out := []BriefSummary{}
 	for _, b := range listBriefs(briefActive) {
-		if b.Pinned && !b.Standing {
+		due := b.Waiting != nil && b.Waiting.Due
+		if (b.Pinned && !b.Standing) || due {
 			out = append(out, b.summary())
 		}
 	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].Waiting != nil && out[i].Waiting.Due, out[j].Waiting != nil && out[j].Waiting.Due
+		return a && !b
+	})
 	return out
 }
 

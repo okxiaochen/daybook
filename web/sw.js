@@ -18,7 +18,7 @@ self.addEventListener('install', e => e.waitUntil(caches.open(CACHE)
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 const kept = url => url.pathname === '/theme.css' || url.pathname === '/favicon.png' || url.pathname === '/apple-touch-icon.png' ||
-  url.pathname === '/api/days' || url.pathname === '/api/home' || url.pathname === '/api/briefs' || url.pathname.startsWith('/api/briefs/');
+  url.pathname === '/api/days' || url.pathname === '/api/home' || url.pathname === '/api/briefs' || (url.pathname.startsWith('/api/briefs/') && !url.pathname.endsWith('.zip'));
 
 async function marked(res) {
   const headers = new Headers(res.headers);

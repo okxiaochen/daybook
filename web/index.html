@@ -269,6 +269,50 @@
   .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80vw; }
   .toast.show { opacity: 1; }
   table { width: 100%; border-collapse: collapse; }
+  .md pre { background: var(--panel); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace; margin: 8px 0 12px; }
+  .md pre code { background: none; padding: 0; font-size: inherit; }
+  /* In a brief a code span is something to hand over or type elsewhere: a click copies it. */
+  .bsec .md :not(pre) > code, #show .md :not(pre) > code { cursor: copy; }
+  .bsec .md :not(pre) > code:hover { outline: 1px solid var(--line); }
+  .md code.copied { outline: 1px solid var(--accent); }
+  /* A QR code is black on white whatever the theme: that is what a camera reads. */
+  figure.qr { margin: 12px 0 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .qr-code { border: 1px solid var(--line); border-radius: 8px; padding: 0; background: #fff; cursor: zoom-in; line-height: 0; overflow: hidden; }
+  .qr-svg { width: var(--qr, 168px); max-width: 100%; height: auto; aspect-ratio: 1; display: block; }
+  figure.qr figcaption { font-size: 12.5px; color: var(--dim); max-width: 100%; overflow-wrap: anywhere; line-height: 1.5; }
+  figure.qr figcaption b { display: block; color: var(--text); font-size: 14px; }
+  #show figure.qr { align-items: center; text-align: center; }
+  #show .qr-svg { width: min(78vmin, 560px); }
+  #show .qr-code { cursor: default; }
+  #show figure.qr figcaption { font-size: 15px; }
+  #show figure.qr figcaption b { font-size: 22px; }
+  .share-qr { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .share-qr .qr-svg { width: 150px; flex: none; border: 1px solid var(--line); border-radius: 8px; }
+  /* A ledger: what is still open stands out, what is settled steps back. */
+  .md-table.ledger { overflow-x: visible; }
+  .ledger .lg-title { font-weight: 600; font-size: 13.5px; margin: 0 0 2px; }
+  /* The amounts are the point, so the table fits the page and the words wrap: nothing is left off the side of a phone. */
+  .md-table.ledger table { width: 100%; max-width: 560px; min-width: 0; font-variant-numeric: tabular-nums; }
+  .md-table.ledger td, .bsec .md-table.ledger td { white-space: normal; vertical-align: top; overflow-wrap: anywhere; padding: 8px 14px 8px 0; }
+  .md-table.ledger td.lg-mark, .bsec .md-table.ledger td.lg-mark { width: 1.2em; padding-right: 8px; color: var(--dim); white-space: nowrap; }
+  .md-table.ledger td.lg-note { color: var(--dim); }
+  .md-table.ledger td.lg-amt, .bsec .md-table.ledger td.lg-amt { text-align: right; white-space: nowrap; overflow-wrap: normal; padding-left: 12px; padding-right: 0; }
+  .md-table.ledger tr.lg-open td.lg-mark, .md-table.ledger tr.lg-open td.lg-amt { color: var(--accent); font-weight: 600; }
+  .md-table.ledger tr.lg-done td, .md-table.ledger tr.lg-void td { color: var(--dim); }
+  .md-table.ledger tbody tr.lg-void td.lg-label, .md-table.ledger tbody tr.lg-void td.lg-amt { text-decoration: line-through; }
+  .md-table.ledger tr.lg-bad td.lg-amt { color: var(--warn); }
+  .md-table.ledger tfoot td, .bsec .md-table.ledger tfoot td { border-bottom: 0; padding-top: 3px; padding-bottom: 3px; }
+  .md-table.ledger tfoot tr.lg-total td, .bsec .md-table.ledger tfoot tr.lg-total td { font-weight: 700; padding-top: 9px; }
+  .md-table.ledger tfoot tr.lg-left td.lg-amt { color: var(--accent); font-weight: 600; }
+  /* What a brief is held up by, under its buttons. */
+  .bwait { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 10px 0 4px; font-size: 13.5px; }
+  .bwait .tx { flex: 1 1 220px; min-width: 0; }
+  .bwait .tx .help { display: block; }
+  .bwait.due { border-color: var(--warn); }
+  .bwait.form input[type=text] { flex: 1 1 220px; min-width: 0; }
+  .bwait.form input { font: inherit; font-size: 13.5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .bwait.form input[type=number] { width: 64px; }
+  .bwait.form label { font-size: 12.5px; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
   .md-table { overflow-x: auto; margin: 8px 0 12px; }
   .md-table table { width: auto; min-width: 50%; font-size: 13.5px; }
   .md-table th, .md-table td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
@@ -952,6 +996,14 @@ const EN = {
   '这是当前版本': 'This is the current version',
   '这一次把内容清空了。': 'The content was cleared here.',
   'AI = 自动生成；你 = 在网页上改的；命令行 = 你或其他 AI 用命令改的': 'AI = generated; You = edited on this page; Command line = you or another AI using commands',
+  '二维码': 'QR code', '点一下放大': 'Tap to enlarge', '这段内容太长，画不成二维码。': 'This is too long to draw as a QR code.', '用另一台设备的相机扫一下，就能打开。': 'Point another device\'s camera at it to open the link.',
+  '合计': 'Total', '已结': 'Settled', '未结': 'Open', '不计': 'Not counted', '有 {0} 行读不出金额，没有算进去。': '{0} line(s) have an amount that cannot be read, and are left out.',
+  '已复制 {0}': 'Copied {0}', '全部下载': 'Download all', '{0} 个文件，都在正文里': '{0} files, all placed in the text',
+  '等回复': 'Waiting on…', '这件事卡在别人那里：记下在等谁，过几天没消息就提醒你。': 'Held up by somebody else: note who, and be reminded after some days without a word.',
+  '在等 {0}': 'Waiting on {0}', '第 {0} 天': 'day {0}', '{0} 起': 'since {0}', '{0} 跟进过': 'asked again {0}', '该跟进了': 'time to ask again', '{0} 天没消息就提醒': 'reminds after {0} days without a word',
+  '跟进过了': 'I asked again', '有回复了': 'Got an answer', '修改': 'Change', '在等谁、等什么，比如：商家退款': 'Who or what, e.g. the shop, for the refund', '从哪天开始等': 'Since', '几天没消息提醒我': 'Remind me after (days)',
+  '写上在等谁': 'Say who it is waiting on', '记下了：今天跟进过，天数从今天重新数。': 'Noted: asked again today. The days count from now.', '不再等了。': 'No longer waiting.',
+  '订单号、电话这类写成 `这样`，看的时候点一下就复制。金额写成一块 ```ledger，每行“名目 | 金额 | 备注”，行首 [x] 已结、[ ] 未结、[-] 不计，合计自动算。给别人扫的写成一块 ```qr。': 'Write an order number or a phone number `like this`: a click copies it when reading. Amounts go in a ```ledger block, one line each as "label | amount | note", with [x] settled, [ ] open or [-] not counted in front; the total is added up for you. What somebody should scan goes in a ```qr block.',
   '关闭': 'Close',
   '局域网访问': 'Network access',
   '只允许这台电脑': 'This computer only',
@@ -1336,6 +1388,187 @@ function inline(s) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\u0001(\d+)\u0001/g, (_, i) => '<code>' + code[i] + '</code>');
 }
+// ---- QR codes ----
+// Drawn here, with no library: the page loads nothing from elsewhere. Bytes,
+// error correction M, versions 1 to 20: up to about 660 bytes, which is a
+// link, a number, a Wi-Fi password. The two tables are the codewords of error
+// correction per block, and the number of blocks, by version.
+const QR_ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26];
+const QR_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16];
+const QR_MASKS = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+  (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const raw = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const a = Math.floor(v / 7) + 2; r -= (25 * a - 10) * a - 55; if (v >= 7) r -= 36; } return r; };
+  const room = v => Math.floor(raw(v) / 8) - QR_ECC[v] * QR_BLOCKS[v];
+  let v = 1;
+  while (v <= 20 && 4 + (v < 10 ? 8 : 16) + 8 * bytes.length > room(v) * 8) v++;
+  if (v > 20 || !bytes.length) return null;
+  // The data: the mode, the length, the bytes, then padding to fill the room.
+  const bits = [], put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+  put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+  const cap = room(v) * 8;
+  put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+  for (let pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a << 1 | b, 0));
+  // Error correction block by block (Reed-Solomon over GF(256)), then the blocks woven together.
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+  const ecl = QR_ECC[v], nb = QR_BLOCKS[v], total = Math.floor(raw(v) / 8), short = nb - total % nb, blen = Math.floor(total / nb);
+  const div = new Array(ecl).fill(0); div[ecl - 1] = 1;
+  for (let i = 0, root = 1; i < ecl; i++, root = mul(root, 2)) for (let j = 0; j < ecl; j++) { div[j] = mul(div[j], root); if (j + 1 < ecl) div[j] ^= div[j + 1]; }
+  const blocks = [];
+  for (let i = 0, k = 0; i < nb; i++) {
+    const dat = data.slice(k, k + blen - ecl + (i < short ? 0 : 1)), rem = new Array(ecl).fill(0);
+    k += dat.length;
+    for (const b of dat) { const f = b ^ rem.shift(); rem.push(0); div.forEach((c, j) => { rem[j] ^= mul(c, f); }); }
+    if (i < short) dat.push(0);
+    blocks.push(dat.concat(rem));
+  }
+  const words = [];
+  for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== blen - ecl || j >= short) words.push(b[i]); });
+  // The square: what every code has (fn marks it), then the data around it.
+  const n = 17 + 4 * v, m = [], fn = [];
+  for (let y = 0; y < n; y++) { m.push(new Array(n).fill(false)); fn.push(new Array(n).fill(false)); }
+  const set = (x, y, dark) => { m[y][x] = dark; fn[y][x] = true; };
+  for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [n - 4, 3], [3, n - 4]]) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+    if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, d !== 2 && d !== 4);
+  }
+  const na = v === 1 ? 0 : Math.floor(v / 7) + 2, pos = na ? [6] : [];
+  for (let p = n - 7, step = na ? Math.ceil((n - 13) / (na * 2 - 2)) * 2 : 0; pos.length < na; p -= step) pos.splice(1, 0, p);
+  pos.forEach((cy, i) => pos.forEach((cx, j) => {
+    if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) return;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }));
+  const format = mask => {
+    let rem = mask;   // level M is 00 above the three bits of the mask
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const b = (mask << 10 | rem) ^ 0x5412, bit = i => ((b >>> i) & 1) !== 0;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+    set(8, n - 8, true);
+  };
+  format(0);
+  if (v >= 7) {
+    let rem = v;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+    const b = v << 12 | rem;
+    for (let i = 0; i < 18; i++) { const dark = ((b >>> i) & 1) !== 0, a = n - 11 + i % 3, c = Math.floor(i / 3); set(a, c, dark); set(c, a, dark); }
+  }
+  let k = 0;
+  for (let right = n - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < n; vert++) for (let j = 0; j < 2; j++) {
+      const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - vert : vert;
+      if (!fn[y][x] && k < words.length * 8) { m[y][x] = ((words[k >>> 3] >>> (7 - (k & 7))) & 1) !== 0; k++; }
+    }
+  }
+  // The mask that leaves the pattern easiest to read.
+  const flip = q => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fn[y][x] && QR_MASKS[q](x, y) === 0) m[y][x] = !m[y][x]; };
+  const penalty = () => {
+    let p = 0, dark = 0;
+    const lines = [];
+    for (let i = 0; i < n; i++) { lines.push(m[i].map(d => d ? 1 : 0).join('')); lines.push(m.map(r => r[i] ? 1 : 0).join('')); }
+    for (const s of lines) {
+      for (const run of s.match(/0+|1+/g)) if (run.length >= 5) p += run.length - 2;
+      for (const pat of ['10111010000', '00001011101']) for (let i = s.indexOf(pat); i >= 0; i = s.indexOf(pat, i + 1)) p += 40;
+    }
+    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) if (m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+    for (const r of m) for (const d of r) if (d) dark++;
+    return p + Math.max(0, Math.ceil(Math.abs(dark * 20 - n * n * 10) / (n * n)) - 1) * 10;
+  };
+  let best = 0, least = Infinity;
+  for (let q = 0; q < 8; q++) { flip(q); format(q); const p = penalty(); if (p < least) { least = p; best = q; } flip(q); }
+  flip(best); format(best);
+  return m;
+}
+function qrSVG(text) {
+  const m = qrMatrix(text);
+  if (!m) return '';
+  const n = m.length;
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!m[y][x]) continue;
+    let w = 1;
+    while (x + w < n && m[y][x + w]) w++;
+    d += `M${x + 4} ${y + 4}h${w}v1h-${w}z`;
+    x += w - 1;
+  }
+  // A dense code is drawn larger: a camera wants a few pixels to each module.
+  return `<svg class="qr-svg" style="--qr:${Math.max(168, (n + 8) * 3)}px" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges" role="img" aria-label="${esc(L('二维码'))}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+// A ```qr block: the code, and under it what it says.
+function qrBlock(text, label) {
+  const svg = qrSVG(text);
+  if (!svg) return `<pre><code>${esc(text)}</code></pre><p class="help">${L('这段内容太长，画不成二维码。')}</p>`;
+  return `<figure class="qr"><button type="button" class="qr-code" data-qr="${esc(text)}" data-label="${esc(label)}" title="${esc(L('点一下放大'))}">${svg}</button>
+    <figcaption>${label ? `<b>${esc(label)}</b>` : ''}<code>${esc(text)}</code></figcaption></figure>`;
+}
+
+// ---- ledgers ----
+// A ```ledger block holds amounts, one to a line: "label | amount | note",
+// with [x] in front of what is settled, [ ] in front of what is open and [-]
+// in front of what is shown but not counted. They are added up here, so that
+// nobody does it by hand; ledger.go reads the same lines when a brief is
+// written, and refuses one it cannot read.
+const AMOUNT = /^([+\-−–]?)\s*([^\d\s+\-−–.,]*)\s*([+\-−–]?)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,4}))?\s*([^\d\s]*)$/;
+function fmtAmount(v, places, unit) {
+  const neg = v < 0n, digits = (neg ? -v : v).toString().padStart(places + 1, '0');
+  const whole = digits.slice(0, digits.length - places).replace(/\B(?=(\d{3})+$)/g, ','), frac = digits.slice(digits.length - places);
+  const [before, after] = unit.split('\u0000');
+  return (neg ? '-' : '') + before + (/[A-Za-z]$/.test(before) ? ' ' : '') + whole + (frac ? '.' + frac : '') + (/^[A-Za-z]/.test(after) ? ' ' : '') + after;
+}
+function ledgerHTML(lines, title) {
+  const rows = [];
+  const places = new Map();   // each unit is written with as many decimals as its longest amount has
+  let bad = 0;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const mm = line.match(/^\s*\[([ xX-])\]\s*(.*)$/), cells = (mm ? mm[2] : line).split('|');
+    const row = { mark: mm ? mm[1].toLowerCase() : '', label: cells[0].trim(), note: cells.slice(2).join('|').trim(), raw: (cells[1] || '').trim() };
+    const a = row.raw.match(AMOUNT);
+    if (a && !(a[1] && a[3]) && a[4].replace(/,/g, '').length <= 12) {
+      const sign = a[1] + a[3];
+      Object.assign(row, { ok: true, neg: sign !== '' && sign !== '+', unit: a[2] + '\u0000' + a[6], whole: a[4].replace(/,/g, ''), frac: a[5] || '' });
+      places.set(row.unit, Math.max(places.get(row.unit) || 0, row.frac.length));
+    } else bad++;
+    rows.push(row);
+  }
+  const sums = new Map();
+  let marked = false;
+  for (const r of rows) {
+    if (!r.ok) continue;
+    r.v = BigInt(r.whole + r.frac.padEnd(places.get(r.unit), '0')) * (r.neg ? -1n : 1n);
+    if (!sums.has(r.unit)) sums.set(r.unit, { total: 0n, settled: 0n, open: 0n, out: 0n, voided: false });
+    const s = sums.get(r.unit);
+    if (r.mark === '-') { s.out += r.v; s.voided = true; continue; }
+    if (r.mark === 'x') { s.settled += r.v; marked = true; }
+    if (r.mark === ' ') { s.open += r.v; marked = true; }
+    s.total += r.v;
+  }
+  const kind = { x: ['lg-done', '✓', L('已结')], ' ': ['lg-open', '○', L('未结')], '-': ['lg-void', '–', L('不计')] };
+  const body = rows.map(r => {
+    const [cls, sign, word] = kind[r.mark] || ['', '', ''];
+    return `<tr class="${r.ok ? cls : 'lg-bad'}"><td class="lg-mark" title="${esc(word)}">${sign}</td><td class="lg-label">${inline(r.label)}</td><td class="lg-note">${inline(r.note)}</td>
+      <td class="lg-amt">${r.ok ? esc(fmtAmount(r.v, places.get(r.unit), r.unit)) : esc(r.raw || '?') + ' ?'}</td></tr>`;
+  }).join('');
+  const line = (cls, word, amount) => `<tr class="${cls}"><td class="lg-mark"></td><td class="lg-label" colspan="2">${word}</td><td class="lg-amt">${esc(amount)}</td></tr>`;
+  const foot = [...sums].map(([unit, s]) => { const f = v => fmtAmount(v, places.get(unit), unit);
+    return line('lg-total', L('合计'), f(s.total)) + (marked ? line('', L('已结'), f(s.settled)) + line(s.open ? 'lg-left' : '', L('未结'), f(s.open)) : '') + (s.voided ? line('lg-void', L('不计'), f(s.out)) : ''); }).join('');
+  return `<div class="md-table ledger">${title ? `<p class="lg-title">${inline(title)}</p>` : ''}<table><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>
+    ${bad ? `<p class="help due">${L('有 {0} 行读不出金额，没有算进去。', bad)}</p>` : ''}</div>`;
+}
+// What stands between two lines of ```: a QR code, a ledger, or text shown as it was typed.
+function fenced(kind, info, body) {
+  if (kind === 'qr') return qrBlock(body.join('\n').trim(), info);
+  if (kind === 'ledger') return ledgerHTML(body, info);
+  return `<pre><code>${esc(body.join('\n'))}</code></pre>`;
+}
 function markdown(src) {
   const out = [];
   const stack = [];   // the open lists: how far each is indented, and ul or ol
@@ -1350,6 +1583,14 @@ function markdown(src) {
     const line = lines[i].replace(/\s+$/, '');
     let m;
     if (!line.trim()) { flush(); closeLists(); continue; }
+    // A fenced block: everything up to the next line of ``` alone.
+    if ((m = line.match(/^\s*`{3,}\s*([\w-]*)\s*([^`]*)$/))) {
+      flush(); closeLists();
+      const body = [];
+      for (i++; i < lines.length && !/^\s*`{3,}\s*$/.test(lines[i]); i++) body.push(lines[i]);
+      out.push(fenced(m[1].toLowerCase(), m[2].trim(), body));
+      continue;
+    }
     // A table: a header row, a |---|---| row, then body rows.
     if (isRow(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1]) && isRow(lines[i + 1])) {
       flush(); closeLists();
@@ -2177,6 +2418,7 @@ function briefRow(b) {
   // What is kept for the long run is not chased: its date is only shown.
   if (b.deadline && b.status === 'active') { const [text, soon] = dueText(b.deadline); bits.push(b.standing ? esc(L('截止 {0}', shortDate(b.deadline))) : `<span class="${soon ? 'due' : ''}">${esc(text)}</span>`); }
   if (b.status !== 'active' && b.closed_at) bits.push(localDate(b.closed_at));
+  if (b.waiting && b.status === 'active') bits.push(waitBit(b.waiting));
   if (b.area && !state.area && !state.heldTo) bits.push(L(AREA[b.area]));
   if (b.checklist_total) bits.push(`${b.checklist_done}/${b.checklist_total}`);
   if (b.attachments) bits.push(L('{0} 个附件', b.attachments));
@@ -2225,7 +2467,7 @@ function trashRow(b, days) {
 
 async function openBrief(id) {
   if (!leaving()) return;
-  state.page = 'brief'; state.brief = null; state.briefDraft = null;
+  state.page = 'brief'; state.brief = null; state.briefDraft = null; state.waitForm = false;
   state.side = 'briefs'; if (!state.sideBriefs) loadSideBriefs();
   go('/brief/' + id); clearNav(); renderSide();
   let r;
@@ -2329,7 +2571,8 @@ function renderBriefEdit() {
       <button class="btn small" data-act="be-rm" data-what="attachments" data-i="${i}">${L('移除')}</button></div>`).join('')}
     <div class="bar tight"><button class="btn small" data-act="be-pick">${L('添加文件')}</button><input type="file" id="be-file" multiple hidden><span class="help">${L('每个不超过 25 MB')}</span></div>
     <h2 class="sec">${L('内容')}</h2>
-    <p class="help">${L('想怎么写就怎么写：Markdown，可以有小标题（##）、列表、表格、引用（>）。图片和视频点上面的“放进正文”，会在光标处插入一行；连着的几行并排显示。')}</p>
+    <p class="help">${L('想怎么写就怎么写：Markdown，可以有小标题（##）、列表、表格、引用（>）。图片和视频点上面的“放进正文”，会在光标处插入一行；连着的几行并排显示。')}
+      ${L('订单号、电话这类写成 `这样`，看的时候点一下就复制。金额写成一块 ```ledger，每行“名目 | 金额 | 备注”，行首 [x] 已结、[ ] 未结、[-] 不计，合计自动算。给别人扫的写成一块 ```qr。')}</p>
     ${d.sections.map((x, i) => `<div class="sbox">
       <div class="row"><input type="text" data-be="heading" data-i="${i}" value="${esc(x.heading)}" placeholder="${esc(L('小标题，可以不填'))}" maxlength="200">
         <button class="btn small" data-act="be-rm" data-what="sections" data-i="${i}">${L('删除这一节')}</button></div>
@@ -2355,6 +2598,28 @@ async function addBriefFiles(files) {
   }
 }
 $('#view').addEventListener('change', e => { if (e.target.id === 'be-file') { addBriefFiles([...e.target.files]); e.target.value = ''; } });
+// What a brief is held up by: a few words for its row in a list, and the
+// strip under its buttons, where the wait is started, noted and ended.
+function waitBit(w) {
+  const text = `${esc(L('在等 {0}', w.on))} · ${L('第 {0} 天', (w.waited_days || 0) + 1)}`;
+  return w.follow_up_due ? `<span class="due">${text} · ${L('该跟进了')}</span>` : text;
+}
+function waitStrip(b) {
+  const w = b.waiting;
+  if (state.waitForm && !state.limited) {
+    return `<div class="bwait form"><input type="text" id="wait-on" maxlength="120" value="${esc(w ? w.on : '')}" placeholder="${esc(L('在等谁、等什么，比如：商家退款'))}">
+      <label>${L('从哪天开始等')} <input type="date" id="wait-since" max="${state.today}" value="${esc(w ? w.since : state.today)}"></label>
+      <label>${L('几天没消息提醒我')} <input type="number" id="wait-days" min="1" max="365" value="${w ? w.follow_up_days : 7}"></label>
+      <button class="btn small primary" data-act="wait-save">${L('保存')}</button><button class="btn small" data-act="wait-cancel">${L('取消')}</button></div>`;
+  }
+  if (!w) return '';
+  const day = d => shortDate(d + 'T12:00:00');
+  const bits = [L('{0} 起', day(w.since)), L('第 {0} 天', (w.waited_days || 0) + 1)];
+  if (w.followed_up) bits.push(L('{0} 跟进过', day(w.followed_up)));
+  bits.push(w.follow_up_due ? `<b class="due">${L('该跟进了')}</b>` : L('{0} 天没消息就提醒', w.follow_up_days));
+  return `<div class="bwait ${w.follow_up_due ? 'due' : ''}"><span class="tx"><b>${esc(L('在等 {0}', w.on))}</b><span class="help">${bits.join(' · ')}</span></span>
+    ${state.limited ? '' : `<button class="btn small" data-act="wait-asked">${L('跟进过了')}</button><button class="btn small" data-act="wait-clear">${L('有回复了')}</button><button class="btn small" data-act="wait-edit">${L('修改')}</button>`}</div>`;
+}
 function renderBrief() {
   if (state.briefDraft) return renderBriefEdit();
   const b = state.brief, done = b.checklist.filter(c => c.done).length, all = b.checklist.length && done === b.checklist.length;
@@ -2362,12 +2627,14 @@ function renderBrief() {
   if (b.standing && b.status === 'active') meta[0] = L('长期');
   if (b.deadline) { const [text, soon] = dueText(b.deadline); meta.push(b.status === 'active' && soon && !b.standing ? `<span class="due">${esc(text)}</span>` : esc(L('截止 {0}', shortDate(b.deadline)))); }
   if (b.area && state.limited) meta.push(L(AREA[b.area]));
+  if (b.waiting && b.status === 'active') meta.push(waitBit(b.waiting));
   if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
   if (b.source_agent) meta.push(esc(L('来自 {0}', b.source_agent)));
   if (b.project && !state.limited) meta.push(`<a href="/project/${encodeURIComponent(b.project)}" data-plink="${esc(b.project)}">${esc(b.project)}</a>`);
   const bar = state.limited ? '' : b.status === 'active'
     ? `<button class="btn ${all ? 'primary' : ''}" data-act="brief-status" data-status="done">${L('完成')}</button>
        <button class="btn" data-act="brief-status" data-status="archived">${L('归档')}</button>
+       ${b.waiting ? '' : `<button class="btn" data-act="wait-edit" title="${esc(L('这件事卡在别人那里：记下在等谁，过几天没消息就提醒你。'))}">${L('等回复')}</button>`}
        ${b.standing ? '' : `<button class="btn" data-act="brief-pin">${b.pinned ? L('不在首页显示') : L('在首页显示')}</button>`}
        <button class="btn" data-act="brief-standing" title="${esc(L('目标、遗愿清单这类不会“办完”的：单独列在“长期”里，不算进行中，也不催截止日期。'))}">${b.standing ? L('不再长期保留') : L('设为长期')}</button>
        <button class="btn" data-act="brief-edit">${L('编辑')}</button>
@@ -2380,13 +2647,13 @@ function renderBrief() {
   const checks = b.checklist.length ? `<div class="sec-line"><h2 class="sec">${L('清单')}</h2><span class="help">${done}/${b.checklist.length}</span></div>
     <div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" ${state.limited ? 'disabled' : 'data-act="brief-check"'} data-id="${esc(c.id)}" aria-pressed="${c.done}">
       <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : '';
-  const body = briefBody(b, bsrc, true);
+  const body = briefBody(b, bsrc, true, `/api/briefs/${b.id}/files.zip`);
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
     <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
-    ${body.cover}<div class="bar">${bar}</div>${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
+    ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
   briefContents();
 }
 // The days a brief is about that have something written: the journal's
@@ -2404,20 +2671,22 @@ function briefDays(b) {
 // link: the cover, the sections with their files where the text places them,
 // and the files that were placed nowhere.
 const bsrc = id => '/api/attachments/' + encodeURIComponent(id);
-function briefBody(b, src, show) {
+function briefBody(b, src, show, zip) {
   const files = new Map((b.attachments || []).map(a => [a.id, a])), placed = new Set(), cover = b.cover && files.get(b.cover);
   const sections = (b.sections || []).map((s, i) => {
     const button = show && s.display_mode === 'show_to_staff' ? `<button class="btn primary" data-act="brief-show" data-i="${i}" title="${esc(L('全屏大字，给对方看'))}">${L('展示')}</button>` : '';
     return `<section class="bsec ${s.heading ? 'headed' : ''}">${s.heading || button ? `<div class="sec-line"><h2 class="sec">${esc(s.heading)}</h2>${button}</div>` : ''}
       <div class="md">${placedMarkdown(s.body_md, files, src, placed)}</div></section>`;
   }).join('');
-  const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover);
+  const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover), all = (b.attachments || []).length;
+  // Every file in one archive, when there is more than one.
+  const zipBtn = zip && all > 1 ? `<a class="btn small" href="${zip}" download>${L('全部下载')} · ${all}</a>` : '';
   return {
     cover: cover ? `<figure class="bcover"><a href="${src(cover.id)}" data-zoom><img src="${src(cover.id)}" alt=""></a></figure>` : '',
-    files: rest.length ? `<h2 class="sec">${L('附件')}</h2><div class="card">${rest.map(a => `<div class="it">
+    files: rest.length || zipBtn ? `<div class="sec-line"><h2 class="sec">${L('附件')}</h2>${zipBtn}</div>${rest.length ? '' : `<p class="help">${L('{0} 个文件，都在正文里', all)}</p>`}` + (!rest.length ? '' : `<div class="card">${rest.map(a => `<div class="it">
       <span class="tx">${esc(a.name)}<span class="help">${fmtSize(a.size)}</span></span>
       ${inBrowser(a.mime) ? `<a class="btn small" href="${src(a.id)}" target="_blank" rel="noopener">${L('打开')}</a>` : ''}
-      <a class="btn small" href="${src(a.id)}?download=1" download="${esc(a.name)}">${L('下载')}</a></div>`).join('')}</div>` : '',
+      <a class="btn small" href="${src(a.id)}?download=1" download="${esc(a.name)}">${L('下载')}</a></div>`).join('')}</div>`) : '',
     sections,
   };
 }
@@ -2481,6 +2750,34 @@ function closeShow() {
 }
 $('#show').addEventListener('click', e => { if (e.target.closest('[data-show=close]')) closeShow(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#show').hidden) closeShow(); });
+// A QR code in the text, enlarged to be scanned off the screen.
+document.addEventListener('click', e => {
+  const q = e.target.closest && e.target.closest('.qr-code');
+  if (!q || q.closest('#show')) return;
+  $('#show').innerHTML = `<button class="x" data-show="close" aria-label="${esc(L('关闭'))}">×</button><div class="md">${qrBlock(q.dataset.qr, q.dataset.label || '')}</div>`;
+  $('#show').hidden = false;
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { showLock = l; }).catch(() => {});
+});
+// A code span in a brief is copied by a click: an order number, a phone
+// number, whatever is to be typed or read out somewhere else.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  const ta = Object.assign(document.createElement('textarea'), { value: text });
+  ta.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) {}
+  ta.remove();
+  return ok;
+}
+document.addEventListener('click', async e => {
+  const c = e.target.closest && e.target.closest('.bsec .md code, #show .md code');
+  if (!c || c.closest('pre, a, button') || !getSelection().isCollapsed) return;
+  const text = c.textContent;
+  if (!await copyText(text)) return;
+  c.classList.add('copied'); setTimeout(() => c.classList.remove('copied'), 900);
+  toast(L('已复制 {0}', text.length > 28 ? text.slice(0, 27) + '…' : text));
+});
 
 // ---- looking at a photo ----
 // A photo opens over the page it is on, not in another tab: the reader is in
@@ -2684,7 +2981,8 @@ function renderShare() {
   $('#share').innerHTML = `<div class="share-card"><h3>${L('分享“{0}”', esc(sh.title))}</h3>
     <p class="help">${L('拿到链接的人不用登录，就能看到这一页和它的附件，只能看，也看不到这个 Daybook 里的其他内容。内容以打开时的最新版本为准。')}</p>
     ${sh.reachable ? '' : `<p class="help" style="color:var(--warn)">${L('这个 Daybook 现在只能在本机或同一网络里访问，别处的人打不开这个链接。')}</p>`}
-    ${sh.made ? `<div class="token-once">${L('链接只显示这一次：')}<code>${esc(sh.made)}</code><button class="btn small" data-share="copy">${L('复制')}</button></div>` : ''}
+    ${sh.made ? `<div class="token-once">${L('链接只显示这一次：')}<code>${esc(sh.made)}</code><button class="btn small" data-share="copy">${L('复制')}</button>
+      ${qrSVG(sh.made) ? `<div class="share-qr">${qrSVG(sh.made)}<span class="help">${L('用另一台设备的相机扫一下，就能打开。')}</span></div>` : ''}</div>` : ''}
     <input type="text" id="share-label" maxlength="60" placeholder="${L('备注（可选）：发给谁、用在哪，只有你看得到')}" style="width:100%;margin:12px 0 0">
     <div class="bar" style="margin:8px 0 12px"><select id="share-days"><option value="1">${L('1 天内有效')}</option><option value="7" selected>${L('7 天内有效')}</option><option value="30">${L('30 天内有效')}</option><option value="0">${L('一直有效，直到收回')}</option></select>
       <button class="btn primary" data-share="make">${L('生成链接')}</button><button class="btn" data-share="close">${L('关闭')}</button></div>
@@ -2734,7 +3032,7 @@ async function sharedBoot(secret) {
     const b = d.brief, meta = [];
     if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
     if (b.deadline) meta.push(esc(L('截止 {0}', shortDate(b.deadline))));
-    const parts = briefBody(b, file, false);
+    const parts = briefBody(b, file, false, `/s/${secret}/files.zip`);
     head = `<header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
     body = `${(b.checklist || []).length ? `<h2 class="sec">${L('清单')}</h2><div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" disabled aria-pressed="${c.done}">
         <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : ''}
@@ -4731,6 +5029,23 @@ $('#view').addEventListener('click', async e => {
       return openConfig();
     case 'brief-status':
     case 'brief-standing':
+    case 'wait-edit': { state.waitForm = true; renderBrief(); const el = $('#wait-on'); if (el) el.focus(); return; }
+    case 'wait-cancel': state.waitForm = false; return renderBrief();
+    case 'wait-save': case 'wait-asked': case 'wait-clear': {
+      const b = state.brief, act = t.dataset.act;
+      const waiting = act === 'wait-clear' ? {} : act === 'wait-asked' ? { followed_up: state.today }
+        : { on: $('#wait-on').value.trim(), since: $('#wait-since').value, follow_up_days: +$('#wait-days').value || 7 };
+      if (act === 'wait-save' && !waiting.on) return toast(L('写上在等谁'));
+      t.disabled = true;
+      try {
+        state.brief = (await api('PATCH', `/api/briefs/${b.id}`, { waiting })).brief;
+        state.waitForm = false;
+        if (act !== 'wait-save') toast(act === 'wait-asked' ? L('记下了：今天跟进过，天数从今天重新数。') : L('不再等了。'));
+        state.briefLog = (await api('GET', `/api/briefs/${b.id}`)).log;
+        renderBrief(); briefChanged();
+      } catch (err) { toast(L('失败：') + err.message); t.disabled = false; }
+      return;
+    }
     case 'brief-pin': {
       const b = state.brief, change = t.dataset.act === 'brief-pin' ? { pinned: !b.pinned } : t.dataset.act === 'brief-standing' ? { standing: !b.standing } : { status: t.dataset.status };
       t.disabled = true;

@@ -441,6 +441,22 @@ func shareRoutes(mux *hubMux) {
 		serveAttachment(w, r, m)
 	})
 
+	// Every file of a shared brief in one archive.
+	mux.open("GET /s/{secret}/files.zip", func(w http.ResponseWriter, r *http.Request) {
+		headers(w)
+		s, ok := findShare(r.PathValue("secret"))
+		if !ok || s.Kind != shareBrief {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := readBrief(s.Ref)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		serveZip(w, b.Title, b.Attachments)
+	})
+
 	// The user's own: making, listing and taking back. No token and no guest
 	// reaches these.
 	mux.HandleFunc("GET /api/shares", func(w http.ResponseWriter, r *http.Request) {

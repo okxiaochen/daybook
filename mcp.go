@@ -61,6 +61,13 @@ A brief can also be something to read, keep and share: a travelogue, a plan, a g
 - a picture, a video or a recording placed in the text by a line of its own, ![caption](att_…); several such lines in a row are shown side by side. A file placed this way need not be listed under attachments as well;
 - cover: one of its pictures, shown large on top;
 - no checklist unless there is something to tick.
+
+Three things the page does with what you write, in any brief:
+- Something the user will copy or read out (an order number, a confirmation code, a phone number, an address) goes in ` + "`backticks`" + `: a tap on it copies it.
+- Something another person should get by scanning (a link, a Wi-Fi password, a contact) goes in a block of its own, a line ` + "```qr" + `, the text, a line ` + "```" + `: the page draws the QR code, large in a show_to_staff section. Up to about 600 bytes. A code the shop issued (a return barcode) is not redrawn: attach the picture of it.
+- Amounts go in a ledger, never in a table you add up yourself: a line ` + "```ledger" + `, then one line per amount as "label | amount | note", then ` + "```" + `. Put [x] in front of a line that is settled, [ ] in front of one still open, [-] in front of one shown but not counted. The page adds up the total, the settled and the open, and get_brief returns the same sums under ledgers: quote those, do not write totals into the text. To change one amount or its state, rewrite that line.
+
+When the next move is somebody else's (a refund to arrive, a reply, a delivery), say so with waiting: {"on": "who, for what", "follow_up_days": 5}. The user then sees on whom each brief waits and for how long, and the brief is brought up when it is time to ask again. After asking again, set followed_up to that day; when the answer is there, send waiting: {} and write what came of it.
 When the user has put photos into a brief and asks you to write it up, read it (get_brief), look at each picture (get_brief_photo) and then write the text around them with update_brief, each picture where it belongs with a caption that says what it shows.
 
 After filing, give the user the brief's url. To change a brief, use update_brief on the same id instead of filing another; read it first with get_brief, because the user may have ticked items since. Times are RFC 3339; dates are YYYY-MM-DD in the user's time zone.` + journalInstructions
@@ -208,7 +215,14 @@ func briefFields(creating bool) props {
 		"standing":    map[string]any{"type": "boolean", "description": "True for what is kept for the long run and is never done in a few days: goals for the year, a bucket list, a reference the user comes back to. It is listed apart from what is in progress, and no deadline chases it. Default false: most briefs are for one errand."},
 		"area":        map[string]any{"type": "string", "enum": []string{areaWork, areaLife, ""}, "description": "The side of the user's life it belongs to, when that is plain: work or life. They filter by it, and a guest or a token held to work sees only work. Leave it out when unsure; an empty string removes it."},
 		"linked_task": schemaObject(props{"app": schemaString("The task manager it is in."), "ref": schemaString("The task's id there.")}, "app", "ref"),
+		"waiting": schemaObject(props{
+			"on":             schemaString("Who or what the brief waits on, in a few words: \"the shop, for the refund\". Left out, the wait it has goes on with what else you say here."),
+			"since":          schemaString("YYYY-MM-DD, the day the wait began. Default: today, or the day it already had."),
+			"follow_up_days": map[string]any{"type": "integer", "description": "After this many days without a word it is time to ask again, and the brief comes first on the user's home page. Default 7."},
+			"followed_up":    schemaString("YYYY-MM-DD, the day the user, or you for them, asked again. The days count from it; since is kept, so the brief still says how long the wait has been in all."),
+		}),
 	}
+	p["waiting"].(map[string]any)["description"] = "Set while the next move is somebody else's: a refund to arrive, a reply, a parcel. The brief then says on whom it waits and for how long, and is brought up when it is time to ask again. {} (all fields empty) ends the wait; so does finishing or archiving the brief."
 	if creating {
 		p["idempotency_key"] = schemaString("Any string unique to this request. A retry with the same key returns the brief the first call filed.")
 		p["source_agent"] = schemaString("Your name, as the user knows you. Defaults to the name of the token.")
@@ -342,7 +356,7 @@ func briefTools() []mcpTool {
 		{
 			Name:        "list_briefs",
 			Title:       "List briefs",
-			Description: "List the user's briefs, without their text: title, status, checklist progress, deadline, url. By default the ones still in the inbox. Use it to find a brief to update before filing a second one on the same subject.",
+			Description: "List the user's briefs, without their text: title, status, checklist progress, deadline, what each waits on (and follow_up_due when it is time to ask again), url. By default the ones still in the inbox. Use it to find a brief to update before filing a second one on the same subject.",
 			Scopes:      []string{"briefs:read"},
 			Schema: schemaObject(props{
 				"status":  map[string]any{"type": "string", "enum": []string{briefActive, briefDone, briefArchived, "all"}, "description": "Default active."},
@@ -373,7 +387,7 @@ func briefTools() []mcpTool {
 		{
 			Name:        "get_brief",
 			Title:       "Read a brief",
-			Description: "Read one brief in full: sections, checklist with what is ticked, attachments, deadline, status and version. To see what one of its pictures shows, get_brief_photo.",
+			Description: "Read one brief in full: sections, checklist with what is ticked, attachments, deadline, what it waits on, status and version; and, under ledgers, what each ledger in its text comes to. To see what one of its pictures shows, get_brief_photo.",
 			Scopes:      []string{"briefs:read"},
 			Schema:      schemaObject(props{"brief_id": briefIDSchema}, "brief_id"),
 			ReadOnly:    true,
@@ -388,7 +402,12 @@ func briefTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"brief": b.linked(c.base)}, nil
+				res := map[string]any{"brief": b.linked(c.base)}
+				// What its ledgers come to, so that nobody adds them up again.
+				if sums := briefLedgers(b); len(sums) > 0 {
+					res["ledgers"] = sums
+				}
+				return res, nil
 			},
 		},
 		{

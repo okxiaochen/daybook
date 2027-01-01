@@ -349,7 +349,7 @@ any of your machines:
 
 | Command | Tool |
 |---|---|
-| `daybook brief add`, `list`, `show`, `check`, `status`, `attach`, `tag` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment`, `update_brief` |
+| `daybook brief add`, `list`, `show`, `check`, `status`, `attach`, `tag`, `wait`, `zip` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment`, `update_brief` (`tag` and `wait`), `get_brief` (`zip`: the files it lists) |
 | `daybook note`, `show`, `days`, `search` | `add_note`, `get_day`, `list_days`, `search_entries` |
 | `daybook edit` | `update_report` |
 | `daybook project list`, `show`, `roadmap`, `roadmap --draft` | `list_projects`, `get_project`, `write_roadmap`, `draft_roadmap` |
@@ -471,6 +471,7 @@ fixed but the title; see [Written freely](#written-freely).
 | `project` | The project it belongs to, by the name the project has on the Projects list. The brief's page links to the project, and the project's page lists its briefs. |
 | `status` | `active` (in the inbox), `done` (you did what it was for) or `archived` (put away without that). |
 | `pinned` | Shown on the home page while active. True by default. |
+| `waiting` | Who the brief is held up by, and since when: see [Waiting on someone](#waiting-on-someone). |
 | `source_agent` | Who wrote it. The token's name, unless the writer says otherwise. |
 | `linked_task` | A task elsewhere that this belongs to. Kept and shown; nothing is written back to that app. |
 | `version` | Goes up by one with every change. |
@@ -519,9 +520,16 @@ the volume larger and raises this setting with it
 hub only; a collector holds none of them.
 
 **From a collector.** `daybook brief add`, `list`, `show`, `check`, `status`,
-`attach` and `tag`, run on a machine that joined a hub, act on the hub's briefs
+`attach`, `tag`, `wait` and `zip`, run on a machine that joined a hub, act on the hub's briefs
 with that machine's device token. Deleting and restoring are done on the
 hub.
+
+**All the files at once.** A brief with more than one file has "Download
+all" above them: one archive (`.zip`) of every file, under the names they
+have on the brief, for the person who has to send fourteen receipts on. A
+share link has the same button, and `daybook brief zip <id>` saves the
+archive from the command line. The files are put in as they are, not
+compressed again.
 
 A file is shown in the browser only if it is a PNG, JPEG, GIF, WebP or PDF,
 or a video or recording the browser plays (MP4, MOV, WebM, MP3, M4A, WAV, OGG);
@@ -554,6 +562,42 @@ into a form:
   well; an id that names no file is refused, with the line that used it. A
   link in a sentence to one of the brief's files, written with the file's
   address on the hub, opens the file on a shared page as well.
+- **Something to copy.** Anything in backticks, `` `1234-5678` ``, is copied
+  when it is clicked or tapped, on the brief and on its shared page: an order
+  number, an address, a phone number, a Wi-Fi password. Write such things in
+  backticks and nobody has to select them with a thumb.
+- **A QR code.** A block that opens with ```qr is drawn as a QR code of
+  the text inside it, with that text under it; words after `qr` are its
+  label. A click shows it large, and in a section marked `show_to_staff` it
+  is on the page that is held up. Up to 666 bytes (some 220 Chinese
+  characters); longer text is shown as text. It is drawn on the page itself, and nothing is sent anywhere.
+  Barcodes are not drawn: a shop's barcode has to be the one the shop
+  issued, so attach the picture of it.
+
+  ```
+  ```qr Scan for the Wi-Fi
+  WIFI:T:WPA;S:Home;P:correct horse;;
+  ```
+  ```
+- **A ledger.** A block that opens with ```ledger holds amounts, one to a
+  line: `label | amount | note`. The page adds them up, so the totals are
+  never typed and never wrong. A line may begin with `[x]` (settled), `[ ]`
+  (still open) or `[-]` (shown, not counted); with such marks the ledger
+  says what is settled and what is still open beside the total. Words after
+  `ledger` are its title. Amounts take a currency sign or a unit (`$41.51`,
+  `-$1,200`, `3,000元`, `12.5 kg`); each unit is added up by itself. A line
+  the page cannot read as an amount is refused when the brief is written,
+  with the number of the line. `get_brief` and `GET /api/briefs/{id}` give
+  the sums as `ledgers`, and `daybook brief show` prints them, so an agent
+  quotes them and does not add.
+
+  ```
+  ```ledger December
+  [x] Internet | $41.51 | paid 12/03
+  [ ] Electricity, the difference | $10 | asked 12/28
+  [-] Utilities before move-in | $148.81 | not ours
+  ```
+  ```
 - **A cover**: `"cover": "att_…"`, a picture among its files.
 - A picture on another site is not shown, only linked: the page loads
   nothing from elsewhere.
@@ -600,6 +644,35 @@ under its own heading below the ones in progress, is not counted as in
 progress (`counts.standing`), is not put on the home page, and its deadline,
 if it has one, is shown without being chased. Its items are ticked like any
 other's, and it can still be finished or archived.
+
+### Waiting on someone
+
+Much of what a brief is for stops at somebody else: a refund, an answer from
+a landlord, a form that has to come back. Such a brief says so, and Daybook
+counts the days.
+
+```json
+{"waiting": {"on": "the shop, for the refund", "follow_up_days": 5}}
+```
+
+| Field | |
+|---|---|
+| `on` | Who or what it waits on, in a few words. |
+| `since` | The day the wait began. Today when left out. |
+| `follow_up_days` | After this many days without a word it is time to ask again. 7 when left out; 1 to 365. |
+| `followed_up` | The day you last asked again. The days are counted from it. |
+| `waited_days`, `follow_up_due` | Worked out when the brief is read: how long it has waited, and whether it is time to ask. Not stored, and ignored when sent. |
+
+Every list shows it ("Waiting on the shop, day 6"). When it is time to ask
+again the brief comes first on the home page, pinned or not, and says so.
+On its page, "Waiting" in the bar sets it, and the strip under the title has
+"I asked again" (the days count from today), "Got an answer" (the wait is
+over) and "Change". On the command line: `daybook brief wait <id> "the shop"
+--days 5`, `--asked`, `--clear`. An agent sends `waiting` with `update_brief`
+or `create_brief`: the same name keeps the wait going, another name starts a
+new one from today, and `{}` ends it. Finishing or archiving a brief ends
+its wait. The home page is where it shows; nothing is pushed to a phone. A
+shared page does not show it: whom you are waiting on is yours.
 
 ## Work and life
 
@@ -680,6 +753,7 @@ daybook share rm shr_…
 | `GET /s/{secret}` | the page |
 | `GET /s/{secret}/data` | what it is drawn from |
 | `GET /s/{secret}/files/{id}` | a file the page shows |
+| `GET /s/{secret}/files.zip` | every file of a shared brief, in one archive |
 | `GET /api/shares`, `POST /api/shares`, `PATCH /api/shares/{id}`, `DELETE /api/shares/{id}` | yours alone: list, make (`{"kind": "brief", "ref": "brief_…", "days": 7, "label": "…"}`), relabel (`{"label": "…"}`), take back |
 
 ## Days and notes
@@ -1244,7 +1318,8 @@ for a file over 25 MB, `507` when the room for files is used up.
 |---|---|---|
 | `GET /api/briefs?status=active\|done\|archived\|all` | `briefs:read` | `{briefs, counts}`. `&project=<name>` keeps the briefs of one project; the counts stay those of all. |
 | `POST /api/briefs` | `briefs:write` | Body: a brief. `{ok, created, brief}`. An `Idempotency-Key` header works like the field. |
-| `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}` |
+| `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}`, and `ledgers` when its text holds any: each one's totals. |
+| `GET /api/briefs/{id}/files.zip` | `briefs:read` | Every file of the brief, in one archive. `404` when it has none. |
 | `PATCH /api/briefs/{id}` | `briefs:write` | The fields to change. |
 | `POST /api/briefs/{id}/check` | `briefs:write` | `{"item": "c1", "done": true}` |
 | `POST /api/attachments?name=…` | `briefs:write` | The body is the file. `{ok, attachment}` |

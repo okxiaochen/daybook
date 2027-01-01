@@ -451,6 +451,8 @@ func TestTheCommandLineAndTheToolsCoverTheSame(t *testing.T) {
 		"note": "add_note", "show": "get_day", "days": "list_days", "edit": "update_report", "search": "search_entries",
 		"brief.list": "list_briefs", "brief.show": "get_brief", "brief.add": "create_brief", "brief.check": "complete_checklist_item",
 		"brief.status": "archive_brief", "brief.attach": "upload_attachment", "brief.tag": "update_brief",
+		// The archive holds the files get_brief names, each with its address.
+		"brief.wait": "update_brief", "brief.zip": "get_brief",
 		"journal.add": "add_journal_material", "journal.list": "list_journal", "journal.show": "get_journal_day", "journal.write": "write_journal",
 		"journal.style": "update_journal_style", "journal.sample.add": "update_journal_style", "journal.sample.rm": "update_journal_style",
 		// Over MCP the one who asks is the one who writes: an agent writes the

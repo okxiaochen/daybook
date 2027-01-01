@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -111,6 +112,100 @@ type LinkedTask struct {
 	Ref string `json:"ref"`
 }
 
+// Waiting says a brief is held up by somebody else: who, since which day, and
+// after how many days without a word it is time to ask again.
+type Waiting struct {
+	On         string `json:"on"`
+	Since      string `json:"since,omitempty"`          // YYYY-MM-DD
+	FollowUp   int    `json:"follow_up_days,omitempty"` // ask again after this many days
+	FollowedUp string `json:"followed_up,omitempty"`    // the day it was last asked again
+	// Worked out each time the brief is read, never stored.
+	Days int  `json:"waited_days,omitempty"`
+	Due  bool `json:"follow_up_due,omitempty"`
+}
+
+func daysFrom(date string, now time.Time) int {
+	t, err := time.ParseInLocation(dateFmt, date, now.Location())
+	if err != nil {
+		return 0
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return int(today.Sub(t).Hours()/24 + 0.5)
+}
+
+// reckon fills in how long it has been, and whether it is time to ask again:
+// that counts from the day it was last asked.
+func (w *Waiting) reckon(now time.Time) {
+	w.Days = max(daysFrom(w.Since, now), 0)
+	w.Due = w.FollowUp > 0 && daysFrom(max(w.Since, w.FollowedUp), now) >= w.FollowUp
+}
+
+// cleanWaiting is what a brief waits on after a change. Given nothing, it
+// waits on nothing. Given the same name, or none, the wait it had goes on
+// with what was said about it; another name starts a new one today.
+func cleanWaiting(in Waiting, old *Waiting, now time.Time) (*Waiting, error) {
+	example := `"waiting": {"on": "the shop, for the refund", "follow_up_days": 5}`
+	on := strings.Join(strings.Fields(in.On), " ")
+	if on == "" && in.Since == "" && in.FollowUp == 0 && in.FollowedUp == "" {
+		return nil, nil
+	}
+	w := Waiting{FollowUp: 7}
+	if old != nil && (on == "" || on == old.On) {
+		w = *old
+	}
+	if on != "" {
+		w.On = on
+	}
+	if w.On == "" || len([]rune(w.On)) > 120 {
+		return nil, usageErr(example, "say who or what the brief waits on, in at most 120 characters.")
+	}
+	today := now.Format(dateFmt)
+	for _, d := range []struct {
+		given string
+		to    *string
+	}{{in.Since, &w.Since}, {in.FollowedUp, &w.FollowedUp}} {
+		if d.given == "" {
+			continue
+		}
+		date, err := parseDate(d.given)
+		if err != nil {
+			return nil, err
+		}
+		if date > today {
+			return nil, usageErr("", "%s has not begun yet.", date)
+		}
+		*d.to = date
+	}
+	if w.Since == "" {
+		w.Since = today
+	}
+	// Asked again before the wait began: that was another wait.
+	if w.FollowedUp != "" && w.FollowedUp < w.Since {
+		if in.FollowedUp != "" {
+			return nil, usageErr("", "followed_up (%s) is before since (%s).", w.FollowedUp, w.Since)
+		}
+		w.FollowedUp = ""
+	}
+	if in.FollowUp != 0 {
+		w.FollowUp = in.FollowUp
+	}
+	if w.FollowUp < 1 || w.FollowUp > 365 {
+		return nil, usageErr(example, "follow_up_days is between 1 and 365.")
+	}
+	w.reckon(now)
+	return &w, nil
+}
+
+// stored is the brief without what is worked out each time it is read.
+func (b Brief) stored() Brief {
+	if b.Waiting != nil {
+		w := *b.Waiting
+		w.Days, w.Due = 0, false
+		b.Waiting = &w
+	}
+	return b
+}
+
 // Brief is one brief as stored and as sent.
 type Brief struct {
 	ID          string          `json:"id"`
@@ -126,8 +221,10 @@ type Brief struct {
 	Attachments []AttachmentRef `json:"attachments"`
 	Deadline    time.Time       `json:"deadline,omitzero"`
 	LinkedTask  *LinkedTask     `json:"linked_task,omitempty"`
-	Created     time.Time       `json:"created_at"`
-	Updated     time.Time       `json:"updated_at"`
+	// Waiting is set while the next move is somebody else's.
+	Waiting *Waiting  `json:"waiting,omitempty"`
+	Created time.Time `json:"created_at"`
+	Updated time.Time `json:"updated_at"`
 	// Closed is when it was finished or put away: the day it then belongs to.
 	Closed time.Time `json:"closed_at,omitzero"`
 	// Deleted is when the user threw it away. It is then in the trash, out
@@ -163,6 +260,7 @@ type BriefInput struct {
 	Cover       *string          `json:"cover"`
 	Status      *string          `json:"status"`
 	LinkedTask  *LinkedTask      `json:"linked_task"`
+	Waiting     *Waiting         `json:"waiting"`
 	SourceAgent *string          `json:"source_agent"`
 
 	// Added to what is there, where the fields above replace it.
@@ -198,13 +296,14 @@ type BriefSummary struct {
 	Area        string    `json:"area,omitempty"`
 	Cover       string    `json:"cover,omitempty"`
 	Project     string    `json:"project,omitempty"`
+	Waiting     *Waiting  `json:"waiting,omitempty"`
 	URL         string    `json:"url,omitempty"`
 }
 
 func (b Brief) summary() BriefSummary {
 	s := BriefSummary{ID: b.ID, Title: b.Title, Status: b.Status, Pinned: b.Pinned, Tags: b.Tags, DateRange: b.DateRange,
 		SourceAgent: b.SourceAgent, Deadline: b.Deadline, Created: b.Created, Updated: b.Updated, Closed: b.Closed, Deleted: b.Deleted,
-		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Area: b.Area, Cover: b.Cover, Project: b.Project, URL: b.URL}
+		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Area: b.Area, Cover: b.Cover, Project: b.Project, Waiting: b.Waiting, URL: b.URL}
 	for _, c := range b.Checklist {
 		if c.Done {
 			s.Done++
@@ -278,6 +377,9 @@ func readBrief(id string) (Brief, error) {
 	}
 	if b.Attachments == nil {
 		b.Attachments = []AttachmentRef{}
+	}
+	if b.Waiting != nil {
+		b.Waiting.reckon(time.Now())
 	}
 	return b, nil
 }
@@ -374,6 +476,14 @@ func cleanSections(in []BriefSection) ([]BriefSection, error) {
 		}
 		if len([]rune(s.Heading)) > 200 || len(s.BodyMD) > 200_000 {
 			return nil, usageErr("", "a section's heading is at most 200 characters and its body 200,000 bytes.")
+		}
+		// A ledger that cannot be added up is refused here, where the writer
+		// can be told which line it is.
+		if _, err := parseLedgers(s.BodyMD); err != nil {
+			if ce, ok := err.(*CLIError); ok && s.Heading != "" {
+				ce.Msg = "in the section " + strconv.Quote(cut(s.Heading, 60)) + ": " + ce.Msg
+			}
+			return nil, err
 		}
 		out = append(out, s)
 	}
@@ -580,6 +690,12 @@ func (b *Brief) apply(in BriefInput) (changed []string, err error) {
 		}
 		changed = append(changed, "linked_task")
 	}
+	if in.Waiting != nil {
+		if b.Waiting, err = cleanWaiting(*in.Waiting, b.Waiting, time.Now()); err != nil {
+			return nil, err
+		}
+		changed = append(changed, "waiting")
+	}
 	if in.Pinned != nil && *in.Pinned != b.Pinned {
 		b.Pinned, changed = *in.Pinned, append(changed, "pinned")
 	}
@@ -654,6 +770,7 @@ func (b *Brief) setStatus(status string) error {
 		if b.Closed.IsZero() {
 			b.Closed = time.Now()
 		}
+		b.Waiting = nil // put away, it waits on nobody
 	default:
 		return usageErr("", "a brief is active, done or archived, not %q.", status)
 	}
@@ -666,7 +783,7 @@ func (b *Brief) setStatus(status string) error {
 func saveBrief(b Brief, old *Brief, by, action, detail string) (Brief, error) {
 	c := Change{Time: time.Now(), By: by, Action: action, Detail: detail}
 	if old != nil {
-		raw, _ := json.MarshalIndent(old, "", "  ")
+		raw, _ := json.MarshalIndent(old.stored(), "", "  ")
 		c.Version = c.Time.Format("20060102-150405.000") + ".json"
 		for i := 2; fileExists(filepath.Join(briefDir(b.ID), "versions", c.Version)); i++ {
 			c.Version = fmt.Sprintf("%s-%d.json", c.Time.Format("20060102-150405.000"), i)
@@ -681,7 +798,7 @@ func saveBrief(b Brief, old *Brief, by, action, detail string) (Brief, error) {
 	for i := range b.Attachments {
 		b.Attachments[i].URL = ""
 	}
-	if err := writeJSON(briefPath(b.ID), b); err != nil {
+	if err := writeJSON(briefPath(b.ID), b.stored()); err != nil {
 		return b, err
 	}
 	if err := appendJSONL(filepath.Join(briefDir(b.ID), "log.jsonl"), c); err != nil {
@@ -1239,7 +1356,21 @@ func briefRoutes(mux *hubMux) {
 		if log == nil {
 			log = []Change{}
 		}
-		sendJSON(w, 200, map[string]any{"brief": b.linked(requestBase(r, loadConfig())), "log": log})
+		res := map[string]any{"brief": b.linked(requestBase(r, loadConfig())), "log": log}
+		if sums := briefLedgers(b); len(sums) > 0 {
+			res["ledgers"] = sums
+		}
+		sendJSON(w, 200, res)
+	})
+
+	// Every file of a brief in one archive.
+	mux.scoped("GET /api/briefs/{id}/files.zip", "briefs:read", func(w http.ResponseWriter, r *http.Request) {
+		b, err := readBrief(r.PathValue("id"))
+		if err != nil {
+			sendErr(w, err)
+			return
+		}
+		serveZip(w, b.Title, b.Attachments)
 	})
 
 	mux.scoped("PATCH /api/briefs/{id}", "briefs:write", func(w http.ResponseWriter, r *http.Request) {
@@ -1387,6 +1518,68 @@ func serveAttachment(w http.ResponseWriter, r *http.Request, m AttachmentMeta) {
 		}
 		http.ServeContent(w, r, "", m.Created, f)
 	}
+}
+
+// zipName is the name an archive of a brief's files is saved under.
+func zipName(title string) string {
+	name := strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return ' '
+		}
+		return r
+	}, title)
+	name = strings.Join(strings.Fields(name), " ")
+	if r := []rune(name); len(r) > 80 {
+		name = strings.TrimSpace(string(r[:80]))
+	}
+	if name == "" {
+		name = "files"
+	}
+	return name + ".zip"
+}
+
+// writeZip puts files into one archive under their own names; a second file
+// of the same name gets a number. They are stored, not compressed: what gets
+// attached (PDFs, pictures, clips) is compressed already.
+func writeZip(w io.Writer, files []AttachmentRef) error {
+	z := zip.NewWriter(w)
+	used := map[string]bool{}
+	for _, a := range files {
+		m, ok := attachmentMeta(a.ID)
+		if !ok {
+			continue
+		}
+		f, err := os.Open(attachData(m.ID))
+		if err != nil {
+			continue
+		}
+		name := cleanFileName(m.Name)
+		ext := filepath.Ext(name)
+		for i := 2; used[strings.ToLower(name)]; i++ {
+			name = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(cleanFileName(m.Name), ext), i, ext)
+		}
+		used[strings.ToLower(name)] = true
+		part, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: m.Created})
+		if err == nil {
+			_, err = io.Copy(part, f)
+		}
+		f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return z.Close()
+}
+
+func serveZip(w http.ResponseWriter, title string, files []AttachmentRef) {
+	if len(files) == 0 {
+		sendErr(w, &CLIError{Msg: "there are no files to download.", Code: exitFailure, HTTP: http.StatusNotFound})
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": zipName(title)}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = writeZip(w, files)
 }
 
 // ---- throwing away, and room for files ----
@@ -1634,6 +1827,9 @@ func briefLines(list []BriefSummary) string {
 		if s.Standing {
 			extra += "  kept"
 		}
+		if s.Waiting != nil {
+			extra += "  " + briefWaitText(*s.Waiting)
+		}
 		if s.Area != "" {
 			extra += "  " + s.Area
 		}
@@ -1643,6 +1839,18 @@ func briefLines(list []BriefSummary) string {
 		b.WriteString("No briefs here. `daybook brief add --help` says how one is filed.\n")
 	}
 	return b.String()
+}
+
+// waitingText says what a brief waits on, in a line.
+func briefWaitText(w Waiting) string {
+	s := fmt.Sprintf("waiting on %s since %s (day %d)", w.On, w.Since, w.Days+1)
+	if w.FollowedUp != "" {
+		s += ", asked again " + w.FollowedUp
+	}
+	if w.Due {
+		s += ", time to ask again"
+	}
+	return s
 }
 
 // hubUpload sends a file from this machine to the hub it joined.
@@ -1691,7 +1899,8 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		if err := call("GET", one, nil); err != nil {
 			return nil, "", true, err
 		}
-		return map[string]any{"brief": out.Brief}, briefText(out.Brief) + "\n" + out.Brief.URL, true, nil
+		res, text := briefShown(out.Brief)
+		return res, text, true, nil
 	case "check":
 		if err := call("POST", one+"/check", map[string]any{"item": c.Arg(1), "done": !c.Has("undo")}); err != nil {
 			return nil, "", true, err
@@ -1713,6 +1922,21 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		}
 		res, text := briefTagsSaid(out.Brief, len(c.Args) > 1 || c.Has("clear"))
 		return res, text, true, nil
+	case "wait":
+		if err := call("PATCH", one, map[string]any{"waiting": waitArgs(c)}); err != nil {
+			return nil, "", true, err
+		}
+		return map[string]any{"ok": true, "brief": out.Brief}, waitSaid(out.Brief), true, nil
+	case "zip":
+		if err := call("GET", one, nil); err != nil {
+			return nil, "", true, err
+		}
+		path := zipPath(c, out.Brief)
+		n, err := hubDownload(cfg, one+"/files.zip", path)
+		if err != nil {
+			return nil, "", true, err
+		}
+		return map[string]any{"ok": true, "path": path, "bytes": n, "files": len(out.Brief.Attachments)}, fmt.Sprintf("Saved %d file(s) to %s.", len(out.Brief.Attachments), path), true, nil
 	case "attach":
 		ref, err := hubUpload(cfg, one+"/attachments", c.Arg(1))
 		if err != nil {
@@ -1721,6 +1945,67 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		return map[string]any{"ok": true, "attachment": ref}, "Attached " + ref.Name + ".", true, nil
 	}
 	return nil, "", true, fail("open the hub's page: "+cfg.HubURL, "a brief is thrown away and brought back on the hub, by the user.")
+}
+
+// waitArgs is what `brief wait` was asked for, as the waiting of a change.
+func waitArgs(c *Ctx) Waiting {
+	if c.Has("clear") {
+		return Waiting{}
+	}
+	w := Waiting{On: strings.Join(c.Args[1:], " "), Since: c.Str("since")}
+	fmt.Sscan(c.Str("days"), &w.FollowUp)
+	if c.Has("asked") {
+		w.FollowedUp = time.Now().Format(dateFmt)
+	}
+	return w
+}
+
+func waitSaid(b Brief) string {
+	if b.Waiting == nil {
+		return b.Title + " waits on nobody."
+	}
+	return b.Title + ": " + briefWaitText(*b.Waiting) + fmt.Sprintf("; asks again after %d days.", b.Waiting.FollowUp)
+}
+
+// zipPath is where `brief zip` saves: --out, or the brief's title here.
+func zipPath(c *Ctx, b Brief) string {
+	if out := c.Str("out"); out != "" {
+		return expandPath(out)
+	}
+	return zipName(b.Title)
+}
+
+// hubDownload saves what a route of the hub sends to a file here.
+func hubDownload(cfg Config, route, path string) (int64, error) {
+	req, err := http.NewRequest("GET", strings.TrimRight(cfg.HubURL, "/")+route, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+cfg.HubToken)
+	res, err := hubDo(req, 10*time.Minute)
+	if err != nil {
+		return 0, fail("check the address with `daybook config get hub_url`, and that the hub is up", "the hub cannot be reached: %v", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		var e struct {
+			Error string `json:"error"`
+		}
+		raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		if json.Unmarshal(raw, &e) != nil || e.Error == "" {
+			e.Error = res.Status
+		}
+		return 0, fail("", "the hub said: %s", e.Error)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return 0, fail("", "cannot write %s: %v", path, err)
+	}
+	n, err := io.Copy(f, res.Body)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return n, err
 }
 
 // briefTagArgs is what `brief tag` was given after the id: none with --clear.
@@ -1768,6 +2053,9 @@ func briefText(b Brief) string {
 	if b.SourceAgent != "" {
 		meta = append(meta, "from "+b.SourceAgent)
 	}
+	if b.Waiting != nil {
+		meta = append(meta, briefWaitText(*b.Waiting))
+	}
 	if len(meta) > 0 {
 		s.WriteString(strings.Join(meta, " · ") + "\n")
 	}
@@ -1796,6 +2084,18 @@ func briefText(b Brief) string {
 	return s.String()
 }
 
+// briefShown is a brief as `daybook brief show` gives it: the brief, what its ledgers add up to, and the text of both.
+// The sums are worked out here from the text, so a joined computer and the hub print the same.
+func briefShown(b Brief) (map[string]any, string) {
+	res := map[string]any{"brief": b}
+	text := briefText(b)
+	if sums := briefLedgers(b); len(sums) > 0 {
+		res["ledgers"] = sums
+		text += "\n" + ledgerLines(sums)
+	}
+	return res, text + "\n" + b.URL
+}
+
 const briefJSONHelp = `The JSON is the same object the MCP tool create_brief and POST /api/briefs take:
 
 {
@@ -1813,7 +2113,11 @@ const briefJSONHelp = `The JSON is the same object the MCP tool create_brief and
 
 Only title is required, with at least one of sections, checklist and attachments. A section with display_mode show_to_staff is offered full screen in large type, to hold up to another person. deadline is a date (the end of that day) or an RFC 3339 time.
 
-A section's body is free Markdown: sub-headings (## and ###), lists, tables, quotes, links. Its heading may be left out, so a piece that reads straight through can be one section. A line of its own, ![caption](att_…), places a picture, a video or a recording there (` + "`daybook brief attach`" + ` prints the id); several such lines in a row are laid out side by side. "cover": "att_…" shows one picture large at the top.`
+A section's body is free Markdown: sub-headings (## and ###), lists, tables, quotes, links. Its heading may be left out, so a piece that reads straight through can be one section. A line of its own, ![caption](att_…), places a picture, a video or a recording there (` + "`daybook brief attach`" + ` prints the id); several such lines in a row are laid out side by side. "cover": "att_…" shows one picture large at the top.
+
+What the page does with the text: anything in ` + "`backticks`" + ` is copied at a tap (order numbers, addresses, phone numbers). A block that opens with a line ` + "```qr" + ` and closes with a line ` + "```" + ` is drawn as a QR code of the text between them (up to about 600 bytes). A block that opens with ` + "```ledger" + ` holds amounts, one line each as "label | amount | note", with [x] in front of a settled line, [ ] in front of an open one and [-] in front of one not counted: the page adds them up and ` + "`daybook brief show`" + ` prints the totals, so do not write totals yourself.
+
+"waiting": {"on": "the shop, for the refund", "follow_up_days": 5} says the next move is somebody else's; ` + "`daybook brief wait`" + ` does the same from the command line.`
 
 func briefCommands() []*Cmd {
 	idArg := Arg{Name: "id", Summary: "The brief's id (brief_…), as `brief list` prints it."}
@@ -1861,8 +2165,8 @@ func briefCommands() []*Cmd {
 				if err != nil {
 					return nil, "", err
 				}
-				b = b.linked(baseURL(loadConfig()))
-				return map[string]any{"brief": b}, briefText(b) + "\n" + b.URL, nil
+				res, text := briefShown(b.linked(baseURL(loadConfig())))
+				return res, text, nil
 			},
 		},
 		{
@@ -1925,6 +2229,66 @@ func briefCommands() []*Cmd {
 					return nil, "", err
 				}
 				return map[string]any{"ok": true, "brief": b.linked(baseURL(loadConfig()))}, b.Title + " is now " + b.Status + ".", nil
+			},
+		},
+		{
+			Path:    []string{"brief", "wait"},
+			Summary: "Say that a brief is held up by somebody else, that you asked again, or that it no longer is.",
+			Discussion: "A brief that waits says on whom and for how long, in every list. After --days without a word it is time to ask again: it then comes first on the home page, pinned or not. " +
+				"--asked notes that you did, and the days count from today again; how long the wait has been in all is kept. Finishing or archiving the brief ends the wait.",
+			Args: []Arg{idArg, {Name: "who", Summary: "Who or what it waits on, in a few words. Left out, the wait it has goes on.", Optional: true, Rest: true}},
+			Opts: []Opt{
+				{Name: "since", Value: "date", Summary: "The day the wait began. Default today."},
+				{Name: "days", Value: "n", Summary: "Ask again after this many days without a word. Default 7."},
+				{Name: "asked", Summary: "You asked again today."},
+				{Name: "clear", Summary: "It waits on nobody any more."},
+			},
+			Examples: []string{`daybook brief wait brief_1a2b3c "the shop, for the refund" --days 5`, "daybook brief wait brief_1a2b3c --asked", "daybook brief wait brief_1a2b3c --clear"},
+			Run: func(c *Ctx) (any, string, error) {
+				if !c.Has("clear") && len(c.Args) < 2 && !c.Has("asked") && c.Str("since") == "" && c.Str("days") == "" {
+					return nil, "", usageErr(`daybook brief wait <id> "the shop, for the refund"`, "say who it waits on, or --asked, or --clear.")
+				}
+				if res, text, handled, err := briefOnHub("wait", c); handled {
+					return res, text, err
+				}
+				w := waitArgs(c)
+				b, err := updateBrief(c.Arg(0), BriefInput{Waiting: &w}, cliAuthor())
+				if err != nil {
+					return nil, "", err
+				}
+				return map[string]any{"ok": true, "brief": b.linked(baseURL(loadConfig()))}, waitSaid(b), nil
+			},
+		},
+		{
+			Path:     []string{"brief", "zip"},
+			Summary:  "Save every file of a brief as one archive.",
+			Args:     []Arg{idArg},
+			Opts:     []Opt{{Name: "out", Value: "path", Summary: "Where to save it. Default: the brief's title with .zip, in the current folder."}},
+			Examples: []string{"daybook brief zip brief_1a2b3c --out ~/Desktop/receipts.zip"},
+			Run: func(c *Ctx) (any, string, error) {
+				if res, text, handled, err := briefOnHub("zip", c); handled {
+					return res, text, err
+				}
+				b, err := readBrief(c.Arg(0))
+				if err != nil {
+					return nil, "", err
+				}
+				if len(b.Attachments) == 0 {
+					return nil, "", fail("", "the brief has no files.")
+				}
+				path := zipPath(c, b)
+				f, err := os.Create(path)
+				if err != nil {
+					return nil, "", fail("", "cannot write %s: %v", path, err)
+				}
+				err = writeZip(f, b.Attachments)
+				if cerr := f.Close(); err == nil {
+					err = cerr
+				}
+				if err != nil {
+					return nil, "", err
+				}
+				return map[string]any{"ok": true, "path": path, "files": len(b.Attachments)}, fmt.Sprintf("Saved %d file(s) to %s.", len(b.Attachments), path), nil
 			},
 		},
 		{

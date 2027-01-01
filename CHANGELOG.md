@@ -109,6 +109,11 @@ the release notes and does not publish a version without one.
 - 修复：接进来的 AI 会以为只能写今天和昨天的日记（日报和笔记也一样）。其实任何一天都能写，是工具说明里“YYYY-MM-DD, today or yesterday”这句被读成了限制。现在说明里写清楚：哪一天都可以，today 和 yesterday 只是两个可以直接用的词。
 - 修复：AI 有时把项目标题写成“个人主页（my-site）”这样带说明的样子，这个标题就不再链接到项目页，旁边的投入时间不显示，项目页里也少了这一天。现在名字旁边带括号说明的标题照样认得出是哪个项目，同时要求 AI 只写项目名。
 - 修复：有的日报在“未完成事项”上面多出一行 `<!-- open-items -->` 标题。那是 Daybook 用来找到这一节的隐藏标记，AI 偶尔把它写成了标题。现在保存前会改回来，已经存下的日报显示时也不再露出它。
+- 资料里用反引号括起来的内容（订单号、地址、电话、Wi-Fi 密码）点一下就复制，手机上不用再长按选字；分享出去的页面也一样。
+- 资料里可以放二维码：写一个 ```qr 块，里面的文字就画成二维码，点一下放大；放在“展示”的那一节里，全屏给对方扫。新建分享链接时也会给出这个链接的二维码，对方扫一下就能打开。二维码在页面上直接画出来，内容不会发到任何地方。条码不生成：店家的条码必须是他们发的那一个，把它的图片放进资料即可。
+- 资料里可以放金额表：写一个 ```ledger 块，每行“名目 | 金额 | 备注”，页面自动合计，不用再手算。行首写 `[x]` 表示已结、`[ ]` 表示未结、`[-]` 表示列出来但不计入，表格下面分别给出合计、已结和未结。AI 读资料时拿到的是算好的合计，不用自己加。
+- 资料可以标记“等回复”：这件事卡在别人那里时，记下在等谁，列表里会显示等到第几天；超过设定的天数（默认 7 天）没消息，它会排到首页最前面提醒你跟进。点“跟进过了”天数重新数，点“有回复了”结束。命令行是 `daybook brief wait`，AI 用 `update_brief` 的 `waiting`。提醒只出现在首页，不会推送到手机。
+- 附件多于一个的资料有“全部下载”，一次打包成一个 zip；分享页上也有。命令行是 `daybook brief zip <id>`。
 
 ### English
 - New: briefs. Have an AI file what you will need away from the keyboard (a shopping list, installation steps, return labels) as a brief in Daybook. Open it on your phone, tick its items, download or print its files; Show puts the part meant for a shop assistant on the whole screen in large type. Mark it done or archive it and it is filed under that day, where search still finds it. Briefs appear on the home page and in the sidebar once there is one.
@@ -212,6 +217,11 @@ the release notes and does not publish a version without one.
 - Fixed: a connected AI took it that only today's and yesterday's journal could be written (the same for reports and notes). Any day can: the tools described a date as "YYYY-MM-DD, today or yesterday", which read as a limit. They now say that any day will do and that today and yesterday are two words that are understood.
 - Fixed: the model sometimes wrote a project's heading with an explanation, as in "Personal site (my-site)". That heading then did not link to the project's page, showed no time beside it, and the project's page missed the day. A heading with words in brackets beside the name is now read as that project, and the model is told to write the name alone.
 - Fixed: some reports showed a heading `<!-- open-items -->` above the open items. It is the hidden mark Daybook finds that section by, and the model sometimes wrote it as a heading. It is now put right before a report is saved, and reports saved with it no longer show it.
+- Anything in backticks in a brief (an order number, an address, a phone number, a Wi-Fi password) is copied with one click or tap, on a shared page too: no more selecting text with a thumb.
+- A brief can hold a QR code: the text inside a ```qr block is drawn as one, and a click shows it large; in a section that is held up, it is on the full-screen page for the other person to scan. A new share link comes with its QR code, so the person beside you scans it and has the page. The code is drawn on the page itself and its text is sent nowhere. Barcodes are not drawn: a shop's barcode has to be the one it issued, so attach its picture.
+- A brief can hold a ledger: in a ```ledger block, each line is "label | amount | note" and the page adds them up. Begin a line with `[x]` for settled, `[ ]` for still open and `[-]` for shown but not counted, and the total, what is settled and what is open are given under the table. An AI that reads the brief gets the sums worked out and does not add.
+- A brief can say it is waiting: when it is held up by someone else, write down whom, and every list shows which day of waiting it is. After the days you set (7 unless you say) without a word it comes first on the home page, to ask again. "I asked again" starts the count anew and "Got an answer" ends it. On the command line `daybook brief wait`; for an AI, `waiting` of `update_brief`. The reminder is on the home page only; nothing is pushed to a phone.
+- A brief with more than one file has "Download all", one zip of them; a shared page has it too. On the command line: `daybook brief zip <id>`.
 
 ## 0.1.25 — 2026-12-24
 
