@@ -736,9 +736,10 @@ days are listed. It is the first line of the report, after the date:
 ## The journal
 
 A private diary beside the work reports. On the page a day is one page that
-holds both: with a journal and a report they stand side by side (the journal
-on the left), one above the other where the window is narrow; with one of
-them, that one has the page and the other is a small way in underneath. The
+holds both: with an entry and a report, the entry is the page and the report
+a card beside it, or under it where the window is narrow; while the journal
+has only material, the report is the page and the journal the card. With one
+of them, that one has the page and the other is a small way in underneath. The
 sidebar's list of days can be held to the days that have a journal, or to
 those that have a report. Each side has its own Share: a link to the journal
 never carries the report, nor the other way round.

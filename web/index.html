@@ -211,6 +211,11 @@
   header.day { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   header.day h1 { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
   header.day .meta { color: var(--dim); font-size: 13px; }
+  /* More than a word or two about the page (its state, days, who wrote it)
+     goes on a line of its own under the title; what can be done stays beside it. */
+  header.day.under { row-gap: 5px; }
+  header.day.under .meta { flex: 0 0 100%; order: 2; }
+  header.day.under .proj-paths { order: 3; }
   header.day .meta .behind { color: var(--accent); }
   header.day .meta a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
   header.day .meta a:hover { color: var(--accent); text-decoration-color: var(--accent); }
@@ -304,8 +309,8 @@
   @media (max-width: 900px) {
     html, body { height: 100dvh; }
     body { grid-template-columns: 1fr; }
-    aside { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 0 40px rgba(0,0,0,.3); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-    body.drawer aside { transform: none; }
+    aside { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .22s ease; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    body.drawer aside { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.3); }
     body.drawer #scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0,0,0,.35); }
     #topbar { padding-left: 10px; padding-right: 10px; border-bottom-color: var(--line); }
     #menu-btn { display: block; }
@@ -609,7 +614,7 @@
   .jthumbs { display: flex; gap: 6px; margin-top: 8px; }
   .jthumbs img, .jthumbs span { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
   .jthumbs span { display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); }
-  .md.jentry h1 { display: block; font-size: 20px; line-height: 1.35; margin: 4px 0 14px; }
+  .md.jentry h1 { display: block; font-size: 27px; line-height: 1.35; margin: 2px 0 6px; }
   /* An entry is read, not scanned: paragraphs stand well apart. */
   .md.jentry p { line-height: 1.8; margin: 2em 0; }
   .jfig { margin: 16px 0; }
@@ -639,18 +644,30 @@
   .jgal img, .jgal video { width: 100%; aspect-ratio: 1; object-fit: cover; }
   .jused { margin: 18px 0; font-size: 14px; }
   .jused summary { color: var(--dim); cursor: pointer; font-size: 13px; }
-  /* A day's page: the journal and the work report, each under its name.
-     Side by side where both are written and the window has the room. */
+  /* A day's page: what was written that day is its headline, the date a line
+     over it. One side is the page; the other, where both are written, is a
+     card beside it, in smaller type, or under it where there is no room. */
+  header.day.dated { margin-bottom: 2px; }
+  header.day.dated h1 { font-size: 15px; font-weight: 650; }
   .side { min-width: 0; }
   .side + .side { margin-top: 48px; }
-  .side-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
-  .side-head h2 { margin: 0; font-size: 13px; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
-  .side-head .meta { color: var(--dim); font-size: 12px; }
-  .side-head .meta .behind { color: var(--accent); }
-  .side-head .hist-link { margin-left: auto; }
+  .side-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 30px; margin: 18px 0 6px; }
+  .side-head h2 { margin: 0; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .side-acts { margin: 0 -9px 0 auto; display: flex; align-items: center; gap: 2px; }
+  .side-acts .btn { border-color: transparent; background: none; color: var(--dim); font-size: 13px; padding: 4px 9px; }
+  .side-acts .btn:hover, .side-acts details[open] > .btn { background: var(--line); color: var(--text); }
+  details.more { position: relative; }
+  details.more > summary { list-style: none; cursor: pointer; line-height: inherit; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  .more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 132px; padding: 5px; display: grid; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.14); }
+  .more-menu button { border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+  .more-menu button:hover { background: var(--line); }
+  .byline { margin: 0 0 18px; color: var(--dim); font-size: 13px; }
+  .byline .behind { color: var(--accent); }
+  .md.jentry p.byline { margin: 0 0 -8px; line-height: 1.65; }
   .side > .bar { margin: 0 0 18px; }
   .side > .bar .btn { font-size: 13px; padding: 5px 11px; }
-  .side .day-title { font-size: 20px; line-height: 1.35; margin: 4px 0 10px; }
+  .side .day-title, body.shared .day-title { font-size: 27px; line-height: 1.35; font-weight: 700; margin: 2px 0 6px; }
   .side .effort-line { margin: 0 0 16px; }
   .side .addrow { margin-top: 30px; }
   .side.start > .help { margin: 0 0 12px; }
@@ -711,23 +728,29 @@
   details.mat summary { cursor: pointer; color: var(--dim); font-size: 13px; }
   details.mat summary .chip { margin-left: 6px; }
   details.mat pre.material { margin-top: 12px; }
-  .wrap.duo { max-width: 1640px; }
-  .day-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .day-cols > .side:first-child { padding-right: 44px; }
-  .day-cols > .side + .side { margin-top: 0; padding-left: 44px; border-left: 1px solid var(--line); }
+  .wrap.duo { max-width: 1440px; }
+  .day-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 31%, 430px); column-gap: 52px; align-items: start; }
+  .day-aside { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 17px 20px 22px; font-size: 14px; min-width: 0; }
+  .day-aside .side-head { margin: 0 0 4px; }
+  .day-aside .day-title { font-size: 18px; margin: 2px 0 4px; }
+  .day-aside .byline { font-size: 12px; margin-bottom: 12px; }
+  .day-aside .md h2 { font-size: 14.5px; margin: 22px 0 6px; }
+  .day-aside .md h3 { font-size: 14px; margin: 14px 0 3px; }
+  .day-aside .md ul, .day-aside .md ol { padding-left: 18px; }
+  .day-aside .md { overflow-wrap: anywhere; }
+  .day-aside .md table { display: block; overflow-x: auto; }
+  .day-aside .chip { background: var(--bg); }
   /* One above the other where two columns would be cramped: sooner with the
      sidebar taking its share of the window than with it put away. */
   @media (max-width: 1239px) {
     html:not(.nosb) .wrap.duo { max-width: 960px; }
     html:not(.nosb) .day-cols { display: block; }
-    html:not(.nosb) .day-cols > .side:first-child { padding-right: 0; }
-    html:not(.nosb) .day-cols > .side + .side { margin-top: 48px; padding-left: 0; border-left: 0; }
+    html:not(.nosb) .day-aside { margin-top: 44px; }
   }
   @media (max-width: 1059px) {
     .wrap.duo { max-width: 960px; }
     .day-cols { display: block; }
-    .day-cols > .side:first-child { padding-right: 0; }
-    .day-cols > .side + .side { margin-top: 48px; padding-left: 0; border-left: 0; }
+    .day-aside { margin-top: 44px; }
   }
   .help a[data-jday], .jsample a { color: var(--accent); text-decoration: none; }
   label.check { display: flex; gap: 8px; align-items: baseline; font-size: 14px; margin: 10px 0; }
@@ -1209,7 +1232,7 @@ const EN = {
   '它的命令行可以操作': 'Its command line may use', '已更改，{0} 下一次连上就按这个来': 'Changed; it holds for {0} from its next request',
   '现在采集': 'Collect now', '设备的名字，比如 devbox': 'A name for the device, e.g. devbox', '添加设备': 'Add device', '交给设备的操作': 'Jobs handed to devices',
   '文风参考：贴几篇你以前写的日记，AI 会照着你的语气、长短和格式写，不会搬里面的内容。最多 {0} 篇。': 'Examples of your voice: paste a few entries you wrote before, and the AI matches their tone, length and form without taking their content. Up to {0}.',
-  '话题': 'Topics', '收起侧边栏': 'Hide sidebar', '回到顶部': 'Back to the top', '显示侧边栏': 'Show sidebar', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
+  '话题': 'Topics', '收起侧边栏': 'Hide sidebar', '回到顶部': 'Back to the top', '更多': 'More', '显示侧边栏': 'Show sidebar', '目录': 'Contents', '这些天': 'These days', '是哪几天的事（可不填）': 'The days it is about (optional)', '第一天': 'First day', '最后一天': 'Last day', '属于哪个项目（可不填）': 'Its project (optional)', '按天': 'By day', '按主题': 'By subject', '全部资料': 'All briefs', '没有进行中的资料。': 'No briefs in hand.', '还没有话题。': 'No topics yet.', '全部话题': 'All topics', '{0} 个': '{0}', '还没有话题。写日记时在正文下面“# 添加话题”，或者给一份资料加标签，它们就会列在这里。': 'No topics yet. Add one under an entry\'s text (“# Add a topic”), or give a brief a tag, and it is listed here.', '# 添加话题': '# Add a topic', '{0} 篇日记': 'Journal: {0}', '{0} 份资料': 'Briefs: {0}', '没有带这个话题的日记或资料。': 'No entry or brief carries this topic.',
   '没有符合筛选的日子。': 'No days match.', '写日记': 'Write the entry', '编辑日记': 'Edit the entry', '标题（可以不写）': 'Title (optional)', '今天发生了什么…': 'What happened today…', '加粗': 'Bold', '高亮': 'Highlight',
   '删除线': 'Strikethrough', '有序列表': 'Numbered list', '无序列表': 'Bulleted list', '引用': 'Quote', '分割线': 'Divider', '链接': 'Link', '链接地址': 'Link address',
   '直接改 Markdown 原文': 'Edit the Markdown itself', '{0} 字': '{0} words', '写一句说明（可以不写）': 'A caption, if you like', '从文中拿掉': 'Take out of the text',
@@ -1433,7 +1456,10 @@ function annotateEffort(root, e) {
   root.querySelectorAll('.md h3').forEach(h => {
     h.querySelectorAll('.eff').forEach(x => x.remove());
     const hit = headingProject(headingText(h), names);
-    const p = hit && e.projects.find(p => p.kind === 'work' && !used.has(p) && p.project === hit.name && (p.host || '').toLowerCase() === hit.host.toLowerCase());
+    // A report names the machine only where it has to. A heading without one
+    // is the project's only machine, when it has a single one that day.
+    const same = hit ? e.projects.filter(p => p.kind === 'work' && !used.has(p) && p.project === hit.name) : [];
+    const p = same.find(p => (p.host || '').toLowerCase() === hit.host.toLowerCase()) || (hit && !hit.host && same.length === 1 ? same[0] : null);
     if (!p) return;
     used.add(p);
     const tag = document.createElement('span');
@@ -1443,10 +1469,12 @@ function annotateEffort(root, e) {
     h.append(tag);
   });
   const rest = e.projects.filter(p => !used.has(p));
+  // One machine did it all: its name on every item says nothing.
+  const hosts = new Set(e.projects.filter(p => p.kind === 'work').map(p => p.host || '')), label = p => p.kind === 'work' && hosts.size === 1 ? projLabel(p.project) : effortName(p);
   const line = document.createElement('div');
   line.className = 'effort-line';
   line.innerHTML = `<span title="${esc(L('按对话和提交的时间估算，会议按日历时长'))}">${L('投入约 {0}', fmtMin(e.minutes))}</span>` +
-    rest.map(p => `<span title="${esc(effortDetail(p))}">${esc(effortName(p))} ${fmtMin(p.minutes)}</span>`).join('') +
+    rest.map(p => `<span title="${esc(effortDetail(p))}">${esc(label(p))} ${fmtMin(p.minutes)}</span>`).join('') +
     (e.untimed ? `<span class="untimed" title="${esc(L('补充时写上时长（比如"评审会 1h""调研 40 分钟"）就会算进来。'))}">${L('{0} 条补充未计时', e.untimed)}</span>` : '');
   const anchor = root.querySelector('.effort-at');
   if (anchor) anchor.after(line);
@@ -2324,7 +2352,7 @@ function renderBrief() {
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
-    <header class="day btitle"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
+    <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
     ${body.cover}<div class="bar">${bar}</div>${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
   briefContents();
@@ -2670,15 +2698,15 @@ async function sharedBoot(secret) {
     if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
     if (b.deadline) meta.push(esc(L('截止 {0}', shortDate(b.deadline))));
     const parts = briefBody(b, file, false);
-    head = `<header class="day btitle"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
+    head = `<header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
     body = `${(b.checklist || []).length ? `<h2 class="sec">${L('清单')}</h2><div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" disabled aria-pressed="${c.done}">
         <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : ''}
       ${parts.files}${parts.sections}`;
   } else if (d.kind === 'journal') {
-    head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
+    head = `<header class="day dated"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>`;
     body = jentryHTML(d.day);
   } else {
-    head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${d.day_title ? `<div class="day-title"><span>${esc(d.day_title)}</span></div>` : ''}`;
+    head = `<header class="day${d.day_title ? ' dated' : ''}"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${d.day_title ? `<div class="day-title"><span>${esc(d.day_title)}</span></div>` : ''}`;
     body = `<div class="md">${markdown(d.text_md)}</div>`;
   }
   const foot = `<p class="shared-foot">${d.expires_at ? L('这是一个分享链接，{0} 之前有效。', stamp(d.expires_at)) : L('这是一个分享链接。')} · Daybook</p>`;
@@ -2746,13 +2774,15 @@ const jsmall = files => (files || []).length ? `<span class="jn-photos">${files.
 // An entry is Markdown in which a line of its own, ![caption](att_…), places
 // one of the day's files. What it was written from and does not place is
 // shown after it; what is still waiting is shown with the material.
-function jentryHTML(day) {
+// byline: who wrote it and when, put under the entry's title on the day's page.
+function jentryHTML(day, byline) {
   const files = new Map();
   for (const m of day.material) for (const f of m.files || []) files.set(f.id, f);
   const placed = new Set(), text = placedMarkdown(day.entry.text_md, files, jsrc, placed);
   const rest = [];
   for (const m of day.material) if (!m.pending) for (const f of m.files || []) if (!placed.has(f.id)) { placed.add(f.id); rest.push(f); }
-  return `<div class="md jentry">${text}</div>${rest.length ? `<div class="jgal">${rest.map(f => jmedia(f)).join('')}</div>` : ''}`;
+  const said = byline ? text.replace(/^(\s*<h1[^>]*>[\s\S]*?<\/h1>)?/, h => h + byline) : text;
+  return `<div class="md jentry">${said}</div>${rest.length ? `<div class="jgal">${rest.map(f => jmedia(f)).join('')}</div>` : ''}`;
 }
 
 function jcomposer(date) {
@@ -3399,6 +3429,10 @@ $('#view').addEventListener('drop', e => {
 });
 
 const jwho = by => by === 'you' ? L('你') : by === 'ai' ? 'AI' : by === 'cli' ? L('命令行') : String(by || '').replace(/^agent:/, '');
+// What is done to a page now and then, behind one button.
+const moreMenu = items => `<details class="more"><summary class="btn" title="${L('更多')}" aria-label="${L('更多')}">⋯</summary><div class="more-menu">${items}</div></details>`;
+document.addEventListener('click', e => document.querySelectorAll('details.more[open]').forEach(d => { if (!e.target.closest('summary') || !d.contains(e.target)) d.open = false; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.more[open]').forEach(d => { d.open = false; }); });
 // The journal's side of a day's page. With an entry or material it is a
 // column of its own; with nothing yet it is a small place to start one.
 function journalSide(r) {
@@ -3406,19 +3440,19 @@ function journalSide(r) {
   const pending = d.material.filter(m => m.pending), used = d.material.filter(m => !m.pending);
   const piece = m => `<div class="jn rm"><time>${hm(m.t)}</time><div>${m.text ? esc(m.text).replace(/\n/g, '<br>') : ''}${m.by && m.by !== 'you' ? ` <span class="wd">${esc(jwho(m.by))}</span>` : ''}${jsmall(m.files)}</div>
     <button class="x" data-act="j-rm-mat" data-id="${esc(m.id)}" ${m.pending ? '' : 'data-used="1"'} title="${L('删除')}">×</button></div>`;
-  const head = `<div class="side-head"><h2>${L('日记')}</h2><span class="meta">${e.exists ? L('{0} 写于 {1}', esc(jwho(e.updated_by)), stamp(e.updated_at)) : ''}${e.sample ? ' · ' + L('文风参考') : ''}</span>
-      ${e.exists ? `<button class="hist-link" data-act="history" data-doc="journal:${d.date}">${L('修改记录')}</button>` : ''}</div>`;
+  const head = acts => `<div class="side-head"><h2>${L('日记')}</h2>${acts || ''}</div>`;
   if (state.jedit && state.jed) return jedHTML(r);
-  if (!e.exists && !d.material.length) return `<section class="side start" id="side-journal">${head}
+  if (!e.exists && !d.material.length) return `<section class="side start" id="side-journal">${head()}
     <p class="help">${L('这一天还没有日记。先在下面记点什么。')} <button class="hist-link" data-act="j-edit">${L('自己写')}</button></p>
     ${jcomposer(d.date)}</section>`;
   const toWrite = d.material.length && (!e.exists || d.pending);
-  return `<section class="side" id="side-journal">${head}
-    <div class="bar">${toWrite ? `<button class="btn primary" data-act="${r.writer ? 'j-draft' : 'no-ai'}" data-for="journal">${e.exists ? L('把新素材整理进去') : L('让 AI 整理成日记')}</button>` : ''}
-      <button class="btn" data-act="j-edit">${e.exists ? L('编辑') : L('自己写')}</button>
-      ${r.writer && e.exists && d.material.length ? `<button class="btn" data-act="j-redraft">${L('重写')}</button>` : ''}
-      ${e.exists ? `${shareBtn('journal', d.date, e.title || d.date)}<button class="btn" data-act="j-rm">${L('删除')}</button>` : ''}</div>
-    ${e.exists ? jentryHTML(d) + tagChips(e.tags) : `<p class="help">${L('素材有了，还没有整理成日记。')}</p>`}
+  const byline = e.exists ? `<p class="byline">${L('{0} 写于 {1}', esc(jwho(e.updated_by)), stamp(e.updated_at))}${e.sample ? ' · ' + L('文风参考') : ''}</p>` : '';
+  const acts = !e.exists ? '' : `<div class="side-acts"><button class="btn" data-act="j-edit">${L('编辑')}</button>${shareBtn('journal', d.date, e.title || d.date)}${
+    moreMenu(`${r.writer && d.material.length ? `<button data-act="j-redraft">${L('重写')}</button>` : ''}<button data-act="history" data-doc="journal:${d.date}">${L('修改记录')}</button><button data-act="j-rm">${L('删除')}</button>`)}</div>`;
+  const bar = `${toWrite ? `<button class="btn primary" data-act="${r.writer ? 'j-draft' : 'no-ai'}" data-for="journal">${e.exists ? L('把新素材整理进去') : L('让 AI 整理成日记')}</button>` : ''}${e.exists ? '' : `<button class="btn" data-act="j-edit">${L('自己写')}</button>`}`;
+  return `<section class="side" id="side-journal">${head(acts)}
+    ${bar ? `<div class="bar">${bar}</div>` : ''}
+    ${e.exists ? jentryHTML(d, byline) + tagChips(e.tags) : `<p class="help">${L('素材有了，还没有整理成日记。')}</p>`}
     ${pending.length ? `<h2 class="sec">${e.exists ? L('还没整理进去的素材（{0}）', pending.length) : L('素材（{0}）', pending.length)}</h2>${pending.map(piece).join('')}` : ''}
     ${used.length ? `<details class="jused"><summary>${L('已经写进日记的素材（{0}）', used.length)}</summary>${used.map(piece).join('')}</details>` : ''}
     <h2 class="sec">${L('再记一点')}</h2>${jcomposer(d.date)}</section>`;
@@ -3465,7 +3499,7 @@ async function journalAct(t) {
     case 'j-redraft': {
       const rewrite = t.dataset.act === 'j-redraft';
       if (rewrite && !confirm(L('从全部素材重新写一遍？现在的文字会留在修改记录里。'))) return;
-      document.querySelectorAll('#view .bar .btn').forEach(b => b.disabled = true);
+      document.querySelectorAll('#side-journal .bar .btn, #side-journal .side-acts button').forEach(b => b.disabled = true);
       toast(L('正在整理，可能需要一分钟…'));
       return took(() => api('POST', `/api/journal/${date}/draft`, { rewrite }), L('日记写好了，可以直接改'));
     }
@@ -3821,9 +3855,8 @@ function workSide(d) {
   // What came in after the report was written, and when it gets in by itself.
   const behind = d.exists && d.behind > 0 ? `<span class="behind" title="${esc(d.date === state.today ? L('点“更新”现在写进去；不点的话，这一天过完后会自动补上') : L('点“更新”现在写进去；不点的话，下一次运行时会自动补上'))}"> · ${L('之后又有 {0} 条新素材', d.behind)}</span>` : '';
   const meta = d.exists ? (d.edited ? L('已手动修改，后续只追加不覆盖') : L('自动生成')) + built : '';
-  const head = `<div class="side-head"><h2>${L('工作日报')}</h2><span class="meta">${meta}${behind}</span>
-      ${d.exists ? `<button class="hist-link" data-act="history" data-doc="${d.date}">${L('修改记录')}</button>` : ''}</div>`;
-  if (state.editing) return `<section class="side" id="side-work">${head}
+  const head = acts => `<div class="side-head"><h2>${L('工作日报')}</h2>${acts || ''}</div>`;
+  if (state.editing) return `<section class="side" id="side-work">${head()}
     <div class="bar"><button class="btn primary" data-act="save">${L('保存')}</button><button class="btn" data-act="cancel">${L('取消')}</button></div>
     <textarea class="editor" id="editor" spellcheck="false">${esc(d.report)}</textarea></section>`;
   const noAI = !state.writer && state.role !== 'collector' ? `<p class="help">${L('这里没有接 AI：生成的日报只是素材的提纲，不是写出来的。')} <button class="hist-link" data-act="no-ai" data-for="report">${L('怎么接 AI')}</button></p>` : '';
@@ -3834,22 +3867,24 @@ function workSide(d) {
     ${pendingNotes(d)}
     ${d.materialText ? `<details class="mat"><summary>${L('素材')}${chips}</summary><pre class="material">${esc(d.materialText)}</pre></details>` : ''}
     ${journalHTML(d)}`;
-  if (!d.exists) return `<section class="side start" id="side-work">${head}
+  if (!d.exists) return `<section class="side start" id="side-work">${head()}
     <p class="help">${d.materialText ? L('素材已采集，还没有生成日报。') : L('这一天还没有日报。')}</p>
     <div class="bar"><button class="btn primary" data-act="build">${L('采集并生成日报')}</button><button class="btn" data-act="edit">${L('手写日报')}</button></div>
     ${noAI}${tail}</section>`;
-  return `<section class="side" id="side-work">${head}
-    <div class="bar"><button class="btn" data-act="edit">${L('编辑')}</button>
-      <button class="btn${d.behind > 0 ? ' primary' : ''}" data-act="build">${L('更新')}</button><button class="btn" data-act="rebuild">${L('重新生成')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}</div>
+  const acts = `<div class="side-acts"><button class="btn" data-act="edit">${L('编辑')}</button>${state.role === 'collector' ? '' : shareBtn('report', d.date, L('{0} 的日报', d.date))}${
+    moreMenu(`${d.behind > 0 ? '' : `<button data-act="build">${L('更新')}</button>`}<button data-act="rebuild">${L('重新生成')}</button><button data-act="retitle">${d.title ? L('改标题') : L('加标题')}</button><button data-act="history" data-doc="${d.date}">${L('修改记录')}</button>`)}</div>`;
+  return `<section class="side" id="side-work">${head(acts)}
+    ${d.title ? `<div class="day-title"><span>${esc(d.title)}</span></div>` : ''}
+    <p class="byline">${meta}${behind}</p>
+    ${d.behind > 0 ? `<div class="bar"><button class="btn primary" data-act="build">${L('更新')}</button></div>` : ''}
     ${noAI}
-    <div class="day-title">${d.title ? `<span>${esc(d.title)}</span>` : ''}<button class="hist-link" data-act="retitle">${d.title ? L('改标题') : L('加标题')}</button></div>
     <div class="effort-at"></div>
     <div class="md">${markdown(d.report)}</div>
     ${tail}</section>`;
 }
-// A day is one page. Where it has both a journal and a work report they
-// stand side by side, the journal first; where it has one, that one has the
-// page, and the other is a small place to start it underneath.
+// A day is one page. Where it has both a journal and a work report, the
+// journal is the page and the report a card beside it; where it has one, that
+// one has the page, and the other is a small place to start it underneath.
 // What a day belongs to: the briefs whose dates cover it (a trip's plan, a
 // week's goals) and those finished on it. Under the date, whichever of the
 // day's two sides exist.
@@ -3864,12 +3899,18 @@ function renderDay() {
   const d = state.day, v = $('#view'), r = hasJournal() && d.date <= state.today ? state.jday : null;
   if (state.jedit) jedSync();   // what is being written is carried over a redraw
   const typed = { note: ($('#note') || {}).value || '', text: ($('#j-text') || {}).value || '' };
-  const head = `<header class="day"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${dayBriefs(d)}`;
+  const headed = !state.editing && !state.jedit && (d.exists || (r && r.day.entry.exists));
+  const head = `<header class="day${headed ? ' dated' : ''}"><h1>${d.date}</h1><span class="meta">${weekday(d.date)}</span></header>${dayBriefs(d)}`;
   const written = !!r && (r.day.entry.exists || r.day.material.length > 0);
   state.duo = false;
   if (state.editing) v.innerHTML = head + workSide(d);
   else if (state.jedit && r) v.innerHTML = head + journalSide(r);
-  else if (written && d.exists) { state.duo = true; v.innerHTML = `${head}<div class="day-cols">${journalSide(r)}${workSide(d)}</div>`; }
+  else if (written && d.exists) {
+    // One is read, the other is at hand beside it: the entry, or, while the
+    // journal has only material, the report.
+    const [main, aside] = r.day.entry.exists ? [journalSide(r), workSide(d)] : [workSide(d), journalSide(r)];
+    state.duo = true; v.innerHTML = `${head}<div class="day-cols">${main}<div class="day-aside">${aside}</div></div>`;
+  }
   else v.innerHTML = head + (written ? journalSide(r) : '') + workSide(d) + (r && !written ? journalSide(r) : '');
   v.classList.toggle('duo', state.duo);
   if (state.editing) $('#editor').focus();
@@ -4066,7 +4107,7 @@ function renderSummary() {
   } else {
     body = `<div class="empty"><p>${L('这段时间没有日报，无法生成总结。可以先在"日期"里补生成那些天的日报。')}</p></div>`;
   }
-  v.innerHTML = `<header class="day"><h1>${esc(p.name)}</h1><span class="meta">${L('{0} → {1} · 这段时间有 {2} 篇日报', p.from, p.to, s.reports)}</span>${s.exists ? `<button class="hist-link" data-act="history" data-doc="review:${esc(p.name)}">${L('修改记录')}</button>` : ''}</header>${state.summaryEdit ? '' : letterBlock(s)}${state.letterEdit ? '' : body}`;
+  v.innerHTML = `<header class="day under"><h1>${esc(p.name)}</h1><span class="meta">${L('{0} → {1} · 这段时间有 {2} 篇日报', p.from, p.to, s.reports)}</span>${s.exists ? `<button class="hist-link" data-act="history" data-doc="review:${esc(p.name)}">${L('修改记录')}</button>` : ''}</header>${state.summaryEdit ? '' : letterBlock(s)}${state.letterEdit ? '' : body}`;
   if (state.summaryEdit) $('#summary-editor').focus();
   if (state.letterEdit) $('#letter-editor').focus();
   if (state.letterAsk) $('#letter-note').focus();
@@ -4142,7 +4183,7 @@ function renderProject() {
     </div>`;
   }).join('');
   v.innerHTML = `
-    <header class="day"><h1>${esc(p.name)}</h1><span class="meta">${L('活跃 {0} 天 · {1} → {2}', p.days, p.first, p.last)} · ${L('{0} 次对话', p.prompts)} · ${L('{0} 次提交', p.commits)}</span>
+    <header class="day under"><h1>${esc(p.name)}</h1><span class="meta">${L('活跃 {0} 天 · {1} → {2}', p.days, p.first, p.last)} · ${L('{0} 次对话', p.prompts)} · ${L('{0} 次提交', p.commits)}</span>
       ${(p.paths || []).length ? `<div class="proj-paths">${p.paths.map(x => `<div><code>${esc(x.path)}</code>${x.host !== state.host ? `<span class="wd">@${esc(x.host)}</span>` : ''}${x.local ? `<button class="btn small" data-act="project-reveal" data-path="${esc(x.path)}">${L('在 Finder 中显示')}</button>` : ''}</div>`).join('')}</div>` : ''}
       <span class="proj-fix"><button class="btn" data-act="project-rename">${L('改名或合并')}</button><button class="btn" data-act="project-hide">${L('不再统计')}</button></span></header>
     ${projectHub(p.hub)}
