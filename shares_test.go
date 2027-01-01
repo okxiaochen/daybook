@@ -240,3 +240,41 @@ func TestShareLabels(t *testing.T) {
 		t.Fatalf("the audit log: %s", log)
 	}
 }
+
+// A chat app previews a link from the page's source and runs no script: the
+// title is there, and none of the text.
+func TestASharedLinksPreview(t *testing.T) {
+	s := newHub(t)
+	day := time.Now().AddDate(0, 0, -2).Format(dateFmt)
+	source := func(kind, ref string) string {
+		rec := s.page("POST", "/api/shares", map[string]any{"kind": kind, "ref": ref, "days": 1, "label": "给家里人"})
+		link, _ := decode(t, rec)["link"].(string)
+		if rec.Code != 200 || link == "" {
+			t.Fatalf("sharing %s: %d %s", kind, rec.Code, rec.Body)
+		}
+		return s.anyone(link[strings.Index(link, "/s/"):]).Body.String()
+	}
+	has := func(page string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(page, w) {
+				t.Errorf("the source lacks %s", w)
+			}
+		}
+		if strings.Contains(page, "<title>Daybook</title>") || strings.Contains(page, "给家里人") || strings.Contains(page, "走回家") {
+			t.Error("the source has the plain title, the label or the text")
+		}
+	}
+	rec := s.page("POST", "/api/briefs", map[string]any{"title": `京都 "3" 天 </title><script>x</script>`, "sections": []map[string]any{{"heading": "一", "body_md": "走回家"}}})
+	page := source(shareBrief, at(decode(t, rec), "brief", "id").(string))
+	has(page, "<title>京都 &#34;3&#34; 天 &lt;/title&gt;&lt;script&gt;x&lt;/script&gt;</title>", `property="og:title" content="京都 &#34;3&#34; 天`)
+
+	s.page("PUT", "/api/journal/"+day, map[string]any{"text_md": "# 雪天\n\n走回家。"})
+	has(source(shareJournal, day), "<title>雪天</title>", `property="og:title" content="雪天"`, `property="og:description" content="`+day+`"`)
+	s.page("PUT", "/api/journal/"+day, map[string]any{"text_md": "走回家。"})
+	page = source(shareJournal, day)
+	has(page, "<title>"+day+"</title>")
+	if strings.Contains(page, "og:description") {
+		t.Error("the day is said twice")
+	}
+}

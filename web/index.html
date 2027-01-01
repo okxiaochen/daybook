@@ -2722,7 +2722,7 @@ async function sharedBoot(secret) {
   LANG = d.ui_language === 'zh' || d.ui_language === 'en' ? d.ui_language : ((navigator.language || 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en');
   document.documentElement.lang = LANG;
   applyAppearance(d.appearance || 'auto');
-  document.title = (d.title || 'Daybook') + ' · Daybook';
+  document.title = (d.day_title || d.title || d.date || 'Daybook') + ' · Daybook';
   const file = id => `/s/${secret}/files/${encodeURIComponent(id)}`;
   // One thing was shared, so its title comes first and the day goes under it.
   // (On the user's own page the day is above: it holds the journal and the

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/subtle"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"os"
@@ -322,6 +323,39 @@ const shareGone = `<!doctype html><meta charset="utf-8"><meta name="viewport" co
 <style>:root{color-scheme:light dark}body{font:16px/1.6 -apple-system,system-ui,sans-serif;max-width:420px;margin:96px auto;padding:0 24px;text-align:center}p{opacity:.7}</style>
 <h2>这个链接已经失效</h2><p>它过期了，或者被分享的人收回了。</p><h2>This link no longer works</h2><p>It ran out, or the person who shared it took it back.</p>`
 
+// shareHead is the title a shared page carries in its source. Whatever draws
+// a preview of a link (Messages, a chat app) reads that and runs no script.
+// It says the title and the day, and nothing of the text: a preview stands
+// in a conversation whether or not anybody opens the link.
+func shareHead(s Share) string {
+	res, err := sharedContent(s)
+	if err != nil {
+		return "<title>Daybook</title>"
+	}
+	title, _ := res["day_title"].(string)
+	if title == "" {
+		title, _ = res["title"].(string)
+	}
+	day, _ := res["date"].(string)
+	if title == "" {
+		title = day
+	}
+	if title = cut(strings.TrimSpace(title), 120); title == "" {
+		title = "Daybook"
+	}
+	head := "<title>" + html.EscapeString(title) + "</title>"
+	tag := func(name, value string) {
+		head += `<meta property="` + name + `" content="` + html.EscapeString(value) + `">`
+	}
+	tag("og:title", title)
+	tag("og:type", "article")
+	tag("og:site_name", "Daybook")
+	if day != "" && day != title {
+		tag("og:description", day)
+	}
+	return head
+}
+
 func shareRoutes(mux *hubMux) {
 	// What anybody with the link reaches. Nothing here reads a cookie or a
 	// token, so being signed in changes nothing about what a link shows.
@@ -334,7 +368,8 @@ func shareRoutes(mux *hubMux) {
 		headers(w)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		secret := r.PathValue("secret")
-		if _, ok := findShare(secret); !ok {
+		s, ok := findShare(secret)
+		if !ok {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, shareGone)
 			return
@@ -346,6 +381,7 @@ func shareRoutes(mux *hubMux) {
 		page = bytes.Replace(page, []byte(`<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`), nil, 1)
 		page = bytes.Replace(page, []byte(`<link rel="icon" type="image/png" href="/favicon.png?v=2">`), []byte(`<link rel="icon" type="image/png" href="/s/`+secret+`/favicon.png">`), 1)
 		page = bytes.Replace(page, []byte(`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`), nil, 1)
+		page = bytes.Replace(page, []byte("<title>Daybook</title>"), []byte(shareHead(s)), 1)
 		_, _ = w.Write(page)
 	})
 	mux.open("GET /s/{secret}/theme.css", func(w http.ResponseWriter, r *http.Request) {

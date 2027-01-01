@@ -666,6 +666,9 @@ daybook share rm shr_…
   lists and nowhere else: nothing served under the link has it.
 - The link is `…/s/<32 hex digits>`, shown once; only its hash is kept. Pages
   under it are marked `noindex` and send no referrer.
+- A chat app that previews the link is given the title, and the day of an
+  entry or a report; none of the text and no picture. A preview does not
+  count as an opening. One that was already sent keeps what it showed.
 - It works for others only if they can reach this Daybook: a hub on your own
   computer (`listen local` or `lan`) makes links that open nowhere else, and
   the dialog says so.
