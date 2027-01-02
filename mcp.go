@@ -62,10 +62,11 @@ A brief can also be something to read, keep and share: a travelogue, a plan, a g
 - cover: one of its pictures, shown large on top;
 - no checklist unless there is something to tick.
 
-Three things the page does with what you write, in any brief:
+Four things the page does with what you write, in any brief:
 - Something the user will copy or read out (an order number, a confirmation code, a phone number, an address) goes in ` + "`backticks`" + `: a tap on it copies it.
 - Something another person should get by scanning (a link, a Wi-Fi password, a contact) goes in a block of its own, a line ` + "```qr" + `, the text, a line ` + "```" + `: the page draws the QR code, large in a show_to_staff section. Up to about 600 bytes. A code the shop issued (a return barcode) is not redrawn: attach the picture of it.
 - Amounts go in a ledger, never in a table you add up yourself: a line ` + "```ledger" + `, then one line per amount as "label | amount | note", then ` + "```" + `. Put [x] in front of a line that is settled, [ ] in front of one still open, [-] in front of one shown but not counted. The page adds up the total, the settled and the open, and get_brief returns the same sums under ledgers: quote those, do not write totals into the text. To change one amount or its state, rewrite that line.
+- Steps in the order they come (milestones, the stages of a plan, what happened when) go in a timeline, not in a list: a line ` + "```timeline" + `, then one line per step as "what | when | note", then ` + "```" + `. Put [x] in front of a step that is done and [>] in front of the one under way; any other is still to come. when and note may be left out.
 
 When the next move is somebody else's (a refund to arrive, a reply, a delivery), say so with waiting: {"on": "who, for what", "follow_up_days": 5}. The user then sees on whom each brief waits and for how long, and the brief is brought up when it is time to ask again. After asking again, set followed_up to that day; when the answer is there, send waiting: {} and write what came of it.
 The user sorts briefs into kinds of their own making (records, trips, errands, whatever theirs are). list_briefs returns the list under kinds. Give a new brief the kind it plainly belongs to, by that name; when none fits, leave kind out and say so, and the user decides: you cannot add a kind, and a name that is not on the list is refused with the list. A kind marked keep holds what is never done, and its briefs are long-lived without your saying so.

@@ -672,6 +672,24 @@ into a form:
   [-] Utilities before move-in | $148.81 | not ours
   ```
   ```
+- **A timeline.** A block that opens with ```timeline holds steps in the
+  order they come, one to a line: `what | when | note`. The page draws them
+  along a rail, a dot for each: a line that begins with `[x]` is done, one
+  that begins with `[>]` is under way and is marked so, and any other
+  (`[ ]`, or no mark) is still to come. `when` is shown beside the step as
+  it was written (`2027 H1`, `12/03`, `next week`); it is not read as a
+  date, and it and the note may be left out. The note takes what a sentence
+  takes: a link, something in backticks, a link to one of the brief's files.
+  Words after `timeline` are its title. Nothing in it is checked or counted,
+  and marking a step is rewriting its line.
+
+  ```
+  ```timeline
+  [x] Send the return | 12/03 | label in the files
+  [>] Wait for the refund | since 12/05 | 5 to 7 working days
+  [ ] Check the card statement
+  ```
+  ```
 - **A cover**: `"cover": "att_…"`, a picture among its files.
 - A picture on another site is not shown, only linked: the page loads
   nothing from elsewhere.

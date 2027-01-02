@@ -290,6 +290,27 @@
   #show figure.qr figcaption b { font-size: 22px; }
   .share-qr { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   .share-qr .qr-svg { width: 150px; flex: none; border: 1px solid var(--line); border-radius: 8px; }
+  /* A timeline: a rail with a dot for each step. What is done and what is under way take the accent; what is to come waits in grey. */
+  .tl { margin: 14px 0 20px; }
+  .tl .tl-title { font-weight: 600; font-size: 13.5px; margin: 0 0 10px; }
+  .md .tl ol { list-style: none; margin: 0; padding: 0; }
+  .md .tl li { position: relative; display: grid; grid-template-columns: 1.9em minmax(0, 1fr); column-gap: .9em; margin: 0; padding-bottom: 1.5em; }
+  .md .tl li:last-child { padding-bottom: 0; }
+  .tl li:not(:last-child)::before { content: ""; position: absolute; left: calc(.95em - 1px); top: 1.9em; bottom: 0; width: 2px; background: var(--line); }
+  .tl li.tl-done:not(:last-child)::before { background: var(--accent); }
+  .tl li.tl-now:not(:last-child)::before { background: linear-gradient(var(--accent), var(--line)); }
+  .tl-dot { width: 1.9em; height: 1.9em; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1.5px solid var(--line); color: var(--dim); position: relative; }
+  .tl-dot svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tl-now .tl-dot { background: var(--accent); border-color: var(--accent); color: var(--bg); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .tl-done .tl-dot { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
+  .md .tl .tl-head { margin: 0; min-height: 1.9em; display: flex; flex-wrap: wrap; align-items: center; gap: .15em .65em; line-height: 1.45; }
+  .tl-head b { font-size: 1.06em; font-weight: 600; overflow-wrap: anywhere; }
+  .tl-when { border: 1px solid var(--line); border-radius: 99px; padding: 0 .75em; font-size: .8em; line-height: 1.75; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tl-head .mark.wait { font-size: .8em; background: var(--accent); color: var(--bg); font-weight: 600; }
+  /* The state is drawn by the dot; the word is there for a reader that cannot see it. */
+  .tl-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .md .tl .tl-note { margin: .2em 0 0; color: var(--dim); overflow-wrap: anywhere; }
+  .tl-done .tl-head b { font-weight: 500; }
   /* A ledger: what is still open stands out, what is settled steps back. */
   .md-table.ledger { overflow-x: visible; }
   .ledger .lg-title { font-weight: 600; font-size: 13.5px; margin: 0 0 2px; }
@@ -1095,6 +1116,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
+  '还没到': 'To come', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
   'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.', '没有已归档的资料。': 'No archived briefs.',
   '截止 {0}': 'Due {0}', '已过期 {0}': 'Was due {0}', '今天截止': 'Due today', '明天截止': 'Due tomorrow',
   '来自 {0}': 'From {0}', '{0} 个附件': '{0} attached', '清单': 'Checklist', '附件': 'Files',
@@ -1596,10 +1618,38 @@ function ledgerHTML(lines, title) {
   return `<div class="md-table ledger">${title ? `<p class="lg-title">${inline(title)}</p>` : ''}<table><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>
     ${bad ? `<p class="help due">${L('有 {0} 行读不出金额，没有算进去。', bad)}</p>` : ''}</div>`;
 }
-// What stands between two lines of ```: a QR code, a ledger, or text shown as it was typed.
+// ---- timelines ----
+// A ```timeline block holds steps in the order they come, one to a line:
+// "what | when | note", with [x] in front of a step that is done and [>] in
+// front of the one under way; any other step is still to come. It is drawn
+// as a rail with a dot for each step. Nothing is checked or counted: a line
+// the writer got wrong is still a step with a title.
+const TL_ICON = {
+  done: '<path d="M5.5 12.5l4.2 4.2L18.5 7.8"/>',
+  now: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  next: '<path d="M7 20.5V4.5M7 5h10.5l-2.3 3.6 2.3 3.6H7"/>',
+};
+function timelineHTML(lines, title) {
+  const word = { done: L('已完成'), now: L('进行中'), next: L('还没到') };
+  const steps = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const mm = line.match(/^\s*(?:[-*]\s+)?\[([ xX>])\]\s*(.*)$/), cells = (mm ? mm[2] : line.replace(/^\s*[-*]\s+/, '')).split('|');
+    const what = cells[0].trim(), when = (cells[1] || '').trim(), note = cells.slice(2).join('|').trim();
+    if (!what && !when && !note) continue;
+    steps.push({ state: !mm ? 'next' : mm[1] === '>' ? 'now' : mm[1] === ' ' ? 'next' : 'done', what, when, note });
+  }
+  if (!steps.length) return '';
+  return `<div class="tl">${title ? `<p class="tl-title">${inline(title)}</p>` : ''}<ol>${steps.map(x => `<li class="tl-${x.state}">
+      <span class="tl-dot" title="${esc(word[x.state])}"><svg viewBox="0 0 24 24" aria-hidden="true">${TL_ICON[x.state]}</svg></span>
+      <div class="tl-step"><p class="tl-head">${x.what ? `<b>${inline(x.what)}</b>` : ''}${x.when ? `<span class="tl-when">${inline(x.when)}</span>` : ''}${x.state === 'now' ? `<span class="mark wait">${word.now}</span>` : `<span class="tl-say">${esc(word[x.state])}</span>`}</p>
+      ${x.note ? `<p class="tl-note">${inline(x.note)}</p>` : ''}</div></li>`).join('')}</ol></div>`;
+}
+// What stands between two lines of ```: a QR code, a ledger, a timeline, or text shown as it was typed.
 function fenced(kind, info, body) {
   if (kind === 'qr') return qrBlock(body.join('\n').trim(), info);
   if (kind === 'ledger') return ledgerHTML(body, info);
+  if (kind === 'timeline') return timelineHTML(body, info);   // one with no steps is nothing to show
   return `<pre><code>${esc(body.join('\n'))}</code></pre>`;
 }
 function markdown(src) {
@@ -2673,7 +2723,8 @@ function renderBriefEdit() {
     <div class="bar tight"><button class="btn small" data-act="be-pick">${L('添加文件')}</button><input type="file" id="be-file" multiple hidden><span class="help">${L('每个不超过 25 MB')}</span></div>
     <h2 class="sec">${L('内容')}</h2>
     <p class="help">${L('想怎么写就怎么写：Markdown，可以有小标题（##）、列表、表格、引用（>）。图片和视频点上面的“放进正文”，会在光标处插入一行；连着的几行并排显示。')}
-      ${L('订单号、电话这类写成 `这样`，看的时候点一下就复制。金额写成一块 ```ledger，每行“名目 | 金额 | 备注”，行首 [x] 已结、[ ] 未结、[-] 不计，合计自动算。给别人扫的写成一块 ```qr。')}</p>
+      ${L('订单号、电话这类写成 `这样`，看的时候点一下就复制。金额写成一块 ```ledger，每行“名目 | 金额 | 备注”，行首 [x] 已结、[ ] 未结、[-] 不计，合计自动算。给别人扫的写成一块 ```qr。')}
+      ${L('按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。')}</p>
     ${d.sections.map((x, i) => `<div class="sbox">
       <div class="row"><input type="text" data-be="heading" data-i="${i}" value="${esc(x.heading)}" placeholder="${esc(L('小标题，可以不填'))}" maxlength="200">
         <button class="btn small" data-act="be-rm" data-what="sections" data-i="${i}">${L('删除这一节')}</button></div>
