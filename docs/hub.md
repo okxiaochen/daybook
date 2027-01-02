@@ -758,7 +758,7 @@ briefs are unsorted again.
 | | While in progress | Once finished |
 |---|---|---|
 | Finished ones step aside (the default) | on the home page | folded under the kind's "Finished" line |
-| Kept (`keep`) | not on the home page, unless something about it wants you | stay listed with the others |
+| Kept (`keep`) | not on the home page, unless something about it wants you | stay listed with the others, marked "Done" |
 
 The first is for errands: a return, a claim, a form. The second is for what
 is never really done: records, plans, travelogues. A brief of a kept kind is

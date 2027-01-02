@@ -52,6 +52,7 @@
   nav.days button:hover { background: var(--line); }
   nav.days button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   nav.days .wd { color: var(--dim); font-size: 12px; font-weight: 400; }
+  nav.days .wd.ok { color: var(--accent); display: inline-flex; align-items: center; }
   nav.days .none { opacity: .45; }
   nav.days button.titled { flex-wrap: wrap; row-gap: 1px; }
   nav.days .d-title { flex: 0 0 100%; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 12px; font-weight: 400; }
@@ -503,6 +504,9 @@
   .mark.wait { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
   .mark.wait.due { background: var(--warn-soft); color: var(--warn); }
   .mark.topic { background: var(--panel); color: var(--dim); }
+  /* Finished: the accent again, but as an outline with a tick, so that it is not taken for a wait. */
+  .mark.done { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .mark.filed { color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
   .checks .ck { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .checks .ck + .ck { border-top: 1px solid var(--line); }
   .checks .box { flex: none; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--dim); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--bg); font-size: 14px; line-height: 1; }
@@ -2414,7 +2418,7 @@ function renderSide() {
   } else if (state.side === 'briefs') {
     // Under their kinds, as the page of all of them has it: what is in hand, and of a kind that is kept the finished ones too.
     const list = (state.sideBriefs || []).filter(b => b.status === 'active' || keepsDone(b)), here = b => state.page === 'brief' && state.brief && state.brief.id === b.id;
-    const row = b => `<button data-sbrief="${b.id}" class="${here(b) ? 'on' : ''}"><span class="pname">${esc(b.title)}</span>${b.checklist_total ? `<span class="wd">${b.checklist_done}/${b.checklist_total}</span>` : ''}</button>`;
+    const row = b => `<button data-sbrief="${b.id}" class="${here(b) ? 'on' : ''}"><span class="pname">${esc(b.title)}</span>${b.status === 'done' ? `<span class="wd ok" title="${esc(L('已完成'))}">${TICK}</span>` : b.checklist_total ? `<span class="wd">${b.checklist_done}/${b.checklist_total}</span>` : ''}</button>`;
     const lbl = (name, of) => of.length ? `<div class="slbl">${name}</div>` + of.map(row).join('') : '';
     const kinds = state.kinds || [], loose = list.filter(b => !b.kind || !kindOf(b.kind));
     $('#days').innerHTML = `<button data-inbox class="analysis-entry ${state.page === 'inbox' ? 'on' : ''}"><span>${L('全部资料')}</span><span class="wd">${(state.briefCounts || {}).total || ''}</span></button>` +
@@ -2548,10 +2552,14 @@ const kindPick = (attrs, kind, none) => `<select ${attrs} aria-label="${esc(L('�
 // A brief in a list. grouped: under its kind's heading, which need not be
 // said again; was: a finished one, stepped back; pick: with the kinds to
 // sort it into beside it.
+const TICK = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function briefRow(b, opts) {
   const o = opts && typeof opts === 'object' ? opts : {}, bits = [], marks = [];
   // Whom it waits on comes first and in colour: it is the one thing on the line that asks something of you.
   if (b.waiting && b.status === 'active') marks.push(waitMark(b.waiting));
+  // A finished one says so wherever it is listed among the rest. Under a line that already says it (was), or in the list of what is put away (filed), it need not.
+  if (b.status === 'done' && !o.was) marks.push(`<span class="mark done">${TICK}${L('已完成')}</span>`);
+  if (b.status === 'archived' && !o.filed) marks.push(`<span class="mark filed">${L('已归档')}</span>`);
   for (const t of b.tags || []) marks.push(`<span class="mark topic">#${esc(t)}</span>`);
   if (b.kind && !o.grouped) bits.push(esc(b.kind));
   // What is kept for the long run is not chased: its date is only shown.
@@ -2607,7 +2615,7 @@ function drawInbox() {
   if (trash) {
     body = trash.briefs.length ? card(trash.briefs.map(b => trashRow(b, trash.trash_days))) : '';
   } else if (want === 'archived') {
-    body = card(on.map(b => briefRow(b)));
+    body = card(on.map(b => briefRow(b, { filed: true })));
   } else {
     const here = on.filter(b => b.status !== 'archived'), loose = here.filter(b => !b.kind || !kindOf(b.kind));
     const live = loose.filter(b => b.status === 'active'), past = loose.filter(b => b.status === 'done');
