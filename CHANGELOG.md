@@ -123,6 +123,7 @@ the release notes and does not publish a version without one.
 - 资料之间可以互相链接了：在正文里写 `[[brief_…]]`（显示对方当前的标题，改名后自动跟着变）或 `[[brief_…|想显示的文字]]`，以前写的普通链接也算。被提到的那篇底部会自动列出“被这些资料引用”，点一下过去；归档一份还有人引用的资料时会提醒你。只能看“工作”或“生活”一边的人看不到另一边资料的标题，也不会知道它存在；分享链接里不显示引用。
 - 看某一天、一份资料、一个项目、一篇总结或一个话题时，顶部栏多了一个小箭头：点开就能搜索并直接切到另一个，不用先回列表。资料平时列出进行中和长期保留的，搜索时也包括已完成和已归档的；键盘上下键选、回车打开。
 - 资料页上可以直接拖动分类的标题来调整顺序（手机上长按再拖），松手自动保存，侧边栏跟着变，不用再进“分类”里改。
+- 电脑上侧边栏的字小了一号，行也更紧凑，一屏能看到更多；手机上不变。
 - 列表里的资料如果清单还没勾完，会用醒目的标签写出还剩几项待办，不再只是一个灰色的“0/3”。
 - 列表里资料下面的话题标签可以点了，点一下打开那个话题的页面。
 
@@ -242,6 +243,7 @@ the release notes and does not publish a version without one.
 - Briefs can link to each other: write `[[brief_…]]` in the text (shown with that brief's current title, also after it is renamed) or `[[brief_…|your words]]`; the plain links you wrote before count too. The brief that is mentioned lists the others at its foot, under “Linked from”, and archiving one that is still linked to says so. Somebody held to work or to life is never told of a brief of the other side, and a share link shows none of this.
 - The bar above a day, a brief, a project, a review or a topic has a small arrow: it opens a list to search and go straight to another one, without the list page in between. For briefs it shows the ones in progress and the kept ones, and a search takes in finished and archived ones as well. Up, Down and Enter work.
 - On the page of briefs a kind is moved by dragging its heading (on a phone, hold it a moment first). The order is saved when you let go and the sidebar follows; there is no need to open Kinds for it.
+- On a computer the sidebar is set in smaller type with tighter rows, so more of it fits; on a phone it stays as it was.
 - A brief in a list whose checklist is not finished says how many items are left in a mark that stands out, where it used to be a grey “0/3”.
 - The topics under a brief in a list can be clicked: each opens its page.
 

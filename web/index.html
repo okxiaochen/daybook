@@ -652,6 +652,8 @@
   #nav-boards:hover { background: var(--line); }
   #nav-boards.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   #nav-boards .dot { margin-top: 9px; }
+  /* Beside a page, the sidebar is set smaller than what is read; as a drawer on a phone it keeps its size. */
+  @media (min-width: 901px) { nav.days button, #nav-home, #nav-boards { font-size: 13px; } nav.days button { padding-top: 6px; padding-bottom: 6px; } }
   .tagrow .tx { font-weight: 600; }
   /* Links between a day and what it belongs to, and back. */
   .day-briefs, .bdays { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 18px; }
