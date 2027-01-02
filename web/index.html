@@ -2857,6 +2857,7 @@ function trashRow(b, days) {
 }
 
 // A brief as the server answered with it, and the briefs linked with it.
+const ticks = { open: 0, met: false };   // checklist items being saved
 function takeBrief(r) { state.brief = r.brief; state.links = { to: r.links_to || [], from: r.linked_from || [] }; }
 async function openBrief(id) {
   if (!leaving()) return;
@@ -5515,8 +5516,19 @@ $('#view').addEventListener('click', async e => {
       const b = state.brief, c = b.checklist.find(x => x.id === t.dataset.id);
       if (!c) return;
       c.done = !c.done; renderBrief();   // at once; put back if it does not go through
-      try { const r = await api('POST', `/api/briefs/${b.id}/check`, { item: c.id, done: c.done }); if (state.brief === b) takeBrief(r); }
+      // While another tick is under way an answer may not know of it yet, and
+      // would take it off the page again: the brief is read once all are in.
+      if (ticks.open++) ticks.met = true;
+      let r = null;
+      try { r = await api('POST', `/api/briefs/${b.id}/check`, { item: c.id, done: c.done }); loadSideBriefs(); }
       catch (err) { c.done = !c.done; toast(L('失败：') + err.message); }
+      if (--ticks.open) r = null;
+      else if (ticks.met) {
+        ticks.met = false;
+        r = await api('GET', '/api/briefs/' + b.id).catch(() => null);
+        if (ticks.open) { ticks.met = true; r = null; }
+      }
+      if (r && state.brief === b) takeBrief(r);
       if (state.page === 'brief' && state.brief && state.brief.id === b.id) renderBrief();
       return;
     }
