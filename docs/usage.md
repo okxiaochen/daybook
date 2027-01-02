@@ -4,6 +4,16 @@ The commands and the details behind the [README](../README.md). `daybook schema`
 prints every command, and `daybook <command> --help` explains one. What agents,
 machines and scripts can rely on is in [hub.md](hub.md).
 
+## Installing with an AI agent
+
+These steps are for the agent.
+
+1. Run the install command from the [README](../README.md#install), the beta one if the user wants briefs, boards or MCP. It asks nothing.
+2. Run `daybook doctor --json`. Each entry with `"state": "problem"` has a `fix`: run it, then run doctor again until none are left. `off` is fine. It is a source this machine does not have.
+3. Run `daybook doctor --model` once. It sends a one-line prompt through the configured AI command line and proves reports can be written. If `claude` is not what the user runs, set theirs with `daybook config set summarizer_cmd "<command>"` (and `review_cmd`). It must read the prompt on stdin and print only the answer.
+4. Ask the user only what cannot be found out: whether they work on other machines (`daybook remote add user@host` for each; ssh must already work without a password), and whether to log in to Lark (`lark-cli auth login`) for calendar events.
+5. Leave every other setting at its default. `daybook config list --json` shows each default and why, and `daybook schema` lists every command.
+
 ## Daily use
 
 Nothing is required: the report is written every day at 18:30, and each run
