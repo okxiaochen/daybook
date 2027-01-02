@@ -46,6 +46,7 @@ type Config struct {
 	Bind             string   `json:"bind" help:"address the page listens on; empty picks it from listen (this computer only for local, every address otherwise). Set 127.0.0.1 when a reverse proxy on this machine is the only way in"`
 	AccessToken      string   `json:"access_token,omitempty"` // the access code for lan; never listed
 	PublicURL        string   `json:"public_url" help:"address this Daybook is reached at from other devices and by agents, e.g. https://daybook.example.com; used in the links it hands out (to a brief, to the MCP endpoint). Empty uses the address each request came to"`
+	MCPTools         string   `json:"mcp_tools" help:"on a hub: which tools an AI that connects over MCP is listed. auto lists the everyday ones (briefs, journal, topics, search, reading a day) to an AI that may use more than 30 tools and hands it the others when it asks, which costs it about two fifths as much in every conversation; all lists every tool to every AI; short keeps the list short for any AI with tools beyond it. What an AI may do is the same in each. One AI can be given its own by connecting to /mcp?tools=all or /mcp?tools=short"`
 	Appearance       string   `json:"appearance" help:"auto follows the system's light or dark mode; light or dark fixes it. Colours and anything else are changed with a theme: daybook theme"`
 	Theme            string   `json:"theme" help:"theme of the web page; list them with daybook theme, switch with daybook theme use <id>"`
 	ShellEnv         string   `json:"shell_env" help:"on runs the AI commands with the environment of your login shell, so a token, API key, proxy or PATH set in ~/.zshrc works the same as in a terminal (read at run time, kept in memory, never saved); off uses only the environment Daybook was started with"`
@@ -156,6 +157,7 @@ func defaultConfig() Config {
 		UpdateChannel:    stableChannel,
 		ShellEnv:         "on",
 		Appearance:       "auto",
+		MCPTools:         toolsAuto,
 		Theme:            defaultTheme,
 		UpdateRepo:       defaultUpdateRepo,
 		LendModel:        "off",
@@ -286,7 +288,7 @@ var settingPlaces = map[string][2]string{
 	"language": {"write", "hub"}, "report_times": {"write", "hub"}, "run_on_login": {"write", "hub"}, "max_input_chars": {"write", "hub"},
 	"summarizer_cmd": {"write"}, "review_cmd": {"write", "hub"}, "summarizer_device": {"write", "hub"}, "timezone": {"write", "hub"}, "shell_env": {"write"},
 
-	"port": {"serve"}, "listen": {"serve"}, "bind": {"serve"}, "public_url": {"serve", "hub"}, "attachments_max_mb": {"serve", "hub"},
+	"port": {"serve"}, "listen": {"serve"}, "bind": {"serve"}, "public_url": {"serve", "hub"}, "attachments_max_mb": {"serve", "hub"}, "mcp_tools": {"serve", "hub"},
 	"ui_language": {"serve"}, "appearance": {"serve"}, "theme": {"serve"},
 
 	"role": {"machine"}, "host": {"machine"}, "update_check": {"machine"}, "update_channel": {"machine"}, "update_repo": {"machine"},
@@ -487,6 +489,10 @@ func validateSetting(key, value string) error {
 	case "theme":
 		if _, ok := findTheme(value); !ok {
 			return fail("see `daybook theme`", "there is no theme %q.", value)
+		}
+	case "mcp_tools":
+		if value != toolsAuto && value != toolsAll && value != toolsShort {
+			return usageErr("", "mcp_tools is auto, all or short, not %q.", value)
 		}
 	case "appearance":
 		if value != "auto" && value != "light" && value != "dark" {

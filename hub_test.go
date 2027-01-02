@@ -707,9 +707,10 @@ func TestMCPTools(t *testing.T) {
 	muse, reader, journal, everything := s.token("muse", "briefs:write"), s.token("reader", "briefs:read"), s.token("journal", "days:read"), s.token("everything", "all")
 
 	// A token is shown the tools its scopes allow, and no others.
+	// (Asked for in full: a token that holds most of Daybook is otherwise
+	// listed the everyday tools only, which mcp_short_test.go is about.)
 	list := func(tok string) string {
-		res, _ := s.rpc(tok, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
-		return toolNames(res)
+		return toolNames(s.listTools(tok, "?tools=all"))
 	}
 	const (
 		stateTools  = "list_states get_state claim_state release_state set_state state_history"
@@ -732,7 +733,7 @@ func TestMCPTools(t *testing.T) {
 		}
 	}
 	// Each tool says enough for a model that has never heard of Daybook.
-	res, _ := s.rpc(everything, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	res := s.listTools(everything, "?tools=all")
 	tools, _ := at(res, "result", "tools").([]any)
 	for _, tool := range tools {
 		name := at(tool, "name").(string)

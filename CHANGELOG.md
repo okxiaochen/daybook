@@ -67,7 +67,7 @@ the release notes and does not publish a version without one.
 - “状态”页里写日报的 AI 旁边多了“试一下”：让它回一个字，当场知道它有没有装好、有没有登录，出了错会显示原话。
 - 编辑资料时可以直接选“工作还是生活”，也可以勾上或取消“长期保留”，不用再回到详情页去点。设了分类之后，这里改为选分类。
 - 修复：hub 设成对外网开放（`listen public`）的那台 Mac 上，菜单栏应用的请求会被拒绝。现在它能正常显示和记录了。
-- 资料可以自由地写了，不再只是“几节文字 + 清单 + 附件”。正文里单独写一行 `![说明](文件编号)`，图片、视频或录音就出现在那个位置，连着的几行会并排显示；可以选一张图作封面，显示在标题下面和列表里；一节可以不写小标题，整篇用自己的 `##` 分段也行；标题多的资料会列出目录，点一下跳过去：窗口够宽时目录在正文左边，带小节，跟着滚动标出正在读的那一段；窄窗口在标题下面排成一行，手机上是可以横向滑动的一行。放进正文的文件不会在“附件”里再列一遍。分享链接看到的是同样的版面。
+- 资料可以自由地写了，不再只是“几节文字 + 清单 + 附件”。正文里单独写一行 `![说明](文件编号)`，图片、视频或录音就出现在那个位置，连着的几行会并排显示；可以选一张图作封面，显示在标题下面和列表里（正文里已经放了这张图的话，标题下面不再重复显示）；一节可以不写小标题，整篇用自己的 `##` 分段也行；标题多的资料会列出目录，点一下跳过去：窗口够宽时目录在正文左边，带小节，跟着滚动标出正在读的那一段；窄窗口在标题下面排成一行，手机上是可以横向滑动的一行。放进正文的文件不会在“附件”里再列一遍。分享链接看到的是同样的版面。
 - 编辑资料时，每个图片、视频旁边有“放进正文”（在光标处插入）和“设为封面”。
 - Markdown 多认了几样：`> 引用`、`---` 分隔线、`*强调*`、`~~删除线~~`。日报、日记、资料都一样。
 - 让 AI 用你的照片写游记：先把照片加进一份资料，再让 AI 把它写出来。新的 MCP 工具 `get_brief_photo` 让 AI 真的看到每张照片，再决定放在哪、配什么说明。
@@ -118,6 +118,7 @@ the release notes and does not publish a version without one.
 - 首页的“资料”现在只列需要你处理的：进行中的事，加上在等回复或有未结款项的长期资料。顺序是该跟进的、已过期的、3 天内到期的、有未结款项的，然后才是其他；上面有一行汇总，比如“该跟进 1 件 · 3 天内到期 1 件 · 未结 2 笔”。列表里每份资料也会标出未结的金额。
 - “在首页显示”现在只对长期资料有用，默认关闭：点了它，这份长期资料就一直留在首页。以前每份新资料都自动带着这个标记，等于没有；升级后旧的标记不再算数，想一直放在首页的长期资料请重新点一次。进行中的资料本来就在首页，不能再单独从首页拿掉。
 - 资料列表里，每份资料的标签现在直接显示在它那一行。
+- 接进来的 AI 每次对话要读的工具说明少了大约六成。以前，一个你给了全部权限的 AI 每次对话一开始都要读完 71 个工具的说明，大约 2 万 token，不管这次用不用得上。现在，能用的工具超过 30 个的 AI 只会列出日常用的那些（资料、日记、标签、搜索、读某一天的内容），大约 8 千 token；其余的（共享状态、数字、面板、项目和回顾、hub 的设置）在它需要时用 `more_tools` 读说明、用 `use_tool` 调用。它能做的事一件没少，权限也没有变；权限本来就少的 AI 看到的和以前一样。想让所有工具照旧全部列出：`daybook config set mcp_tools all`；只想给某一个 AI 全部列出，让它连 `…/mcp?tools=all` 这个地址。会逐个工具问你“是否允许”的客户端，对没列出的工具现在问的都是 `use_tool`。
 
 ### English
 - New: briefs. Have an AI file what you will need away from the keyboard (a shopping list, installation steps, return labels) as a brief in Daybook. Open it on your phone, tick its items, download or print its files; Show puts the part meant for a shop assistant on the whole screen in large type. Mark it done or archive it and it is filed under that day, where search still finds it. Briefs appear on the home page and in the sidebar once there is one.
@@ -179,7 +180,7 @@ the release notes and does not publish a version without one.
 - The status page has "Try it" beside the AI that writes the reports: it is asked for one word, so you know on the spot whether it is installed and signed in, and what it said if not.
 - The form that edits a brief sets "Work or life" and "Keep for the long run" too, without going back to the brief's page. Once you have kinds, it offers the kind in place of the second.
 - Fixed: on a Mac whose hub is open to the internet (`listen public`), the menu bar app's requests were refused. It shows and records again.
-- A brief can be written freely; it is no longer "a few sections, a checklist and files". A line of its own in the text, `![caption](file id)`, puts a picture, a video or a recording right there, and such lines in a row are shown side by side. One picture can be the cover, shown under the title and in lists. A section needs no heading, so a whole piece can carry its own `##` headings instead. A brief with many headings lists them, to jump by: beside the text on a wide window, with the parts of each chapter and a mark on the one being read; in a row under the title on a narrow one, which scrolls sideways on a phone. A file placed in the text is not listed again under Files. A share link shows the same layout.
+- A brief can be written freely; it is no longer "a few sections, a checklist and files". A line of its own in the text, `![caption](file id)`, puts a picture, a video or a recording right there, and such lines in a row are shown side by side. One picture can be the cover, shown under the title and in lists (a picture the text already places is not repeated under the title). A section needs no heading, so a whole piece can carry its own `##` headings instead. A brief with many headings lists them, to jump by: beside the text on a wide window, with the parts of each chapter and a mark on the one being read; in a row under the title on a narrow one, which scrolls sideways on a phone. A file placed in the text is not listed again under Files. A share link shows the same layout.
 - When editing a brief, each picture and video has "Place in text" (at the cursor) and "Use as cover".
 - Markdown reads a little more: `> quotes`, `---` rules, `*emphasis*` and `~~struck~~`, in reports, the journal and briefs alike.
 - Having an AI write a travelogue from your photos: put the photos into a brief, then ask it to write the brief up. The new MCP tool `get_brief_photo` lets it actually look at each picture before deciding where it goes and what to say under it.
@@ -230,6 +231,7 @@ the release notes and does not publish a version without one.
 - "Briefs" on the home page now lists only what wants something from you: what is in progress, and the long-lived ones that wait on someone or hold an amount still open. The order is: time to ask again, deadline passed, due within three days, amounts open, then the rest; a line above adds it up ("1 to ask after · 1 due within 3 days · 2 amounts open"). Lists also show a brief's open amounts.
 - "Show on home" now matters only for a long-lived brief and is off by default: chosen, the brief stays on the home page. Every new brief used to carry the mark, which made it mean nothing; marks from before are not counted, so choose it again for the long-lived briefs you want there. A brief in progress is on the home page anyway and can no longer be taken off it by itself.
 - In lists of briefs, a brief's tags are now shown on its row.
+- An AI that connects to Daybook now reads about three fifths less about its tools in every conversation. An AI you gave every permission used to be sent the descriptions of all 71 tools at the start of each conversation, about 20,000 tokens, whether or not it went on to use them. Now an AI that may use more than 30 tools is listed the everyday ones (briefs, the journal, topics, search, reading a day), about 8,000 tokens; the others (shared state, numbers, boards, projects and reviews, the hub's settings) it reads with `more_tools` when it needs them and runs with `use_tool`. Nothing it could do is gone and no permission has changed; an AI with few permissions sees what it saw before. To have every tool listed as before: `daybook config set mcp_tools all`; for one AI alone, connect it to `…/mcp?tools=all`. A client that asks you before each tool now asks about `use_tool` for the ones that are not listed.
 
 ## 0.1.25 — 2026-12-24
 

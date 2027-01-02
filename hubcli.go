@@ -29,7 +29,9 @@ func hubRPC(cfg Config, method string, params any, timeout time.Duration) (json.
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequest("POST", strings.TrimRight(cfg.HubURL, "/")+"/mcp", bytes.NewReader(raw))
+	// A command names the tool it wants, so it asks for the whole list and
+	// not the short one an AI is given (mcp_short.go).
+	req, err := http.NewRequest("POST", strings.TrimRight(cfg.HubURL, "/")+"/mcp?tools="+toolsAll, bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}

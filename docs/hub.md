@@ -224,7 +224,9 @@ A request with an `Origin` other than the address it was sent to is refused
 
 How every tool behaves:
 
-- Only the tools a token's scopes allow are listed to it.
+- Only the tools a token's scopes allow are listed to it. A token that may
+  use more than 30 of them is listed the everyday ones and handed the others
+  when it asks: see [The short list](#the-short-list).
 - The server's `instructions` tell a model that has never heard of Daybook
   what each part is and when to use it.
 - A result is given twice: as `structuredContent`, and as the same JSON in a
@@ -233,6 +235,9 @@ How every tool behaves:
   a claim that is taken) is a normal result with `isError: true` and a
   sentence the model can act on. A tool that does not exist, or that the
   token may not use, is the JSON-RPC error `-32602`.
+- `update_brief` takes the fields `create_brief` takes and does not describe
+  them a second time: a field there says only what is particular to changing
+  it (an empty string removes it, a list replaces the one there).
 - An argument the tool does not have is refused, with the list of the ones
   it takes. A misspelt argument is never dropped in silence.
 - A tool that makes something takes `idempotency_key`; one that changes
@@ -309,6 +314,69 @@ How every tool behaves:
 
 The state tools name a state as `name` (`shared-sequence/Q`); `namespace`
 and `key` are taken too.
+
+### The short list
+
+A client is sent the definition of every tool it may use at the start of
+each conversation, whether it goes on to file one brief or does nothing with
+Daybook at all. For a token that holds every scope that is 71 definitions,
+about 18,000 tokens, and another 2,000 of instructions. So a token that may
+use **more than 30 tools** is listed the ones of everyday use, and two more
+that reach the rest:
+
+| Listed | |
+|---|---|
+| Briefs | `create_brief`, `update_brief`, `complete_checklist_item`, `archive_brief`, `list_briefs`, `get_brief`, `get_brief_photo`, `upload_attachment` |
+| The journal | `add_journal_material`, `list_journal`, `get_journal_day`, `get_journal_photo`, `write_journal`, `set_journal_tags` |
+| Finding and reading | `search_entries`, `list_tags`, `get_tag`, `get_day`, `list_days`, `add_note` |
+| The rest | `more_tools`, `use_tool` |
+
+(Each only when the token's scopes allow it, as ever.) That is about 6,400
+tokens of tools and 1,600 of instructions: two fifths of the full list.
+
+- **`more_tools`** returns what is not listed. With `area`: every tool of
+  that area with its description and arguments, as `tools/list` would give
+  them, and how the area is meant to be used. With `tool`: that one tool.
+  Without arguments: the areas, each with the names of its tools. It reads
+  and changes nothing.
+- **`use_tool`** runs one: `{"tool": "claim_state", "arguments": {"name":
+  "shared/port-8080", "by": "project-x"}}`. It is that tool in every respect:
+  the same scope is needed, an argument the tool does not have is refused,
+  `dry_run` works, the answer is the tool's own, and the change is in the
+  audit log under the client's name. What is wrong with the call (no such
+  tool, a scope the token lacks) comes back as a result with `isError: true`.
+
+| Area | Its tools |
+|---|---|
+| `days` | `update_report`, `generate_report`, `get_effort`, `get_document_history` |
+| `projects` | `list_projects`, `get_project`, `write_roadmap`, `draft_roadmap`, `rename_project`, `hide_project` |
+| `reviews` | `list_summaries`, `get_summary`, `write_summary`, `generate_summary`, `get_letter`, `generate_letter` |
+| `state` | `list_states`, `get_state`, `claim_state`, `release_state`, `set_state`, `state_history`, `transfer_state` |
+| `metrics` | `list_metrics`, `query_series`, `report_metric`, `list_sources`, `describe_source`, `query_snapshots`, `report_snapshot`, `propose_source`, `enable_source`, `backfill_metric` |
+| `boards` | `list_boards`, `get_board`, `preview_widget`, `create_widget`, `update_widget`, `delete_widget`, `restore_widget`, `update_board`, `delete_board` |
+| `settings` | `list_devices`, `device_status`, `create_collector_job`, `get_job`, `list_jobs`, `get_config`, `update_config`, `save_theme`, `update_journal_style` |
+
+What this changes and what it does not:
+
+- **Nothing about what a token may do.** The short list is a matter of what
+  is said up front. `more_tools` names only tools the token may use, and
+  `use_tool` refuses the others exactly as a direct call does. A tool that is
+  not listed can still be called by its name.
+- A token with 30 tools or fewer is listed all of them, as before, and is
+  offered neither `more_tools` nor `use_tool`. So is one whose tools are all
+  everyday ones, or none of them.
+- A client that asks the user before each tool asks once for `use_tool`,
+  whatever it runs: it is marked as able to change and to take away, since
+  some of what it runs does.
+- The guides to state, metrics and boards are told on connecting to a client
+  that is listed everything; with the short list they come with their tools.
+
+To choose otherwise: `daybook config set mcp_tools all` lists every tool to
+every client again, and `short` keeps the list short for any client that has
+tools beyond it (`auto` is the default). One client can be given its own by
+the address it connects to: `https://daybook.example.com/mcp?tools=all`, or
+`?tools=short`. The `daybook` command asks for the whole list, so `daybook
+tool list` and `daybook tool call` name every tool directly.
 
 `update_config` refuses the settings that decide what the hub executes or who
 reaches it: the AI command lines, source and metric commands, `listen`,
@@ -464,7 +532,7 @@ fixed but the title; see [Written freely](#written-freely).
 |---|---|
 | `title` | Required. At most 200 characters. |
 | `sections` | Up to 60. `heading` may be left out. `body_md` is Markdown, with files placed in it: see [Written freely](#written-freely). |
-| `cover` | The id of one of its pictures: shown large under the title, and small in lists. |
+| `cover` | The id of one of its pictures: shown large under the title, and small in lists. A cover that the text already places is not repeated under the title; it is then only the small picture in lists. |
 | `display_mode` | `show_to_staff` marks a section to hold up to another person. The page offers it full screen in large type and keeps the screen on. |
 | `checklist` | Up to 200 one-line items. An item may be sent as a plain string. Ids (`c1`, `c2`, …) are given when left out and never reused. |
 | `attachments` | Files uploaded beforehand, named by id (a plain string will do). 25 MB each. A file a section places in its text is one of them by that alone. |

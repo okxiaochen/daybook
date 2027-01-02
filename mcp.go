@@ -199,6 +199,28 @@ var (
 	briefIDSchema = schemaString("The brief's id, e.g. brief_0a1b2c3d4e5f.")
 )
 
+// bare is a schema without its descriptions: the shape alone.
+func bare(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, inner := range t {
+			if _, isText := inner.(string); k == "description" && isText {
+				continue
+			}
+			out[k] = bare(inner)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, inner := range t {
+			out[i] = bare(inner)
+		}
+		return out
+	}
+	return v
+}
+
 func briefFields(creating bool) props {
 	p := props{
 		"title": schemaString("What the brief is for, the way the user would look for it later."),
@@ -230,18 +252,47 @@ func briefFields(creating bool) props {
 		p["source_agent"] = schemaString("Your name, as the user knows you. Defaults to the name of the token.")
 		return p
 	}
+	// A change takes what filing takes, and create_brief has said what each
+	// field means: saying it all again would cost every conversation a
+	// second copy. Here a field says only what is particular to changing it.
+	for k, v := range p {
+		p[k] = bare(v)
+	}
+	for k, d := range map[string]string{
+		"sections":    "Every section, in place of the ones there. To add to them instead, use add_sections.",
+		"checklist":   "The whole checklist, in place of the one there. To add to it instead, use add_checklist.",
+		"attachments": "Every attachment id, in place of the ones there. To add to them instead, use add_attachments.",
+		"tags":        "All its topics, in place of the ones there.",
+		"cover":       "An empty string removes it.",
+		"deadline":    "An empty string removes it.",
+		"kind":        "An empty string takes it out of its kind.",
+		"area":        "An empty string removes it.",
+		"waiting":     "{} ends the wait. Fields left out of it keep what the wait already has.",
+	} {
+		p[k].(map[string]any)["description"] = d
+	}
 	p["brief_id"] = briefIDSchema
 	p["status"] = map[string]any{"type": "string", "enum": []string{briefActive, briefDone, briefArchived}, "description": "active brings a finished or archived brief back to the inbox."}
-	p["add_sections"] = schemaList(sectionSchema, "Sections to add after the ones there, without resending those.")
-	p["add_checklist"] = schemaList(checkSchema, "Items to add to the end of the checklist, without resending the list.")
+	p["add_sections"] = schemaList(bare(sectionSchema).(map[string]any), "Sections to add after the ones there, without resending those.")
+	p["add_checklist"] = schemaList(bare(checkSchema).(map[string]any), "Items to add to the end of the checklist, without resending the list.")
 	p["add_attachments"] = schemaList(schemaString("An attachment id."), "Attachments to add to the ones there.")
 	p["if_version"] = map[string]any{"type": "integer", "description": "The version you read. The change is refused if the brief has changed since."}
 	return p
 }
 
-// mcpTools is every tool there is; a token sees the ones its scopes cover.
+// mcpTools is every tool there is; a token may use the ones its scopes
+// cover, and is listed them all or the everyday ones (mcp_short.go).
 func mcpTools() []mcpTool {
 	return append(append(append(append(briefTools(), hubTools()...), journalTools()...), tagTools()...), moreTools()...)
+}
+
+func toolNamed(name string) (mcpTool, bool) {
+	for _, t := range mcpTools() {
+		if t.Name == name {
+			return t, true
+		}
+	}
+	return mcpTool{}, false
 }
 
 func briefTools() []mcpTool {
@@ -277,7 +328,8 @@ func briefTools() []mcpTool {
 			Title: "Change a brief",
 			Description: "Change a brief that is already filed. Fields you leave out stay as they are. sections, checklist, attachments and tags replace " +
 				"what is there; add_sections, add_checklist and add_attachments add to it. Items the user already ticked stay ticked unless you send done for them. " +
-				"The earlier text is kept as a version. Read the brief first (get_brief), and pass its version as if_version when you rewrite content.",
+				"The earlier text is kept as a version. Read the brief first (get_brief), and pass its version as if_version when you rewrite content. " +
+				"Every field it shares with create_brief means what it means there and is written the same way; they are described there, not again here.",
 			Scopes: []string{"briefs:write"},
 			Schema: schemaObject(briefFields(false), "brief_id"),
 			Run: func(c *mcpCall) (any, error) {
@@ -809,66 +861,72 @@ func mcpAnswer(r *http.Request, tok Token, req rpcRequest) (*rpcResponse, int) {
 			version = params.Version
 		}
 		return respond(map[string]any{"protocolVersion": version, "capabilities": capabilities,
-			"serverInfo": mcpServerInfo(), "instructions": mcpInstructions + hubInstructions})
+			"serverInfo": mcpServerInfo(), "instructions": toolsFor(r, tok).instructions()})
 
 	case req.Method == "server/discover":
-		return cached(map[string]any{"supportedVersions": supported, "capabilities": capabilities, "instructions": mcpInstructions + hubInstructions})
+		return cached(map[string]any{"supportedVersions": supported, "capabilities": capabilities, "instructions": toolsFor(r, tok).instructions()})
 
 	case req.Method == "ping" && !modern:
 		return respond(map[string]any{})
 
 	case req.Method == "tools/list":
-		list := []map[string]any{}
-		for _, t := range mcpTools() {
-			if !t.allowed(tok) {
-				continue
-			}
-			list = append(list, map[string]any{
-				"name": t.Name, "title": t.Title, "description": t.Description, "inputSchema": t.Schema,
-				"annotations": map[string]any{"title": t.Title, "readOnlyHint": t.ReadOnly, "destructiveHint": t.Destructive,
-					"idempotentHint": t.ReadOnly || t.Idempotent, "openWorldHint": false},
-			})
-		}
-		return cached(map[string]any{"tools": list})
+		return cached(map[string]any{"tools": toolsFor(r, tok).listing()})
 
 	case req.Method == "tools/call":
-		for _, t := range mcpTools() {
-			if t.Name != params.Name {
-				continue
+		// use_tool runs a tool that was not listed, and is that tool in
+		// every respect: the same scopes, the same refusals, the same answer.
+		// What is wrong with such a call is told to the model, which can put
+		// it right, where a client that names a tool nobody has is told so.
+		name, args, via := params.Name, params.Arguments, false
+		var res any
+		var err error
+		if name == moreToolsName {
+			res, err = describeTools(tok, args)
+		} else {
+			if name == useToolName {
+				via = true
+				name, args, err = useToolArgs(args)
 			}
-			if !t.allowed(tok) {
+			t, found := toolNamed(name)
+			switch {
+			case err != nil:
+			case !found && via:
+				err = usageErr("more_tools lists the tools there are", "there is no tool %q.", cut(name, 60))
+			case !found:
+				return reject(http.StatusOK, rpcInvalidParams, nil, "Unknown tool: %s", name)
+			case !t.allowed(tok) && via:
+				err = fail("the user gives a token its scopes in Settings → Agents", "%s is not yours to use: this token lacks the scope for it (%s).", t.Name, strings.Join(t.Scopes, " or "))
+			case !t.allowed(tok):
 				return reject(http.StatusOK, rpcInvalidParams, nil, "Unknown tool: %s (this token lacks the scope for it: %s)", t.Name, strings.Join(t.Scopes, " or "))
-			}
-			err := t.unknownArgs(params.Arguments)
-			args := params.Arguments
-			if err == nil && tok.Area != "" {
-				args, err = sidedCall(t.Name, args, tok.Area)
-			}
-			var res any
-			if err == nil {
-				res, err = t.Run(&mcpCall{args: args, by: agentPrefix + tok.Name, base: requestBase(r, loadConfig()), tok: tok})
-			}
-			if err != nil {
-				// Told to the model as the tool's result, so it can correct itself.
-				text := err.Error()
-				if ce, ok := err.(*CLIError); ok && ce.Hint != "" {
-					text += "\n" + ce.Hint
+			default:
+				err = t.unknownArgs(args)
+				if err == nil && tok.Area != "" {
+					args, err = sidedCall(t.Name, args, tok.Area)
 				}
-				return done(map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": true})
+				if err == nil {
+					res, err = t.Run(&mcpCall{args: args, by: agentPrefix + tok.Name, base: requestBase(r, loadConfig()), tok: tok})
+				}
 			}
-			// A tool that hands over a picture gives it beside its result.
-			var extra []map[string]any
-			if wc, ok := res.(withContent); ok {
-				res, extra = wc.result, wc.content
-			}
-			var buf bytes.Buffer
-			enc := json.NewEncoder(&buf)
-			enc.SetEscapeHTML(false)
-			_ = enc.Encode(res)
-			return done(map[string]any{"content": append([]map[string]any{{"type": "text", "text": strings.TrimSpace(buf.String())}}, extra...),
-				"structuredContent": res, "isError": false})
 		}
-		return reject(http.StatusOK, rpcInvalidParams, nil, "Unknown tool: %s", params.Name)
+		if err != nil {
+			// Told to the model as the tool's result, so it can correct itself.
+			text := err.Error()
+			if ce, ok := err.(*CLIError); ok && ce.Hint != "" {
+				text += "\n" + ce.Hint
+			}
+			return done(map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": true})
+		}
+		// A tool that hands over a picture gives it beside its result.
+		var extra []map[string]any
+		if wc, ok := res.(withContent); ok {
+			res, extra = wc.result, wc.content
+		}
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(res)
+		return done(map[string]any{"content": append([]map[string]any{{"type": "text", "text": strings.TrimSpace(buf.String())}}, extra...),
+			"structuredContent": res, "isError": false})
 	}
 	status := http.StatusOK
 	if modern {

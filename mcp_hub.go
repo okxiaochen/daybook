@@ -17,15 +17,25 @@ import (
 // hub itself. Each says when to use it and when not; a model that has never
 // heard of Daybook reads nothing else.
 
-const hubInstructions = `
+// The three guides are told to a client that is listed every tool when it
+// connects, and handed out with their tools by more_tools otherwise.
+const (
+	stateGuide = `Shared state: values every machine, project and agent of the user's agrees on, such as which project is using a shared resource. A state is named <namespace>/<key> and holds any JSON. To take something only one can have at a time (a shared sequence, a port, an environment, a slot), call claim_state: it either succeeds or tells you who holds it. Never work around a refused claim by setting the value; pick another, or tell the user who has it. Release what you claimed when the work is done.`
+
+	metricsGuide = `Metrics: numbers over time, per project. Report a number you measured with report_metric, or a set read off a dashboard with report_snapshot. For a place Daybook should read by itself every day, propose_source with a recipe; it starts only after the user enabled it, which you cannot do for them: give them the url. A recipe never contains a credential, only the name of one.`
+
+	boardsGuide = `Boards: pages of widgets. A widget is a query plus a way to show it and holds no data, so it keeps up by itself. When the user asks to see something ("DAU for the last 30 days as a heatmap on my home page"): look at what there is (list_metrics, describe_source), write the widget, check it with preview_widget and read the table it returns against what was asked, correct it if needed, then create_widget onto the board. To change how something is shown, update_widget the same one. The home board is board_home.`
+
+	hubInstructions = `
 
 Beyond briefs, Daybook keeps three more things for the user, each behind its own scope (a tool you cannot see is one your token was not given):
 
-Shared state: values every machine, project and agent of the user's agrees on, such as which project is using a shared resource. A state is named <namespace>/<key> and holds any JSON. To take something only one can have at a time (a shared sequence, a port, an environment, a slot), call claim_state: it either succeeds or tells you who holds it. Never work around a refused claim by setting the value; pick another, or tell the user who has it. Release what you claimed when the work is done.
+` + stateGuide + `
 
-Metrics: numbers over time, per project. Report a number you measured with report_metric, or a set read off a dashboard with report_snapshot. For a place Daybook should read by itself every day, propose_source with a recipe; it starts only after the user enabled it, which you cannot do for them: give them the url. A recipe never contains a credential, only the name of one.
+` + metricsGuide + `
 
-Boards: pages of widgets. A widget is a query plus a way to show it and holds no data, so it keeps up by itself. When the user asks to see something ("DAU for the last 30 days as a heatmap on my home page"): look at what there is (list_metrics, describe_source), write the widget, check it with preview_widget and read the table it returns against what was asked, correct it if needed, then create_widget onto the board. To change how something is shown, update_widget the same one. The home board is board_home.`
+` + boardsGuide
+)
 
 var (
 	stateNameSchema = schemaString("The state's name, <namespace>/<key>, e.g. shared-sequence/Q. Letters, digits, dots, dashes and underscores.")

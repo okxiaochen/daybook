@@ -1116,7 +1116,7 @@ const EN = {
   '清单的一项': 'A checklist item', '删除这一项': 'Remove this item', '添加一项': 'Add an item', '移除': 'Remove', '添加文件': 'Add files', '每个不超过 25 MB': 'At most 25 MB each',
   '内容': 'Text', '小标题': 'Heading', '小标题，可以不填': 'Heading, if it needs one',
   '放进正文': 'Place in text', '设为封面': 'Use as cover', '封面 ✓': 'Cover ✓', '在正文里光标所在的地方插入这个文件': 'Puts this file into the text where the cursor is',
-  '在标题下面显示成一张大图，列表里显示成小图': 'Shown large under the title, and small in lists', '已放进正文。方括号里可以写一句说明': 'Placed in the text. A caption goes between the square brackets',
+  '在标题下面显示成一张大图，列表里显示成小图；正文里已经放了这张图时，标题下面不再重复': 'Shown large under the title, and small in lists; a picture the text already places is not repeated under the title', '已放进正文。方括号里可以写一句说明': 'Placed in the text. A caption goes between the square brackets',
   '想怎么写就怎么写：Markdown，可以有小标题（##）、列表、表格、引用（>）。图片和视频点上面的“放进正文”，会在光标处插入一行；连着的几行并排显示。': 'Write it the way it reads best: Markdown, with headings (##), lists, tables and quotes (>). “Place in text” above puts a picture or a video on a line at the cursor; lines of that kind in a row are shown side by side.', '这一节的内容，支持 Markdown': 'What this section says; Markdown works', '这一节是给对方看的：可以全屏大字展示': 'This section is for someone else to read: it can be shown full screen in large type',
   '删除这一节': 'Remove this section', '添加一节': 'Add a section',
   '先填标题': 'Give it a title first', '至少写一节内容、一项清单，或加一个附件': 'Write a section, add a checklist item, or attach a file', '没有保存：': 'Not saved: ',
@@ -2668,7 +2668,7 @@ function renderBriefEdit() {
     <h2 class="sec">${L('附件')}</h2>
     ${d.attachments.map((a, i) => `<div class="row files">${/^image\//.test(a.mime) ? `<img class="bthumb" src="${bsrc(a.id)}" alt="">` : ''}<span class="tx">${esc(a.name)} <span class="help">${fmtSize(a.size)} · <code>${esc(a.id)}</code></span></span>
       ${/^(image|video|audio)\//.test(a.mime) ? `<button class="btn small" data-act="be-place" data-i="${i}" title="${esc(L('在正文里光标所在的地方插入这个文件'))}">${L('放进正文')}</button>` : ''}
-      ${/^image\//.test(a.mime) ? `<button class="btn small ${d.cover === a.id ? 'on' : ''}" data-act="be-cover" data-i="${i}" aria-pressed="${d.cover === a.id}" title="${esc(L('在标题下面显示成一张大图，列表里显示成小图'))}">${d.cover === a.id ? L('封面 ✓') : L('设为封面')}</button>` : ''}
+      ${/^image\//.test(a.mime) ? `<button class="btn small ${d.cover === a.id ? 'on' : ''}" data-act="be-cover" data-i="${i}" aria-pressed="${d.cover === a.id}" title="${esc(L('在标题下面显示成一张大图，列表里显示成小图；正文里已经放了这张图时，标题下面不再重复'))}">${d.cover === a.id ? L('封面 ✓') : L('设为封面')}</button>` : ''}
       <button class="btn small" data-act="be-rm" data-what="attachments" data-i="${i}">${L('移除')}</button></div>`).join('')}
     <div class="bar tight"><button class="btn small" data-act="be-pick">${L('添加文件')}</button><input type="file" id="be-file" multiple hidden><span class="help">${L('每个不超过 25 MB')}</span></div>
     <h2 class="sec">${L('内容')}</h2>
@@ -2789,7 +2789,8 @@ function briefBody(b, src, show, zip) {
   // Every file in one archive, when there is more than one.
   const zipBtn = zip && all > 1 ? `<a class="btn small" href="${zip}" download>${L('全部下载')} · ${all}</a>` : '';
   return {
-    cover: cover ? `<figure class="bcover"><a href="${src(cover.id)}" data-zoom><img src="${src(cover.id)}" alt=""></a></figure>` : '',
+    // A cover the text already places is not shown a second time under the title; lists still use it.
+    cover: cover && !placed.has(cover.id) ? `<figure class="bcover"><a href="${src(cover.id)}" data-zoom><img src="${src(cover.id)}" alt=""></a></figure>` : '',
     files: rest.length || zipBtn ? `<div class="sec-line"><h2 class="sec">${L('附件')}</h2>${zipBtn}</div>${rest.length ? '' : `<p class="help">${L('{0} 个文件，都在正文里', all)}</p>`}` + (!rest.length ? '' : `<div class="card">${rest.map(a => `<div class="it">
       <span class="tx">${esc(a.name)}<span class="help">${fmtSize(a.size)}</span></span>
       ${inBrowser(a.mime) ? `<a class="btn small" href="${src(a.id)}" target="_blank" rel="noopener">${L('打开')}</a>` : ''}
