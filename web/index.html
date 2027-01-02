@@ -377,6 +377,22 @@
   .crumbs i:first-child { display: none; }
   /* With the sidebar beside it, the name of the app is there already. */
   @media (min-width: 901px) { html:not(.nosb) .crumbs .root, html:not(.nosb) .crumbs .root + i { display: none; } }
+  .crumbs button.swap { padding: 4px 6px; display: inline-flex; align-items: center; align-self: center; min-height: 26px; }
+  .crumbs button.swap[aria-expanded="true"] { background: var(--line); color: var(--text); }
+  /* The list that opens under it: the other briefs, to go to one from here. */
+  #swap { position: absolute; top: calc(100% - 2px); width: min(380px, calc(100% - 20px)); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); overflow: hidden; }
+  #swap .top { padding: 12px 12px 10px; border-bottom: 1px solid var(--line); }
+  #swap .top b { display: block; font-size: 13px; margin: 0 2px 8px; }
+  #swap input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  #swap input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #swap .list { max-height: min(420px, 55vh); overflow-y: auto; padding: 6px; overscroll-behavior: contain; }
+  #swap a { display: flex; align-items: baseline; gap: 8px; padding: 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14px; }
+  #swap a.at { background: var(--accent-soft); }
+  #swap a .ok { flex: none; width: 14px; color: var(--accent); }
+  #swap a .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #swap a .k { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+  #swap .none { padding: 14px 10px; color: var(--dim); font-size: 13px; }
+  @media (max-width: 900px) { #swap input { font-size: 16px; } #swap a { padding: 11px 8px; } }
   #bar-acts { flex: none; display: flex; gap: 6px; }
   #bar-acts:empty { display: none; }
   /* Tablets and phones: the sidebar becomes a drawer opened from the bar. */
@@ -1131,6 +1147,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
+  '切换资料': 'Switch brief', '没有找到': 'Nothing found', '读取中…': 'Loading…', '搜标题、话题、分类': 'Search titles, topics, kinds',
   '被这些资料引用': 'Linked from', '另一篇资料': 'another brief', '已不存在': 'no longer exists', '还有 1 篇在引用': '1 brief still links here', '还有 {0} 篇在引用': '{0} briefs still link here',
   '还没到': 'To come', '（点一下改状态）': ' (click to change)', '点一下圆点，改这一步的状态': 'Click a dot to move that step along', '没改成：这份资料刚被改过，现在显示的是最新的，请再点一次': 'Not changed: this brief was changed just now. It is shown as it stands; click again', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
   'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.', '没有已归档的资料。': 'No archived briefs.',
@@ -5927,17 +5944,65 @@ function barSync() {
   $('#topbar').classList.toggle('over', over);
   const part = barParts[page];
   $('#crumbs').innerHTML = `<button class="root" data-bar="home">Daybook</button>` + (part ? `<i>/</i><button data-bar="part">${L(part[0])}</button>` : '') +
-    (over ? `<i>/</i><button class="now" data-bar="top" title="${esc(L('回到顶部'))}">${esc(title)}</button>` : '');
+    (over ? `<i>/</i><button class="now" data-bar="top" title="${esc(L('回到顶部'))}">${esc(title)}</button>` : '') +
+    (page === 'brief' ? `<button class="swap" data-bar="swap" aria-haspopup="dialog" aria-expanded="${!!swap}" aria-label="${esc(L('切换资料'))}" title="${esc(L('切换资料'))}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5z" fill="currentColor"/></svg></button>` : '');
+  if (page !== 'brief') swapClose();
   $('#bar-acts').innerHTML = acts.map(a => `<button class="btn small" data-press="${a}">${a === 'brief-edit' ? L('编辑') : L('分享')}</button>`).join('');
 }
 $('#topbar').addEventListener('click', e => {
   const b = e.target.closest('[data-bar], [data-press]');
   if (!b) return;
   if (b.dataset.press) { const own = $(`#view [data-act="${b.dataset.press}"]`); if (own) own.click(); return; }
+  if (b.dataset.bar === 'swap') return $('#swap') ? swapClose() : swapOpen(b);
   if (b.dataset.bar === 'home') return state.limited ? openInbox('active') : openHome();
   if (b.dataset.bar === 'part') return barParts[state.page || 'day'][1]();
   $('main').scrollTo({ top: 0, behavior: 'smooth' });
 });
+// From one brief to another without the list in between. It opens on the ones
+// that lists show; a search takes in the archived ones too. The server gives
+// each reader their own list.
+let swap = null;
+function swapClose() {
+  if (!swap) return;
+  swap.el.remove(); swap = null;
+  const b = $('#crumbs .swap'); if (b) b.setAttribute('aria-expanded', 'false');
+}
+async function swapOpen(button) {
+  const el = document.createElement('div'), me = swap = { el, all: state.sideBriefs || [], hits: [], at: 0, ready: false };
+  el.id = 'swap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L('切换资料'));
+  el.innerHTML = `<div class="top"><b>${L('切换资料')}</b><input type="text" autocomplete="off" spellcheck="false" placeholder="${esc(L('搜标题、话题、分类'))}" aria-label="${esc(L('搜标题、话题、分类'))}"></div><div class="list"></div>`;
+  const head = $('#pagehead'); head.appendChild(el);
+  const box = head.getBoundingClientRect();
+  el.style.left = Math.max(10, Math.min(button.getBoundingClientRect().left - box.left, box.width - el.offsetWidth - 10)) + 'px';
+  button.setAttribute('aria-expanded', 'true');
+  el.addEventListener('input', () => { me.at = 0; swapDraw(); });
+  el.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { e.stopPropagation(); swapClose(); const b = $('#crumbs .swap'); if (b) b.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = me.hits.length; if (n) { me.at = (me.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; swapDraw(); } }
+    else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && me.hits[me.at]) { e.preventDefault(); swapGo(me.hits[me.at].id); }
+  });
+  el.addEventListener('click', e => {
+    const a = e.target.closest('[data-swap]');
+    if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); swapGo(a.dataset.swap); }
+  });
+  swapDraw(); $('#swap input').focus();
+  // What the sidebar holds is there at once; the whole list follows.
+  try { const r = await api('GET', '/api/briefs?status=all'); me.all = r.briefs || []; } catch (_) {}
+  me.ready = true;
+  if (swap === me) swapDraw();
+}
+function swapGo(id) { swapClose(); if (!state.brief || state.brief.id !== id) openBrief(id); }
+function swapDraw() {
+  const words = swap.el.querySelector('input').value.toLowerCase().split(/\s+/).filter(Boolean), here = (state.brief || {}).id;
+  swap.hits = swap.all.filter(b => words.length ? words.every(w => [b.title, b.kind || '', ...(b.tags || [])].join('\n').toLowerCase().includes(w)) : b.id === here || b.status === 'active' || keepsDone(b));
+  const word = b => b.status === 'archived' ? L('已归档') : b.status === 'done' ? L('已完成') : b.kind || '';
+  swap.el.querySelector('.list').innerHTML = swap.hits.map((b, i) => `<a href="/brief/${b.id}" data-swap="${b.id}" class="${i === swap.at ? 'at' : ''}"${b.id === here ? ' aria-current="page"' : ''}>
+    <span class="ok">${b.id === here ? '✓' : ''}</span><span class="t">${esc(b.title)}</span><span class="k">${esc(word(b))}</span></a>`).join('') || `<p class="none">${swap.ready ? L('没有找到') : L('读取中…')}</p>`;
+  const on = swap.el.querySelector('a.at'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('pointerdown', e => { if (swap && !e.target.closest('#swap, #crumbs .swap')) swapClose(); });
+window.addEventListener('popstate', swapClose);
 new MutationObserver(barSync).observe($('#view'), { childList: true });
 new ResizeObserver(() => $('main').style.setProperty('--head', $('#pagehead').offsetHeight + 'px')).observe($('#pagehead'));
 $('#nav-home').onclick = openHome;
