@@ -7,7 +7,13 @@
 
 By the end of the day, what you did is spread over coding sessions, commits and a calendar. Daybook collects it from every machine you work on and writes one short report a day. It also keeps what your AI makes for you to use later, such as a packing list, a plan or a chart, and opens it on your phone.
 
-It is one program with no dependencies, and your data is plain files on a computer of yours.
+## Why Daybook
+
+- **Nothing to fill in.** The report is written from what you already did. You only correct it.
+- **Made for people who work with AI agents.** It reads what you asked Claude Code, Codex and Cursor to do, on every machine, so work that never became a commit is counted too.
+- **Your AI can use all of it.** 71 MCP tools for Claude, ChatGPT and other agents, and a command line that does the same for scripts. See [For AI agents and scripts](#for-ai-agents-and-scripts).
+- **One place your agents share.** What one AI prepared, another can find and continue. They see who holds the test environment before they touch it.
+- **Yours.** One program with no dependencies. Your data is plain files on your own computer or server, with no account, no analytics and no API key: it uses the AI you are already signed in to.
 
 ## Features
 
@@ -28,7 +34,7 @@ These are in the beta of 0.1.26, and not yet in the finished version. See [Insta
 - **Who is using what.** A project claims a test environment or a port, and every machine and agent sees who has it.
 - **A private journal.** Drop in a line, photos or a recording during the day, and write it up later, or have your AI do it in your voice. It is kept apart from the work reports.
 - **Share links.** Give somebody one brief, journal entry or report. They need no account, see nothing else, and you can take the link back.
-- **Open to your AI.** Claude and other agents connect over MCP. You choose what each may read and change, and every change is logged.
+- **An MCP server.** Claude, ChatGPT and other agents read and write all of the above, within the limits you set.
 - **Always on, if you like.** Put Daybook on a small server of your own, and it answers your phone with every computer switched off.
 - **Backgrounds that move.** A theme can draw its own scene behind the page.
 
@@ -47,6 +53,61 @@ These are in the beta of 0.1.26, and not yet in the finished version. See [Insta
 <p align="center"><img src="docs/en-theme.png" width="800" alt="A theme made by a user, with plankton and sea plants moving behind the page"></p>
 
 <p align="center"><sub>All pictures use made-up data. The deep-sea theme is an example and does not come with Daybook; its plankton photos are by NOAA, in the public domain.</sub></p>
+
+## For AI agents and scripts
+
+### MCP
+
+In the beta, Daybook is an MCP server. Your agents can then do things like:
+
+- "File this packing list in Daybook, due Friday."
+- "What did I get done last week, and what is still open?"
+- "Is anybody using staging? If not, take it until five."
+- "Put the last 30 days of orders on my home page as a chart."
+- "Write up yesterday's journal from my photos."
+
+To connect Claude Code on the same computer, make a token and add the server:
+
+```sh
+daybook token add claude --scope all    # everything but the journal and the settings
+claude mcp add --transport http daybook http://localhost:7788/mcp \
+  --header "Authorization: Bearer dbk_…"
+```
+
+Claude on the web, ChatGPT and other apps that only take an address sign in by themselves: give them `https://<your hub>/mcp` and approve them on your own page. This needs Daybook [on a server](docs/self-hosting.md) with HTTPS.
+
+You stay in charge of what they can do:
+
+- **Each agent has its own permissions**: briefs, reports, shared state, numbers and boards, each to read or to write. The journal and the settings have to be allowed separately.
+- **Everything is on record.** `daybook audit` shows what each agent changed, and older versions of reports and briefs are kept.
+- **No tool runs a command** or reads files from your computer.
+
+### Command line
+
+Almost everything on the page can also be done from a terminal, by you, a script or an agent:
+
+```sh
+daybook show yesterday                        # read a report
+daybook note "Agreed to drop the v1 API"      # add what no tool recorded
+daybook search checkout                       # find it again
+daybook stats                                 # time per project
+daybook project roadmap storefront --draft    # have a roadmap drafted
+
+# in the beta
+daybook brief add --title "Return the jacket" --check "Print the label" --deadline 2027-01-08
+daybook state claim test-env/staging --by storefront --for 2h
+daybook metric report build_seconds 412 --project web --unit s
+daybook tool call list_briefs '{"status": "active"}'    # any MCP tool, without MCP
+```
+
+It is made for agents as much as for people:
+
+- No command stops to ask a question, and every one takes `--json`.
+- An error says how to fix it. `daybook doctor` checks the whole setup and gives a command for each problem.
+- `daybook schema` prints every command and option as JSON, so an agent can learn it in one step.
+- A Claude Code skill is installed along with it, so you can just say "note that I…" or "what did I do yesterday?"
+
+All commands are in [docs/usage.md](docs/usage.md). The MCP tools, permissions and REST API are in [docs/hub.md](docs/hub.md).
 
 ## Install
 
@@ -102,14 +163,12 @@ In the beta:
 | To | Do this |
 |---|---|
 | Have your AI file a brief | Ask it: "make this a brief in Daybook" |
-| Connect an AI on another machine or in the cloud | **Settings → Agents** |
+| Connect an AI over MCP | **Settings → Agents**, or see [MCP](#mcp) |
 | Open Daybook on your phone | On your own network, run `daybook config set listen lan`, then `daybook access`. From anywhere, [put it on a server](docs/self-hosting.md). |
 | Show somebody one page | Click **Share** on it |
 | Put a chart on the home page | Ask your AI, e.g. "show last month's visitors as a heatmap" |
 | Take a shared environment | `daybook state claim test-env/staging --by my-project` |
 | Save or move everything | `daybook backup`, and `daybook restore` on the other machine |
-
-[docs/usage.md](docs/usage.md) has the commands and details, and [docs/hub.md](docs/hub.md) is the reference for agents and scripts.
 
 ## Privacy
 

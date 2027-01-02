@@ -7,7 +7,13 @@
 
 忙了一天，做过的事散落在 AI 编程对话、代码提交和日历里。Daybook 从你用的每台电脑上把它们收集起来，每天写成一份简短的日报。AI 替你整理的东西也可以存在这里，比如行李清单、计划和图表，出门时用手机打开。
 
-它只有一个程序，不依赖别的软件，数据以普通文件的形式存在你自己的电脑上。
+## 为什么用 Daybook
+
+- **什么都不用填**：日报根据你已经做过的事写成，你只需要改改不对的地方。
+- **为用 AI 干活的人设计**：它会读取你在每台电脑上让 Claude Code、Codex 和 Cursor 做了什么，没有变成提交的工作也算在内。
+- **你的 AI 全都能用**：有 71 个 MCP 工具，给 Claude、ChatGPT 等 AI 使用；命令行也能做同样的事，方便写脚本。见[给 AI 和脚本用](#给-ai-和脚本用)。
+- **多个 AI 共用一个地方**：一个 AI 准备的资料，另一个能找到并接着做。动测试环境之前，它们能先看到现在是谁在用。
+- **数据是你自己的**：只有一个程序，不依赖别的软件。数据是普通文件，存在你自己的电脑或服务器上。不用注册，没有统计，也不需要 API key，用的就是你已经登录的 AI。
 
 ## 功能
 
@@ -28,7 +34,7 @@
 - **谁在用什么**：项目可以占用测试环境或端口，每台电脑和每个 AI 都能看到现在是谁在用。
 - **私人日记**：白天随手记一句话、几张照片或一段录音，之后自己写，或让 AI 用你的口吻写成日记。日记和工作日报分开存放。
 - **分享链接**：把一份资料、一篇日记或一份日报发给别人。对方不用登录，也看不到别的内容，链接随时可以收回。
-- **AI 可以直接使用**：Claude 等 AI 通过 MCP 连接。每个 AI 能看什么、改什么由你决定，改动都有记录。
+- **MCP 服务器**：Claude、ChatGPT 等 AI 可以读写上面这些内容，权限由你决定。
 - **可以一直在线**：把 Daybook 放到自己的小服务器上，电脑全关了，手机也能打开。
 - **会动的背景**：皮肤可以在页面后面画自己的场景。
 
@@ -47,6 +53,61 @@
 <p align="center"><img src="docs/zh-theme.png" width="800" alt="用户自己做的皮肤，浮游生物和海底植物在页面后面动"></p>
 
 <p align="center"><sub>图里都是虚构的数据。深海皮肤只是示例，Daybook 不自带；浮游生物照片来自 NOAA，属于公有领域。</sub></p>
+
+## 给 AI 和脚本用
+
+### MCP
+
+测试版的 Daybook 就是一个 MCP 服务器。连上以后，可以这样对 AI 说：
+
+- “把这份行李清单存到 Daybook，周五截止。”
+- “我上周做完了什么，还有什么没做完？”
+- “有人在用 staging 吗？没有的话占用到五点。”
+- “把最近 30 天的订单画成图，放到首页。”
+- “根据照片把昨天的日记写出来。”
+
+连接同一台电脑上的 Claude Code：先生成一个 token，再添加服务器。
+
+```sh
+daybook token add claude --scope all    # 除了日记和设置，都可以用
+claude mcp add --transport http daybook http://localhost:7788/mcp \
+  --header "Authorization: Bearer dbk_…"
+```
+
+网页版 Claude、ChatGPT 等只能填地址的 App 会自己登录：填上 `https://<你的地址>/mcp`，然后在你自己的页面上批准。这需要先把 Daybook [放到服务器上](docs/self-hosting.md)，并且有 HTTPS。
+
+它们能做什么，由你决定：
+
+- **每个 AI 单独设权限**：资料、日报、占用状态、数字和面板，可以分别设成只读或可写。日记和设置要另外允许。
+- **改动都有记录**：`daybook audit` 能看到每个 AI 改了什么，日报和资料的旧版本也会保留。
+- **没有任何工具能运行命令**，也不能读取你电脑上的文件。
+
+### 命令行
+
+页面上能做的事，在终端里几乎都能做。你自己、脚本和 AI 都可以用：
+
+```sh
+daybook show yesterday                        # 看日报
+daybook note "和支付团队开会，决定下线 v1 API"     # 补一条没有记录的事
+daybook search 结账                            # 搜索
+daybook stats                                 # 每个项目花了多少时间
+daybook project roadmap storefront --draft    # 让 AI 起草路线图
+
+# 测试版
+daybook brief add --title "退外套" --check "打印标签" --deadline 2027-01-08
+daybook state claim test-env/staging --by storefront --for 2h
+daybook metric report build_seconds 412 --project web --unit s
+daybook tool call list_briefs '{"status": "active"}'    # 不用 MCP，也能调用任何 MCP 工具
+```
+
+它既给人用，也给 AI 用：
+
+- 命令不会停下来等你回答，而且都支持 `--json`。
+- 出错时会说明怎么修。`daybook doctor` 检查整套设置，给每个问题附上修复命令。
+- `daybook schema` 用 JSON 列出所有命令和选项，AI 读一次就会用。
+- 安装时会带上一个 Claude Code skill，直接说“记一下……”或“我昨天做了什么”就行。
+
+全部命令见 [docs/usage.md](docs/usage.md)，MCP 工具、权限和 REST API 见 [docs/hub.md](docs/hub.md)，两份都是英文。
 
 ## 安装
 
@@ -96,14 +157,12 @@ curl -fsSL https://raw.githubusercontent.com/okxiaochen/daybook/main/install.sh 
 | 想做什么 | 怎么做 |
 |---|---|
 | 让 AI 存一份资料 | 对它说“整理成一份资料，存到 Daybook” |
-| 连接其他电脑或云端的 AI | **设置 → Agent 接入** |
+| 用 MCP 连接 AI | **设置 → Agent 接入**，或见 [MCP](#mcp) |
 | 在手机上打开 | 在自家网络里：先运行 `daybook config set listen lan`，再运行 `daybook access`。在外面也要用：[放到服务器上](docs/self-hosting.md) |
 | 给别人看某一页 | 在那一页点 **分享** |
 | 在首页放一张图表 | 对 AI 说，比如“把上个月的访客画成热力图” |
 | 占用共享环境 | `daybook state claim test-env/staging --by my-project` |
 | 备份或搬家 | `daybook backup`，在另一台机器上运行 `daybook restore` |
-
-更多命令和细节见 [docs/usage.md](docs/usage.md)，给 AI 和脚本看的完整说明在 [docs/hub.md](docs/hub.md)，两份都是英文。
 
 ## 隐私
 
