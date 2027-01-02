@@ -1,31 +1,64 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Daybook</h1>
-<p align="center">A work journal that writes itself, and a place for what your AI prepares for you.</p>
+<p align="center"><b>You and your AI agents do the work. Daybook remembers it.</b></p>
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center"><img src="docs/en-demo.gif" width="800" alt="A 19-second tour of Daybook: the home page, a day's report, a trip brief being ticked off, a board of numbers, and a theme with a moving background"></p>
 
-Daybook reads your Claude Code, Codex and Cursor sessions, git commits and calendar on every machine you use, and writes one short report a day. Your agents can use it too, over MCP or the command line.
+You told three agents what to do on two machines today. Git shows four commits. Daybook knows the rest, and writes it up for you.
 
-## Features
+<table>
+<tr>
+<td width="46%" valign="middle">
 
-- **Daily reports.** What you did in each project, how long it took and what is left open. Your edits are never overwritten.
-- **Reviews and roadmaps.** A month, a quarter or a year written up when you ask.
-- **Briefs** ᵝ. Lists, trips and plans your AI files for you, to open and tick off on your phone.
-- **Boards** ᵝ. The numbers you look at every day. Ask your AI for a chart and it keeps itself up to date.
-- **Shared state** ᵝ. Your agents see who is using a test environment or a port before they touch it.
-- **Journal** ᵝ. A private diary with photos, kept apart from work.
-- **MCP and command line.** 71 MCP tools ᵝ, with permissions for each agent, and a command for almost everything.
-- **Yours.** One program, plain files, no account and no API key. It runs on your Mac, or on a small server of your own ᵝ.
+### Your day, already written
 
-<sub>ᵝ In the beta of 0.1.26, not yet in the finished version.</sub>
+It reads what you asked Claude Code, Codex and Cursor to do, your commits and your calendar, on every machine, and turns them into one short report: what got done, how long it took, what is still open.
 
-| | |
-|---|---|
-| <img src="docs/en-day.png" alt="A day's report, by project, with the time spent"> | <img src="docs/en-brief.png" alt="A brief for a weekend trip, with a checklist and a timeline"> |
-| <img src="docs/en-board.png" alt="A board of numbers and charts"> | <img src="docs/en-theme.png" alt="A theme made by a user, with plankton moving behind the page"> |
+You fill in nothing. What you correct stays corrected.
 
-<sub>Made-up data. The deep-sea theme is an example and does not come with Daybook. Plankton photos: NOAA, public domain.</sub>
+</td>
+<td width="54%"><img src="docs/en-day.png" alt="A day's report, by project, with the time spent"></td>
+</tr>
+<tr>
+<td width="54%"><img src="docs/en-brief.png" alt="A brief for a weekend trip, with a checklist and a timeline"></td>
+<td width="46%" valign="middle">
+
+### Good answers don't get lost in the chat ᵝ
+
+Your AI planned the trip. Now it's ten messages up, on the wrong device. Have it file a **brief** instead, and open it on your phone: tick things off, see what is left to pay, hold the booking up at the counter.
+
+</td>
+</tr>
+<tr>
+<td width="46%" valign="middle">
+
+### Ask for a chart once ᵝ
+
+"Put the last 30 days of orders on my home page." Your AI sets it up, and from then on it updates by itself, without the AI.
+
+</td>
+<td width="54%"><img src="docs/en-board.png" alt="A board of numbers and charts"></td>
+</tr>
+<tr>
+<td width="54%"><img src="docs/en-theme.png" alt="A theme made by a user, with plankton moving behind the page"></td>
+<td width="46%" valign="middle">
+
+### Make it look like yours
+
+Ask your AI for a theme. It can even bring a moving background ᵝ.
+
+</td>
+</tr>
+</table>
+
+**One memory for all your agents ᵝ.** What Claude filed yesterday, Codex can pick up today. They also see who is using staging before they break it. 71 MCP tools, and you decide what each agent may touch.
+
+**No API key, no account, no lock-in.** It writes with the AI you already pay for. It is one program, and your data is plain files on your Mac, or on a small server of your own ᵝ.
+
+**Also:** monthly and yearly reviews, project roadmaps, a private journal with photos ᵝ, share links ᵝ, and a command for almost everything.
+
+<sub>ᵝ In the beta of 0.1.26, not yet in the finished version. Pictures use made-up data. The deep-sea theme is an example and does not come with Daybook. Plankton photos: NOAA, public domain.</sub>
 
 ## Install
 

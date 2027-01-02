@@ -1,31 +1,64 @@
 <p align="center"><img src="docs/icon.png" width="128" alt=""></p>
 <h1 align="center">Daybook</h1>
-<p align="center">自动写好的工作日报，也存放 AI 替你准备的资料。</p>
+<p align="center"><b>你和 AI 一起干的活，Daybook 替你记着。</b></p>
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
 <p align="center"><img src="docs/zh-demo.gif" width="800" alt="Daybook 19 秒演示：首页、一天的日报、勾选旅行资料里的清单、数字面板，以及背景会动的皮肤"></p>
 
-Daybook 从你用的每台电脑上读取 Claude Code、Codex 和 Cursor 的对话、git 提交和日历，每天写成一份简短的日报。你的 AI 也能通过 MCP 或命令行使用它。
+今天你在两台电脑上指挥三个 AI 干活，git 里却只有四个提交。剩下的 Daybook 都知道，还会替你写出来。
 
-## 功能
+<table>
+<tr>
+<td width="46%" valign="middle">
 
-- **日报**：每个项目做了什么、花了多久、还剩什么没做完。你改过的内容不会被覆盖。
-- **总结和路线图**：需要时生成月、季度或年度总结。
-- **资料** ᵝ：AI 替你存好清单、行程和计划，在手机上打开、逐项打勾。
-- **面板** ᵝ：每天要看的数字。让 AI 画一张图，之后它会自己更新。
-- **占用状态** ᵝ：动测试环境或端口之前，AI 能先看到现在是谁在用。
-- **日记** ᵝ：可以放照片的私人日记，和工作分开。
-- **MCP 和命令行**：71 个 MCP 工具 ᵝ，每个 AI 单独设权限；几乎所有功能都有对应的命令。
-- **数据是你自己的**：只有一个程序，数据是普通文件，不用注册，也不需要 API key。可以装在 Mac 上，也可以放到自己的小服务器上 ᵝ。
+### 日报已经写好了
 
-<sub>ᵝ 目前在 0.1.26 测试版里，正式版还没有。</sub>
+它读取你在每台电脑上让 Claude Code、Codex 和 Cursor 做的事，加上提交和日历，写成一份简短的日报：做完了什么、花了多久、还剩什么。
 
-| | |
-|---|---|
-| <img src="docs/zh-day.png" alt="按项目写好的日报，附上花的时间"> | <img src="docs/zh-brief.png" alt="一份周末旅行资料，有清单和时间线"> |
-| <img src="docs/zh-board.png" alt="数字和图表面板"> | <img src="docs/zh-theme.png" alt="用户自己做的皮肤，浮游生物在页面后面动"> |
+你什么都不用填。改过的地方也不会被覆盖。
 
-<sub>图里是虚构的数据。深海皮肤只是示例，Daybook 不自带。浮游生物照片来自 NOAA，属于公有领域。</sub>
+</td>
+<td width="54%"><img src="docs/zh-day.png" alt="按项目写好的日报，附上花的时间"></td>
+</tr>
+<tr>
+<td width="54%"><img src="docs/zh-brief.png" alt="一份周末旅行资料，有清单和时间线"></td>
+<td width="46%" valign="middle">
+
+### 好答案不再埋在聊天记录里 ᵝ
+
+AI 帮你排好了行程，要用时却得在另一台设备的聊天记录里往上翻。让它存成一份**资料**，用手机打开：逐项打勾，看还有多少钱没付，到柜台前把预订号放大给对方看。
+
+</td>
+</tr>
+<tr>
+<td width="46%" valign="middle">
+
+### 图表只要说一次 ᵝ
+
+“把最近 30 天的订单放到首页。”AI 设置好以后，图会自己更新，不用再找 AI。
+
+</td>
+<td width="54%"><img src="docs/zh-board.png" alt="数字和图表面板"></td>
+</tr>
+<tr>
+<td width="54%"><img src="docs/zh-theme.png" alt="用户自己做的皮肤，浮游生物在页面后面动"></td>
+<td width="46%" valign="middle">
+
+### 换成你喜欢的样子
+
+让 AI 给你做一个皮肤，还可以带会动的背景 ᵝ。
+
+</td>
+</tr>
+</table>
+
+**所有 AI 共用一份记忆 ᵝ**：Claude 昨天存的资料，Codex 今天能接着用。动 staging 之前，它们也能先看到是谁在用。一共 71 个 MCP 工具，每个 AI 能碰什么由你决定。
+
+**不用 API key，不用注册，随时能带走**：写日报用的是你已经在付费的 AI。Daybook 只有一个程序，数据是普通文件，放在你的 Mac 上，或者你自己的小服务器上 ᵝ。
+
+**还有**：月度和年度总结、项目路线图、能放照片的私人日记 ᵝ、分享链接 ᵝ，几乎所有功能都有对应的命令。
+
+<sub>ᵝ 目前在 0.1.26 测试版里，正式版还没有。图里是虚构的数据。深海皮肤只是示例，Daybook 不自带。浮游生物照片来自 NOAA，属于公有领域。</sub>
 
 ## 安装
 
