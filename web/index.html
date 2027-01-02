@@ -1111,7 +1111,7 @@ const EN = {
   'AI = 自动生成；你 = 在网页上改的；命令行 = 你或其他 AI 用命令改的': 'AI = generated; You = edited on this page; Command line = you or another AI using commands',
   '二维码': 'QR code', '点一下放大': 'Tap to enlarge', '这段内容太长，画不成二维码。': 'This is too long to draw as a QR code.', '用另一台设备的相机扫一下，就能打开。': 'Point another device\'s camera at it to open the link.',
   '合计': 'Total', '已结': 'Settled', '未结': 'Open', '不计': 'Not counted', '有 {0} 行读不出金额，没有算进去。': '{0} line(s) have an amount that cannot be read, and are left out.',
-  '已复制 {0}': 'Copied {0}', '全部下载': 'Download all', '{0} 个文件，都在正文里': '{0} files, all placed in the text',
+  '已复制 {0}': 'Copied {0}', '全部下载': 'Download all', '下载正文里的文件': 'Download the files in the text',
   '等回复': 'Waiting on…', '这件事卡在别人那里：记下在等谁，过几天没消息就提醒你。': 'Held up by somebody else: note who, and be reminded after some days without a word.',
   '在等 {0}': 'Waiting on {0}', '第 {0} 天': 'day {0}', '{0} 起': 'since {0}', '{0} 跟进过': 'asked again {0}', '该跟进了': 'time to ask again', '{0} 天没消息就提醒': 'reminds after {0} days without a word',
   '跟进过了': 'I asked again', '有回复了': 'Got an answer', '修改': 'Change', '在等谁、等什么，比如：商家退款': 'Who or what, e.g. the shop, for the refund', '从哪天开始等': 'Since', '几天没消息提醒我': 'Remind me after (days)',
@@ -2684,7 +2684,8 @@ function briefRow(b, opts) {
   if (b.area && !state.area && !state.heldTo) bits.push(L(AREA[b.area]));
   // How far along it is, unless the mark has said all there is to say.
   if (b.checklist_total && !(left > 0 && !b.checklist_done)) bits.push(`${b.checklist_done}/${b.checklist_total}`);
-  if (b.attachments) bits.push(L('{0} 个附件', b.attachments));
+  // Pictures in the text are part of it, not files still to look at.
+  if (b.loose_attachments) bits.push(L('{0} 个附件', b.loose_attachments));
   if (b.source_agent) bits.push(esc(b.source_agent));
   const line = marks.join('') + (bits.length ? `<span>${bits.join(' · ')}</span>` : '');
   const text = `${esc(b.title)}${line ? `<span class="help brow">${line}</span>` : ''}`, thumb = b.cover ? `<img class="bthumb" src="${bsrc(b.cover)}" alt="" loading="lazy">` : '';
@@ -3059,7 +3060,7 @@ function renderBrief() {
   $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
     <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.filter(Boolean).join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
-    ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${linkedFrom()}${log}</div></div>`;
+    ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${body.zip}${linkedFrom()}${log}</div></div>`;
   briefContents();
   if (!state.limited) withRefs(briefRefs(b), stepButtons);
 }
@@ -3097,14 +3098,16 @@ function briefBody(b, src, show, zip) {
   }).join('');
   const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover), all = (b.attachments || []).length;
   // Every file in one archive, when there is more than one.
-  const zipBtn = zip && all > 1 ? `<a class="btn small" href="${zip}" download>${L('全部下载')} · ${all}</a>` : '';
+  const zipBtn = zip && all > 1 ? `<a class="btn small" href="${zip}" download>${L(rest.length ? '全部下载' : '下载正文里的文件')}</a>` : '';
   return {
     // A cover the text already places is not shown a second time under the title; lists still use it.
     cover: cover && !placed.has(cover.id) ? `<figure class="bcover"><a href="${src(cover.id)}" data-zoom><img src="${src(cover.id)}" alt=""></a></figure>` : '',
-    files: rest.length || zipBtn ? `<div class="sec-line"><h2 class="sec">${L('附件')}</h2>${zipBtn}</div>${rest.length ? '' : `<p class="help">${L('{0} 个文件，都在正文里', all)}</p>`}` + (!rest.length ? '' : `<div class="card">${rest.map(a => `<div class="it">
+    // With every file in the text there is nothing to list: only the archive is offered, under the text.
+    zip: !rest.length && zipBtn ? `<p>${zipBtn}</p>` : '',
+    files: !rest.length ? '' : `<div class="sec-line"><h2 class="sec">${L('附件')}</h2>${zipBtn}</div><div class="card">${rest.map(a => `<div class="it">
       <span class="tx">${esc(a.name)}<span class="help">${fmtSize(a.size)}</span></span>
       ${inBrowser(a.mime) ? `<a class="btn small" href="${src(a.id)}" target="_blank" rel="noopener">${L('打开')}</a>` : ''}
-      <a class="btn small" href="${src(a.id)}?download=1" download="${esc(a.name)}">${L('下载')}</a></div>`).join('')}</div>`) : '',
+      <a class="btn small" href="${src(a.id)}?download=1" download="${esc(a.name)}">${L('下载')}</a></div>`).join('')}</div>`,
     sections,
   };
 }
@@ -3522,7 +3525,7 @@ async function sharedBoot(secret) {
     head = `<header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
     body = `${(b.checklist || []).length ? `<h2 class="sec">${L('清单')}</h2><div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" disabled aria-pressed="${c.done}">
         <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${checkText(b, c)}</span></button>`).join('')}</div>` : ''}
-      ${parts.files}${parts.sections}`;
+      ${parts.files}${parts.sections}${parts.zip}`;
   } else if (d.kind === 'journal') {
     const titled = /^\s*#\s+\S/.test(d.day.entry.text_md);
     head = titled ? '' : dated;

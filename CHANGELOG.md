@@ -129,6 +129,7 @@ the release notes and does not publish a version without one.
 - 列表里的资料如果清单还没勾完，会用醒目的标签写出还剩几项待办，不再只是一个灰色的“0/3”。
 - 列表里资料下面的话题标签可以点了，点一下打开那个话题的页面。
 - 修复：在资料页勾选清单后，侧边栏里的进度（比如“2/4”）不会马上变；连着快速勾几项时，页面可能把其中一项显示成没勾。
+- 资料的附件数只算单独挂着的文件，正文里的配图和封面不再算进去；文件都在正文里的资料，不再列“附件”一栏，只在正文后面留一个下载按钮。
 
 ### English
 - New: briefs. Have an AI file what you will need away from the keyboard (a shopping list, installation steps, return labels) as a brief in Daybook. Open it on your phone, tick its items, download or print its files; Show puts the part meant for a shop assistant on the whole screen in large type. Mark it done or archive it and it is filed under that day, where search still finds it. Briefs appear on the home page and in the sidebar once there is one.
@@ -252,6 +253,7 @@ the release notes and does not publish a version without one.
 - A brief in a list whose checklist is not finished says how many items are left in a mark that stands out, where it used to be a grey “0/3”.
 - The topics under a brief in a list can be clicked: each opens its page.
 - Fixed: ticking an item of a brief left its count in the sidebar (“2/4”, say) as it was until the page was opened again, and of several ticked quickly one could be shown as not ticked.
+- The number of files a brief shows counts only the ones on their own, no longer the pictures in its text or its cover. A brief whose files are all in its text has no Files section any more, only a button under the text to download them.
 
 ## 0.1.25 — 2026-12-24
 

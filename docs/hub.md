@@ -545,6 +545,7 @@ fixed but the title; see [Written freely](#written-freely).
 | `kind` | The kind it is sorted into: one of the names on your own list, see [Kinds](#kinds). A name that is not on the list is refused; an empty string takes the brief out of its kind. |
 | `status` | `active` (in the inbox), `done` (you did what it was for) or `archived` (put away without that). |
 | `pinned` | Keeps a long-lived brief on the home page. False by default; it changes nothing for a brief that is there anyway. See [What the home page lists](#what-the-home-page-lists). |
+| `attachments`, `loose_attachments` | In a list: how many files the brief has, and how many of them stand on their own, neither placed in the text nor the cover. The page shows the second. |
 | `open_lines`, `open_amounts` | In a list: how many lines of its [ledgers](#written-freely) are still open, and what they come to. Worked out when read. |
 | `waiting` | Who the brief is held up by, and since when: see [Waiting on someone](#waiting-on-someone). |
 | `source_agent` | Who wrote it. The token's name, unless the writer says otherwise. |

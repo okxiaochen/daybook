@@ -2558,8 +2558,19 @@ func TestABriefIsWrittenFreely(t *testing.T) {
 	if got := placedFiles(b.Sections); len(got) != 2 || got[0] != gate {
 		t.Fatalf("placed: %v", got)
 	}
-	if sum := b.summary(); sum.Cover != gate {
-		t.Fatalf("the list entry carries the cover: %+v", sum)
+	if sum := b.summary(); sum.Cover != gate || sum.Files != 2 || sum.Loose != 0 {
+		t.Fatalf("the list entry carries the cover, and pictures in the text are not files on their own: %+v", sum)
+	}
+	// A file beside the text counts, and so does a picture once its line is
+	// gone; a cover that is only the cover does not.
+	loose := b
+	loose.Attachments = append(append([]AttachmentRef{}, b.Attachments...), AttachmentRef{ID: ticket})
+	if n := loose.summary().Loose; n != 1 {
+		t.Fatalf("one file beside the text, counted %d", n)
+	}
+	loose.Sections = nil
+	if n := loose.summary().Loose; n != 2 {
+		t.Fatalf("nothing placed, a cover and two files, counted %d", n)
 	}
 
 	// A file that does not exist is said so to the one who wrote the line.

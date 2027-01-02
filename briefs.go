@@ -306,12 +306,15 @@ type BriefSummary struct {
 	Done        int       `json:"checklist_done"`
 	Total       int       `json:"checklist_total"`
 	Files       int       `json:"attachments"`
-	Standing    bool      `json:"standing,omitempty"`
-	Kind        string    `json:"kind,omitempty"`
-	Area        string    `json:"area,omitempty"`
-	Cover       string    `json:"cover,omitempty"`
-	Project     string    `json:"project,omitempty"`
-	Waiting     *Waiting  `json:"waiting,omitempty"`
+	// Loose are the files on their own: neither placed in the text nor the
+	// cover. Only these are something more to open.
+	Loose    int      `json:"loose_attachments"`
+	Standing bool     `json:"standing,omitempty"`
+	Kind     string   `json:"kind,omitempty"`
+	Area     string   `json:"area,omitempty"`
+	Cover    string   `json:"cover,omitempty"`
+	Project  string   `json:"project,omitempty"`
+	Waiting  *Waiting `json:"waiting,omitempty"`
 	// What its ledgers still have open: how many lines, and what they come
 	// to in each unit.
 	OpenLines   int      `json:"open_lines,omitempty"`
@@ -324,6 +327,12 @@ func (b Brief) summary() BriefSummary {
 		SourceAgent: b.SourceAgent, Deadline: b.Deadline, Created: b.Created, Updated: b.Updated, Closed: b.Closed, Deleted: b.Deleted,
 		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Kind: b.Kind, Area: b.Area, Cover: b.Cover, Project: b.Project, Waiting: b.Waiting, URL: b.URL}
 	s.OpenLines, s.OpenAmounts = briefOpen(b)
+	placed := placedFiles(b.Sections)
+	for _, a := range b.Attachments {
+		if a.ID != b.Cover && !contains(placed, a.ID) {
+			s.Loose++
+		}
+	}
 	for _, c := range b.Checklist {
 		if c.Done {
 			s.Done++
