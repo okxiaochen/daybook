@@ -124,6 +124,7 @@ the release notes and does not publish a version without one.
 - 看某一天、一份资料、一个项目、一篇总结或一个话题时，顶部栏多了一个小箭头：点开就能搜索并直接切到另一个，不用先回列表。资料平时列出进行中和长期保留的，搜索时也包括已完成和已归档的；键盘上下键选、回车打开。
 - 资料页上可以直接拖动分类的标题来调整顺序（手机上长按再拖），松手自动保存，侧边栏跟着变，不用再进“分类”里改。
 - 电脑上侧边栏的字小了一号，行也更紧凑，一屏能看到更多；手机上不变。
+- 资料页更宽敞：内容短的资料不再在旁边列目录，整页都留给正文；长资料的正文也更宽。表格占满整个宽度，文字会自动换行，列太多、太窄时才需要左右滑。顶部栏切换资料的列表按分类分组，正在看的那份整行高亮。
 - 列表里的资料如果清单还没勾完，会用醒目的标签写出还剩几项待办，不再只是一个灰色的“0/3”。
 - 列表里资料下面的话题标签可以点了，点一下打开那个话题的页面。
 
@@ -244,6 +245,7 @@ the release notes and does not publish a version without one.
 - The bar above a day, a brief, a project, a review or a topic has a small arrow: it opens a list to search and go straight to another one, without the list page in between. For briefs it shows the ones in progress and the kept ones, and a search takes in finished and archived ones as well. Up, Down and Enter work.
 - On the page of briefs a kind is moved by dragging its heading (on a phone, hold it a moment first). The order is saved when you let go and the sidebar follows; there is no need to open Kinds for it.
 - On a computer the sidebar is set in smaller type with tighter rows, so more of it fits; on a phone it stays as it was.
+- A brief has more room: a short one no longer lists its contents beside it and keeps the whole page for its text, and a long one is wider. Tables take the full width and wrap, and scroll sideways only when the columns would get too narrow. The list for switching briefs in the bar is grouped by kind, with the one being read highlighted.
 - A brief in a list whose checklist is not finished says how many items are left in a mark that stands out, where it used to be a grey “0/3”.
 - The topics under a brief in a list can be clicked: each opens its page.
 
