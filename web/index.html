@@ -518,6 +518,11 @@
   .card .it .help.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
   .ref-gone { color: var(--dim); text-decoration: underline dashed 1px; text-underline-offset: 3px; }
   .ref-gone small { display: inline-block; margin-left: 5px; font-size: .8em; text-decoration: none; }
+  .kmoves { display: inline-flex; gap: 2px; margin-left: 8px; }
+  .kmove { border: 0; background: none; color: var(--dim); font: inherit; font-size: 14px; line-height: 1; min-width: 28px; min-height: 28px; border-radius: 6px; cursor: pointer; }
+  .kmove:hover:not(:disabled) { background: var(--line); color: var(--text); }
+  .kmove:disabled { opacity: .3; cursor: default; }
+  @media (pointer: coarse) { .kmove { min-width: 38px; min-height: 36px; } }
   .mark { border-radius: 99px; padding: 1px 9px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
   .mark.wait { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
   .mark.wait.due { background: var(--warn-soft); color: var(--warn); }
@@ -2675,9 +2680,12 @@ function drawInbox() {
     if (kinds.length) {
       // What nobody has sorted yet comes first: it is the one thing here that asks for something.
       if (loose.length) body += head(L('未分类'), state.limited ? '' : L('给它选一个分类，它就归过去')) + card(live.map(b => briefRow(b, { grouped: true, pick: !state.limited })), fold('', past, !state.limited));
-      body += kinds.map(k => {
+      // The order of the kinds is the user's, and is changed where it is seen.
+      const arrow = (k, d, off, label) => `<button type="button" class="kmove" data-act="kind-move" data-kind="${esc(k.name)}" data-d="${d}" ${off ? 'disabled' : ''} title="${esc(label)}" aria-label="${esc(k.name + ' · ' + label)}">${d < 0 ? '↑' : '↓'}</button>`;
+      const arrows = (k, i) => state.limited || kinds.length < 2 ? '' : `<span class="kmoves">${arrow(k, -1, i === 0, L('上移'))}${arrow(k, 1, i === kinds.length - 1, L('下移'))}</span>`;
+      body += kinds.map((k, i) => {
         const of = here.filter(b => b.kind === k.name), shown = of.filter(b => b.status === 'active' || k.keep);
-        return head(esc(k.name), shown.length || '') + (card(shown.map(b => briefRow(b, { grouped: true })), fold(k.name, k.keep ? [] : of.filter(b => b.status === 'done'))) || `<p class="help">${L('这一类还没有资料。')}</p>`);
+        return head(esc(k.name), (shown.length || '') + arrows(k, i)) + (card(shown.map(b => briefRow(b, { grouped: true })), fold(k.name, k.keep ? [] : of.filter(b => b.status === 'done'))) || `<p class="help">${L('这一类还没有资料。')}</p>`);
       }).join('');
     } else {
       const now = live.filter(b => !b.standing), kept = live.filter(b => b.standing);
@@ -2692,6 +2700,33 @@ function drawInbox() {
     ${trash ? '' : areaSegs(r.briefs)}
     ${trash ? `<p class="help" style="margin-top:10px">${L('删除的资料在这里保留 {0} 天，之后连同只有它用到的附件一起清除。', trash.trash_days)}</p>` : ''}
     ${body || `<div class="empty"><p>${state.area && r.briefs.length ? L('没有标为“{0}”的资料。', L(AREA[state.area])) : none}</p></div>`}`;
+}
+// Moves a kind up or down by one. The page follows at once, with the kind
+// under the finger where it was, and the order is saved behind it, one save
+// after the other. The list is read again before it is written: what is not
+// in a saved list is removed, and another device may have added a kind.
+let kindSave = Promise.resolve(), kindMoves = 0;
+function moveKind(name, d) {
+  const list = state.kinds.slice(), i = list.findIndex(k => k.name === name), j = i + d;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  const at = () => [...document.querySelectorAll('#view .kmove')].filter(b => b.dataset.kind === name), top = () => at()[0].getBoundingClientRect().top;
+  const was = top();
+  state.kinds = list; drawInbox(); renderSide();
+  $('main').scrollTop += top() - was;
+  const same = at().find(b => +b.dataset.d === d), on = same.disabled ? at().find(b => !b.disabled) : same;
+  if (on) on.focus({ preventScroll: true });
+  const order = list.map(k => k.name), mine = ++kindMoves;
+  kindSave = kindSave.then(async () => {
+    try {
+      const now = (await api('GET', '/api/briefs?status=shown')).kinds || [], place = k => { const p = order.indexOf(k.name); return p < 0 ? order.length : p; };
+      const r = await api('PUT', '/api/brief-kinds', { kinds: now.sort((a, b) => place(a) - place(b)).map(k => ({ name: k.name, keep: k.keep, was: k.name })) });
+      if (mine === kindMoves) takeKinds(r);
+    } catch (err) {
+      toast(L('失败：') + err.message);
+      if (mine === kindMoves) { if (state.page === 'inbox') openInbox(); loadSideBriefs(); }
+    }
+  });
 }
 // A brief in the trash: it cannot be opened, only brought back or removed.
 function trashRow(b, days) {
@@ -5368,6 +5403,7 @@ $('#view').addEventListener('click', async e => {
       try { await api('DELETE', '/api/shares/' + encodeURIComponent(t.dataset.id)); } catch (err) { toast(L('失败：') + err.message); return; }
       return openConfig();
     case 'kinds-edit': return openKinds();
+    case 'kind-move': return moveKind(t.dataset.kind, +t.dataset.d);
     case 'kind-fold': { const k = t.dataset.kind; state.kindOpen = state.kindOpen || {}; state.kindOpen[k] = !state.kindOpen[k]; return drawInbox(); }
     case 'wait-edit': { state.waitForm = true; renderBrief(); const el = $('#wait-on'); if (el) el.focus(); return; }
     case 'wait-cancel': state.waitForm = false; return renderBrief();
