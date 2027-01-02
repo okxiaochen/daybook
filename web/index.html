@@ -1147,6 +1147,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
+  '切换日期': 'Switch day', '搜日期、标题、话题': 'Search dates, titles, topics', '切换项目': 'Switch project', '搜项目': 'Search projects', '切换总结': 'Switch review', '搜年份、季度、月份': 'Search years, quarters, months', '切换话题': 'Switch topic', '搜话题': 'Search topics', '还没写': 'Not written',
   '切换资料': 'Switch brief', '没有找到': 'Nothing found', '读取中…': 'Loading…', '搜标题、话题、分类': 'Search titles, topics, kinds',
   '被这些资料引用': 'Linked from', '另一篇资料': 'another brief', '已不存在': 'no longer exists', '还有 1 篇在引用': '1 brief still links here', '还有 {0} 篇在引用': '{0} briefs still link here',
   '还没到': 'To come', '（点一下改状态）': ' (click to change)', '点一下圆点，改这一步的状态': 'Click a dot to move that step along', '没改成：这份资料刚被改过，现在显示的是最新的，请再点一次': 'Not changed: this brief was changed just now. It is shown as it stands; click again', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
@@ -5945,8 +5946,8 @@ function barSync() {
   const part = barParts[page];
   $('#crumbs').innerHTML = `<button class="root" data-bar="home">Daybook</button>` + (part ? `<i>/</i><button data-bar="part">${L(part[0])}</button>` : '') +
     (over ? `<i>/</i><button class="now" data-bar="top" title="${esc(L('回到顶部'))}">${esc(title)}</button>` : '') +
-    (page === 'brief' ? `<button class="swap" data-bar="swap" aria-haspopup="dialog" aria-expanded="${!!swap}" aria-label="${esc(L('切换资料'))}" title="${esc(L('切换资料'))}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5z" fill="currentColor"/></svg></button>` : '');
-  if (page !== 'brief') swapClose();
+    (swaps[page] ? `<button class="swap" data-bar="swap" aria-haspopup="dialog" aria-expanded="${!!swap}" aria-label="${esc(L(swaps[page].name))}" title="${esc(L(swaps[page].name))}"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5z" fill="currentColor"/></svg></button>` : '');
+  if (swap && swap.page !== page) swapClose();
   $('#bar-acts').innerHTML = acts.map(a => `<button class="btn small" data-press="${a}">${a === 'brief-edit' ? L('编辑') : L('分享')}</button>`).join('');
 }
 $('#topbar').addEventListener('click', e => {
@@ -5958,9 +5959,44 @@ $('#topbar').addEventListener('click', e => {
   if (b.dataset.bar === 'part') return barParts[state.page || 'day'][1]();
   $('main').scrollTo({ top: 0, behavior: 'smooth' });
 });
-// From one brief to another without the list in between. It opens on the ones
-// that lists show; a search takes in the archived ones too. The server gives
-// each reader their own list.
+// From one page to another of its sort without the list in between: a day, a
+// brief, a project, a review, a topic. Each sort says what there is (list, at
+// once from what the page holds), which one is open (here), how the whole list
+// is read when that is not all of it (load) and how one is opened (go). An
+// item marked rest is found by a search only. The server gives each reader
+// their own list.
+const swapPeriods = {
+  name: '切换总结', hint: '搜年份、季度、月份', here: () => state.page === 'summary' && state.summary ? state.summary.period.name : '',
+  list: () => (state.periods || []).map(p => ({ id: p.name, title: p.name, note: p.exists ? L({ year: '年度', quarter: '季度', month: '月度' }[p.kind]) : L('还没写'), words: L({ year: '年度', quarter: '季度', month: '月度' }[p.kind]), href: '/review/' + encodeURIComponent(p.name) })),
+  load: async () => { state.periods = (await api('GET', '/api/summaries')).periods || []; },
+  go: id => { state.side = 'summaries'; openSummary(id); },
+};
+const swaps = {
+  day: {
+    name: '切换日期', hint: '搜日期、标题、话题', here: () => state.date,
+    list: () => state.days.map(d => { const t = d.title || d.journal_title || ''; return { id: d.date, title: d.date + (t ? '  ' + t : ''), note: weekday(d.date), words: [d.journal_title || '', d.date.replace(/-/g, '/'), ...(d.tags || [])].join('\n'), href: '/day/' + d.date }; }),
+    go: id => { state.side = 'days'; openDay(id); },
+  },
+  brief: {
+    name: '切换资料', hint: '搜标题、话题、分类', here: () => (state.brief || {}).id,
+    list: me => (me.all || state.sideBriefs || []).map(b => ({ id: b.id, title: b.title, note: b.status === 'archived' ? L('已归档') : b.status === 'done' ? L('已完成') : b.kind || '', words: [b.kind || '', ...(b.tags || [])].join('\n'), href: '/brief/' + b.id, rest: b.status !== 'active' && !keepsDone(b) })),
+    load: async me => { me.all = (await api('GET', '/api/briefs?status=all')).briefs || []; },
+    go: id => openBrief(id),
+  },
+  project: {
+    name: '切换项目', hint: '搜项目', here: () => (state.project || {}).name,
+    list: () => (state.projects || []).map(p => ({ id: p.name, title: p.name, note: p.last.slice(5), words: '', href: '/project/' + encodeURIComponent(p.name) })),
+    load: async () => { state.projects = (await api('GET', '/api/projects')).projects || []; },
+    go: id => { state.side = 'projects'; openProject(id); },
+  },
+  summary: swapPeriods, analysis: swapPeriods,
+  tag: {
+    name: '切换话题', hint: '搜话题', here: () => (state.tag || {}).tag,
+    list: () => (state.tagList || []).map(t => ({ id: t.tag, title: '#' + t.tag, note: String(t.count), words: '', href: '/tag/' + encodeURIComponent(t.tag) })),
+    load: async () => { state.tagList = (await api('GET', '/api/tags')).tags || []; },
+    go: id => openTag(id),
+  },
+};
 let swap = null;
 function swapClose() {
   if (!swap) return;
@@ -5968,18 +6004,20 @@ function swapClose() {
   const b = $('#crumbs .swap'); if (b) b.setAttribute('aria-expanded', 'false');
 }
 async function swapOpen(button) {
-  const el = document.createElement('div'), me = swap = { el, all: state.sideBriefs || [], hits: [], at: 0, ready: false };
-  el.id = 'swap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L('切换资料'));
-  el.innerHTML = `<div class="top"><b>${L('切换资料')}</b><input type="text" autocomplete="off" spellcheck="false" placeholder="${esc(L('搜标题、话题、分类'))}" aria-label="${esc(L('搜标题、话题、分类'))}"></div><div class="list"></div>`;
+  const page = state.page || 'day', of = swaps[page];
+  if (!of) return;
+  const el = document.createElement('div'), me = swap = { el, page, of, hits: [], at: 0, moved: false, ready: !of.load };
+  el.id = 'swap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', L(of.name));
+  el.innerHTML = `<div class="top"><b>${L(of.name)}</b><input type="text" autocomplete="off" spellcheck="false" placeholder="${esc(L(of.hint))}" aria-label="${esc(L(of.hint))}"></div><div class="list"></div>`;
   const head = $('#pagehead'); head.appendChild(el);
   const box = head.getBoundingClientRect();
   el.style.left = Math.max(10, Math.min(button.getBoundingClientRect().left - box.left, box.width - el.offsetWidth - 10)) + 'px';
   button.setAttribute('aria-expanded', 'true');
-  el.addEventListener('input', () => { me.at = 0; swapDraw(); });
+  el.addEventListener('input', () => { me.at = 0; me.moved = true; swapDraw(); });
   el.addEventListener('keydown', e => {
     if (e.isComposing) return;
     if (e.key === 'Escape') { e.stopPropagation(); swapClose(); const b = $('#crumbs .swap'); if (b) b.focus(); }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = me.hits.length; if (n) { me.at = (me.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; swapDraw(); } }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = me.hits.length; if (n) { me.moved = true; me.at = (me.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; swapDraw(); } }
     else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && me.hits[me.at]) { e.preventDefault(); swapGo(me.hits[me.at].id); }
   });
   el.addEventListener('click', e => {
@@ -5987,19 +6025,21 @@ async function swapOpen(button) {
     if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); swapGo(a.dataset.swap); }
   });
   swapDraw(); $('#swap input').focus();
-  // What the sidebar holds is there at once; the whole list follows.
-  try { const r = await api('GET', '/api/briefs?status=all'); me.all = r.briefs || []; } catch (_) {}
+  if (!of.load) return;
+  // What the page holds is there at once; the whole list follows.
+  try { await of.load(me); } catch (_) {}
   me.ready = true;
   if (swap === me) swapDraw();
 }
-function swapGo(id) { swapClose(); if (!state.brief || state.brief.id !== id) openBrief(id); }
+function swapGo(id) { const of = swap.of; swapClose(); if (of.here() !== id) of.go(id); }
 function swapDraw() {
-  const words = swap.el.querySelector('input').value.toLowerCase().split(/\s+/).filter(Boolean), here = (state.brief || {}).id;
-  swap.hits = swap.all.filter(b => words.length ? words.every(w => [b.title, b.kind || '', ...(b.tags || [])].join('\n').toLowerCase().includes(w)) : b.id === here || b.status === 'active' || keepsDone(b));
-  const word = b => b.status === 'archived' ? L('已归档') : b.status === 'done' ? L('已完成') : b.kind || '';
-  swap.el.querySelector('.list').innerHTML = swap.hits.map((b, i) => `<a href="/brief/${b.id}" data-swap="${b.id}" class="${i === swap.at ? 'at' : ''}"${b.id === here ? ' aria-current="page"' : ''}>
-    <span class="ok">${b.id === here ? '✓' : ''}</span><span class="t">${esc(b.title)}</span><span class="k">${esc(word(b))}</span></a>`).join('') || `<p class="none">${swap.ready ? L('没有找到') : L('读取中…')}</p>`;
-  const on = swap.el.querySelector('a.at'); if (on) on.scrollIntoView({ block: 'nearest' });
+  const words = swap.el.querySelector('input').value.toLowerCase().split(/\s+/).filter(Boolean), here = swap.of.here();
+  swap.hits = swap.of.list(swap).filter(x => words.length ? words.every(w => (x.title + '\n' + x.words).toLowerCase().includes(w)) : !x.rest || x.id === here);
+  // It opens at the one being read, its neighbours around it.
+  if (!swap.moved) swap.at = Math.max(0, swap.hits.findIndex(x => x.id === here));
+  swap.el.querySelector('.list').innerHTML = swap.hits.map((x, i) => `<a href="${x.href}" data-swap="${esc(x.id)}" class="${i === swap.at ? 'at' : ''}"${x.id === here ? ' aria-current="page"' : ''}>
+    <span class="ok">${x.id === here ? '✓' : ''}</span><span class="t">${esc(x.title)}</span><span class="k">${esc(x.note)}</span></a>`).join('') || `<p class="none">${swap.ready ? L('没有找到') : L('读取中…')}</p>`;
+  const on = swap.el.querySelector('a.at'); if (on) on.scrollIntoView({ block: swap.moved ? 'nearest' : 'center' });
 }
 document.addEventListener('pointerdown', e => { if (swap && !e.target.closest('#swap, #crumbs .swap')) swapClose(); });
 window.addEventListener('popstate', swapClose);
