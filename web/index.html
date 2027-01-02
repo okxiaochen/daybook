@@ -65,6 +65,7 @@
   #share[hidden] { display: none; }
   .share-card { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.25); padding: 18px 20px; }
   .share-card h3 { margin: 0 0 6px; font-size: 16px; }
+  #share .share-card > p.help { margin: 6px 0; line-height: 1.55; }
   .share-card select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); }
   .share-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
   .share-row > span { flex: 1; min-width: 0; }
@@ -89,8 +90,9 @@
   .hist-list .who { font-weight: 600; }
   .hist-list .who-ai, .hist-list .who-assistant { color: var(--accent); }
   .hist-view { flex: 1; overflow-y: auto; padding: 12px 18px; }
-  .share-card { width: min(520px, calc(100vw - 40px)); height: min(860px, calc(100vh - 60px)); }
-  .share-card .help { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  /* The picture of a letter: a tall card. Only that one: the dialogs in #share are as tall as what they hold. */
+  .hist-card.share-card { width: min(520px, calc(100vw - 40px)); height: min(860px, calc(100vh - 60px)); }
+  .hist-card.share-card .help { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .share-view { flex: 1; overflow-y: auto; padding: 16px; background: var(--panel); }
   .share-view img { display: block; width: 100%; border-radius: 8px; box-shadow: 0 2px 14px rgba(0,0,0,.18); }
   .hist-link { font-size: 12px; color: var(--dim); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; }
@@ -376,7 +378,7 @@
     .card .it { flex-wrap: wrap; } .card .it > .tx { flex-basis: 100%; }
     a.recent { grid-template-columns: 1fr; gap: 2px; }
     .quarters .qrow { grid-template-columns: 4.5em 1fr 8em; gap: 8px; }
-    .hist-card { width: 100vw; height: 100dvh; border-radius: 0; }
+    .hist-card, .hist-card.share-card { width: 100vw; height: 100dvh; border-radius: 0; }
     .hist-head .help { display: none; }
     .hist-body { flex-direction: column; }
     .hist-list { width: auto; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -448,6 +450,21 @@
   /* Briefs: rows in a card, a checklist with targets a thumb can hit, and a
      section held up to someone else, full screen in large type. */
   a.it { color: inherit; text-decoration: none; }
+  .card .it a.tx { color: inherit; text-decoration: none; }
+  .card .it a.tx:hover { color: var(--accent); }
+  /* A finished brief under its kind, and the line that unfolds them. */
+  .card .it.was > .tx { color: var(--dim); }
+  .card button.it.fold { width: 100%; background: none; border: 0; border-radius: 0; text-align: left; font: inherit; font-size: 13px; color: var(--dim); cursor: pointer; }
+  .card .it + button.it.fold, .card button.it.fold + .it { border-top: 1px solid var(--line); }
+  .card button.it.fold .go { color: var(--dim); font-size: 16px; line-height: 1; }
+  select.kind-pick { font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--dim); max-width: 9.5em; flex: none; }
+  .bar select#brief-kind { max-width: 11em; }
+  .kind-row { display: flex; gap: 6px; align-items: center; margin: 7px 0; }
+  .kind-row input[type=text] { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .kind-row select { font: inherit; font-size: 13px; padding: 6px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  .kind-row .btn.small { flex: none; }
+  /* On a phone a kind's name has a line to itself, and what follows sits under it. */
+  @media (max-width: 640px) { .kind-row { flex-wrap: wrap; margin: 14px 0; } .kind-row input[type=text] { flex: 1 0 100%; } .kind-row select { flex: 1; min-width: 0; } }
   .card a.it { flex-wrap: nowrap; } .card a.it > .tx { flex-basis: auto; }
   a.it:hover .tx { color: var(--accent); }
   a.it .go { color: var(--dim); font-size: 18px; line-height: 1; }
@@ -1072,8 +1089,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
-  'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.',
-  '没有已完成的资料。': 'No finished briefs.', '没有已归档的资料。': 'No archived briefs.',
+  'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.', '没有已归档的资料。': 'No archived briefs.',
   '截止 {0}': 'Due {0}', '已过期 {0}': 'Was due {0}', '今天截止': 'Due today', '明天截止': 'Due tomorrow',
   '来自 {0}': 'From {0}', '{0} 个附件': '{0} attached', '清单': 'Checklist', '附件': 'Files',
   '完成': 'Mark done', '归档': 'Archive', '重新打开': 'Reopen', '在首页显示': 'Show on home', '不在首页显示': 'Hide from home',
@@ -1226,7 +1242,18 @@ const EN = {
   '工作': 'Work',
   '生活': 'Life',
   '工作还是生活': 'Work or life',
-  '未分类': 'Not marked',
+  '未分类': 'Unsorted', '不分工作生活': 'Work or life: neither',
+  '分类': 'Kind', '归到…': 'Sort into…', '已归到“{0}”': 'Sorted into "{0}"', '已取出分类': 'Taken out of its kind',
+  '给它选一个分类，它就归过去': 'Pick a kind for it and it moves there', '这一类还没有资料。': 'No briefs of this kind yet.',
+  '已完成 {0}': 'Finished {0}', '把资料分成你自己定的几类': 'Sort briefs into kinds of your own',
+  '未结 {0}': 'open {0}', '该跟进 {0} 件': '{0} to ask after', '3 天内到期 {0} 件': '{0} due within 3 days', '未结 {0} 笔': '{0} amounts open', '在等回复 {0} 件': '{0} waiting on somebody',
+  '长期留着的资料平时不在首页；点这里让它一直在。': 'A brief kept for the long run is not on the home page; this keeps it there.',
+  '资料的分类': 'Kinds of briefs', '分类由你来定，每份资料只属于一个；AI 只能从这里选，不能自己加。': 'The kinds are yours to set, and a brief has one; an AI picks from this list and cannot add to it.',
+  '“办完就收起”：没办完的在首页，办完后收到这一类的“已完成”里。“一直留着”：档案、计划、游记这类不会办完的，平时不上首页，办完的也留在列表里。': '"Finished ones step aside": a brief is on the home page until it is finished, then folds away under its kind. "Kept": records, plans, travelogues, which are never done; they stay off the home page, and the finished ones stay listed.',
+  '分类的名字': 'Name of the kind', '办完之后': 'Once finished', '办完就收起': 'Finished ones step aside', '一直留着': 'Kept',
+  '上移': 'Move up', '下移': 'Move down', '还没有分类。比如：档案、计划、旅行、办事。': 'No kinds yet. For instance: Records, Plans, Trips, Errands.',
+  '删掉的分类里有 {0} 份资料，保存后它们回到“未分类”。': 'Briefs in the kinds you removed: {0}. Once saved they are unsorted again.',
+  '添加分类': 'Add a kind', '每个分类都要有名字': 'Every kind needs a name', '有两个分类都叫“{0}”': 'Two kinds are both called “{0}”',
   '一直有效，直到收回': 'until taken back',
   '分享“{0}”': 'Share “{0}”',
   '拿到链接的人不用登录，就能看到这一页和它的附件，只能看，也看不到这个 Daybook 里的其他内容。内容以打开时的最新版本为准。': 'Whoever has the link sees this page and its files without signing in. They can only read, and see nothing else of this Daybook. It shows the page as it is when they open it.',
@@ -2108,6 +2135,18 @@ function attentionRow(a) {
   return '';
 }
 
+// What the briefs on the home page come to, in a line: how many want asking
+// after, are due, have money open, or wait on somebody.
+function briefDigest(list) {
+  const n = f => list.filter(f).length, bits = [];
+  const ask = n(b => b.waiting && b.waiting.follow_up_due), wait = n(b => b.waiting && !b.waiting.follow_up_due);
+  const due = n(b => b.deadline && !b.standing && new Date(b.deadline) - Date.now() < 3 * 864e5), lines = list.reduce((sum, b) => sum + (b.open_lines || 0), 0);
+  if (ask) bits.push(`<span class="due">${L('该跟进 {0} 件', ask)}</span>`);
+  if (due) bits.push(`<span class="due">${L('3 天内到期 {0} 件', due)}</span>`);
+  if (lines) bits.push(L('未结 {0} 笔', lines));
+  if (wait) bits.push(L('在等回复 {0} 件', wait));
+  return bits.length ? `<p class="help" style="margin:-4px 0 8px">${bits.join(' · ')}</p>` : '';
+}
 function renderHome() {
   const h = state.home, e = state.homeEffort, v = $('#view'), hj = state.homeJournal;
   // Drawn again when the slower half arrives; what is being typed stays.
@@ -2153,7 +2192,7 @@ function renderHome() {
     ${state.role === 'collector' && state.hubURL ? `<p class="help">${L('这台机器把采集到的内容发到 {0}，日报在那里生成。', httpLink(state.hubURL, esc(state.hubURL)))}</p>` : ''}
     ${capture}
     ${state.homeBoard && state.homeBoard.widgets.length ? sec(L('面板'), `<a href="/boards" data-act="open-boards">${L('全部')}</a>`) + boardHTML(state.homeBoard, false) : ''}
-    ${(h.briefs || []).length ? sec(L('资料'), `<a href="/inbox" data-act="open-inbox">${L('全部')}</a>`) + areaSegs(h.briefs) + (h.briefs.some(onSide) ? `<div class="card">${h.briefs.filter(onSide).map(briefRow).join('')}</div>` : `<p class="help">${L('没有标为“{0}”的资料。', L(AREA[state.area]))}</p>`) : ''}
+    ${(h.briefs || []).length ? sec(L('资料'), `<a href="/inbox" data-act="open-inbox">${L('全部')}</a>`) + areaSegs(h.briefs) + (h.briefs.some(onSide) ? briefDigest(h.briefs.filter(onSide)) + `<div class="card">${h.briefs.filter(onSide).map(b => briefRow(b)).join('')}</div>` : `<p class="help">${L('没有标为“{0}”的资料。', L(AREA[state.area]))}</p>`) : ''}
     ${(state.homeTags || []).length ? sec(L('话题'), `<a href="/tags" data-tags>${L('全部')}</a>`) + tagCloud(state.homeTags.slice(0, 24), '') : ''}
     ${sec(L('待跟进'), c.date ? `<a href="/day/${c.date}" data-goto="${c.date}">${L('来自 {0} 的日报', c.date)}</a>` : '')}${carry}
     ${sec(L('今天'), `<a href="/day/${h.today}" data-goto="${h.today}">${h.report ? L('看今天的日报') : L('打开今天')}</a>`)}${today}
@@ -2289,12 +2328,14 @@ function renderSide() {
          <span>${p.name}</span><span class="wd">${kind[p.kind]}</span>
        </button>`).join('') : `<div class="side-empty">${L('还没有可总结的内容。先有日报，才能写总结。')}</div>`);
   } else if (state.side === 'briefs') {
-    // The ones in hand, then what is kept for the long run; the rest is on the page of all of them.
-    const list = state.sideBriefs || [], here = b => state.page === 'brief' && state.brief && state.brief.id === b.id;
+    // Under their kinds, as the page of all of them has it: what is in hand, and of a kind that is kept the finished ones too.
+    const list = (state.sideBriefs || []).filter(b => b.status === 'active' || keepsDone(b)), here = b => state.page === 'brief' && state.brief && state.brief.id === b.id;
     const row = b => `<button data-sbrief="${b.id}" class="${here(b) ? 'on' : ''}"><span class="pname">${esc(b.title)}</span>${b.checklist_total ? `<span class="wd">${b.checklist_done}/${b.checklist_total}</span>` : ''}</button>`;
-    const now = list.filter(b => !b.standing), kept = list.filter(b => b.standing);
+    const lbl = (name, of) => of.length ? `<div class="slbl">${name}</div>` + of.map(row).join('') : '';
+    const kinds = state.kinds || [], loose = list.filter(b => !b.kind || !kindOf(b.kind));
     $('#days').innerHTML = `<button data-inbox class="analysis-entry ${state.page === 'inbox' ? 'on' : ''}"><span>${L('全部资料')}</span><span class="wd">${(state.briefCounts || {}).total || ''}</span></button>` +
-      now.map(row).join('') + (kept.length ? `<div class="slbl">${L('长期')}</div>` + kept.map(row).join('') : '') +
+      (kinds.length ? lbl(L('未分类'), loose) + kinds.map(k => lbl(esc(k.name), list.filter(b => b.kind === k.name))).join('')
+        : loose.filter(b => !b.standing).map(row).join('') + lbl(L('长期'), loose.filter(b => b.standing))) +
       (state.sideBriefs && !list.length ? `<div class="side-empty">${L('没有进行中的资料。')}</div>` : '');
   } else if (state.side === 'tags') {
     const list = state.tagList || [];
@@ -2413,49 +2454,96 @@ function dueText(t) {
   if (days === 1) return [L('明天截止'), true];
   return [L('截止 {0}', shortDate(d)), days <= 3];
 }
-function briefRow(b) {
-  const bits = [];
+// The kinds briefs are sorted into are the user's own list (kinds.go). The
+// page learns it with every list of briefs and with every brief.
+const kindOf = name => (state.kinds || []).find(k => k.name === name);
+const keepsDone = b => !!(b.kind && (kindOf(b.kind) || {}).keep);
+function takeKinds(r) { if (r && r.kinds) { state.kinds = r.kinds; state.unsorted = r.unsorted || {}; } }
+const kindPick = (attrs, kind, none) => `<select ${attrs} aria-label="${esc(L('分类'))}"><option value="">${esc(none)}</option>${(state.kinds || []).map(k =>
+  `<option value="${esc(k.name)}" ${k.name === kind ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select>`;
+// A brief in a list. grouped: under its kind's heading, which need not be
+// said again; was: a finished one, stepped back; pick: with the kinds to
+// sort it into beside it.
+function briefRow(b, opts) {
+  const o = opts && typeof opts === 'object' ? opts : {}, bits = [];
+  if (b.kind && !o.grouped) bits.push(esc(b.kind));
   // What is kept for the long run is not chased: its date is only shown.
   if (b.deadline && b.status === 'active') { const [text, soon] = dueText(b.deadline); bits.push(b.standing ? esc(L('截止 {0}', shortDate(b.deadline))) : `<span class="${soon ? 'due' : ''}">${esc(text)}</span>`); }
-  if (b.status !== 'active' && b.closed_at) bits.push(localDate(b.closed_at));
+  if (b.date_range) bits.push(spanText(b.date_range));
+  else if (b.status !== 'active' && b.closed_at) bits.push(localDate(b.closed_at));
   if (b.waiting && b.status === 'active') bits.push(waitBit(b.waiting));
+  if (b.open_lines && b.status === 'active') bits.push(esc(L('未结 {0}', (b.open_amounts || []).join(' + '))));
   if (b.area && !state.area && !state.heldTo) bits.push(L(AREA[b.area]));
   if (b.checklist_total) bits.push(`${b.checklist_done}/${b.checklist_total}`);
   if (b.attachments) bits.push(L('{0} 个附件', b.attachments));
   if (b.source_agent) bits.push(esc(b.source_agent));
-  return `<a class="it" href="/brief/${b.id}" data-brief="${b.id}"><span class="tx">${esc(b.title)}<span class="help">${bits.join(' · ')}</span></span>${b.cover ? `<img class="bthumb" src="${bsrc(b.cover)}" alt="" loading="lazy">` : ''}<span class="go">›</span></a>`;
+  const text = `${esc(b.title)}<span class="help">${bits.join(' · ')}</span>`, thumb = b.cover ? `<img class="bthumb" src="${bsrc(b.cover)}" alt="" loading="lazy">` : '';
+  if (o.pick) return `<div class="it ${o.was ? 'was' : ''}"><a class="tx" href="/brief/${b.id}" data-brief="${b.id}">${text}</a>${thumb}${kindPick(`class="kind-pick" data-kind-for="${b.id}"`, '', L('归到…'))}</div>`;
+  return `<a class="it ${o.was ? 'was' : ''}" href="/brief/${b.id}" data-brief="${b.id}"><span class="tx">${text}</span>${thumb}<span class="go">›</span></a>`;
 }
 
 async function openInbox(status) {
   if (!leaving()) return;
   state.page = 'inbox'; state.inboxStatus = status || state.inboxStatus || 'active';
+  // The finished ones are listed with their kinds now, not on a page of their own.
+  if (state.inboxStatus === 'done') state.inboxStatus = 'active';
   state.side = 'briefs'; if (!state.sideBriefs) loadSideBriefs();
   go('/inbox'); clearNav(); renderSide();
   if (state.limited && state.inboxStatus === 'deleted') state.inboxStatus = 'active';
   const want = state.inboxStatus;
   let r, trash;
-  // The ones in progress are asked for by the plain address, which is also
-  // the copy kept for when there is no connection. What was thrown away is
-  // a list of its own, and the user's alone.
+  // Everything that is not put away comes in one list, which is also the
+  // copy kept for when there is no connection. What was thrown away is a
+  // list of its own, and the user's alone.
   try {
-    r = await api('GET', '/api/briefs' + (want === 'active' || want === 'deleted' ? '' : '?status=' + want));
+    r = await api('GET', '/api/briefs?status=' + (want === 'archived' ? 'archived' : 'all'));
     if (want === 'deleted') trash = await api('GET', '/api/trash/briefs');
   } catch (e) { $('#view').innerHTML = `<div class="empty"><p>${esc(L('无法读取：{0}', e.message))}</p></div>`; return; }
   if (state.page !== 'inbox' || state.inboxStatus !== want) return;
-  state.inbox = r;
-  const seg = (k, label) => `<button class="seg ${want === k ? 'on' : ''}" data-inbox="${k}">${label}${r.counts[k] ? ' ' + r.counts[k] : ''}</button>`;
-  const none = { active: L('这里还没有资料。让你的 AI 把清单、步骤或要打印的文件整理成一份资料，它就会出现在这里；也可以自己新建一份。'), done: L('没有已完成的资料。'), archived: L('没有已归档的资料。'), deleted: L('没有删除的资料。') }[want];
-  const shown = r.briefs.filter(onSide), kept = want === 'active' ? shown.filter(b => b.standing) : [];
-  const rows = trash ? trash.briefs.map(b => trashRow(b, trash.trash_days)) : shown.filter(b => !kept.includes(b)).map(briefRow);
+  state.inbox = r; state.inboxTrash = trash; takeKinds(r);
+  drawInbox();
+  if (want === 'active') keepOffline(r.briefs.filter(b => b.status === 'active'));
+}
+// The briefs under their kinds, in the user's order. A kind that is kept
+// lists its finished briefs with the rest; any other folds them away under
+// a line that says how many. With no kinds there is one list, as before.
+function drawInbox() {
+  const r = state.inbox, want = state.inboxStatus, trash = state.inboxTrash, kinds = state.kinds || [], open = state.kindOpen || (state.kindOpen = {});
+  const seg = (k, label, n) => `<button class="seg ${want === k ? 'on' : ''}" data-inbox="${k}">${label}${n ? ' ' + n : ''}</button>`;
+  const none = { active: L('这里还没有资料。让你的 AI 把清单、步骤或要打印的文件整理成一份资料，它就会出现在这里；也可以自己新建一份。'), archived: L('没有已归档的资料。'), deleted: L('没有删除的资料。') }[want];
+  const on = r.briefs.filter(onSide);
+  const card = (rows, more = '') => rows.length || more ? `<div class="card">${rows.join('')}${more}</div>` : '';
+  const fold = (key, past, pick) => !past.length ? '' : `<button class="it fold" data-act="kind-fold" data-kind="${esc(key)}" aria-expanded="${!!open[key]}"><span class="tx">${L('已完成 {0}', past.length)}</span><span class="go">${open[key] ? '⌄' : '›'}</span></button>` +
+    (open[key] ? past.map(b => briefRow(b, { grouped: true, was: true, pick })).join('') : '');
+  const head = (name, side) => `<div class="sec-line"><h2 class="sec">${name}</h2><span class="help">${side || ''}</span></div>`;
+  let body = '';
+  if (trash) {
+    body = trash.briefs.length ? card(trash.briefs.map(b => trashRow(b, trash.trash_days))) : '';
+  } else if (want === 'archived') {
+    body = card(on.map(b => briefRow(b)));
+  } else {
+    const here = on.filter(b => b.status !== 'archived'), loose = here.filter(b => !b.kind || !kindOf(b.kind));
+    const live = loose.filter(b => b.status === 'active'), past = loose.filter(b => b.status === 'done');
+    if (kinds.length) {
+      // What nobody has sorted yet comes first: it is the one thing here that asks for something.
+      if (loose.length) body += head(L('未分类'), state.limited ? '' : L('给它选一个分类，它就归过去')) + card(live.map(b => briefRow(b, { grouped: true, pick: !state.limited })), fold('', past, !state.limited));
+      body += kinds.map(k => {
+        const of = here.filter(b => b.kind === k.name), shown = of.filter(b => b.status === 'active' || k.keep);
+        return head(esc(k.name), shown.length || '') + (card(shown.map(b => briefRow(b, { grouped: true })), fold(k.name, k.keep ? [] : of.filter(b => b.status === 'done'))) || `<p class="help">${L('这一类还没有资料。')}</p>`);
+      }).join('');
+    } else {
+      const now = live.filter(b => !b.standing), kept = live.filter(b => b.standing);
+      body = card(now.map(b => briefRow(b))) + (kept.length ? head(L('长期'), L('目标、清单这类一直留着的')) + card(kept.map(b => briefRow(b))) : '') +
+        (past.length ? `<div style="margin-top:14px">${card([], fold('', past))}</div>` : '');
+    }
+  }
   $('#view').innerHTML = `<header class="day"><h1>${L('资料')}</h1></header>
     <p class="help">${L('AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。')}</p>
-    <div class="sec-line" style="margin-top:14px;align-items:center"><div class="segs">${seg('active', L('进行中'))}${seg('done', L('已完成'))}${seg('archived', L('已归档'))}${!state.limited && (r.counts.deleted || want === 'deleted') ? seg('deleted', L('最近删除')) : ''}</div>
-      ${state.limited ? '' : `<button class="btn small" data-act="brief-new">${L('新建')}</button>`}</div>
+    <div class="sec-line" style="margin-top:14px;align-items:center"><div class="segs">${seg('active', L('全部'))}${r.counts.archived || want === 'archived' ? seg('archived', L('已归档'), r.counts.archived) : ''}${!state.limited && (r.counts.deleted || want === 'deleted') ? seg('deleted', L('最近删除'), r.counts.deleted) : ''}</div>
+      ${state.limited ? '' : `<span class="acts" style="display:flex;gap:6px"><button class="btn small" data-act="kinds-edit" title="${esc(L('把资料分成你自己定的几类'))}">${L('分类')}</button><button class="btn small" data-act="brief-new">${L('新建')}</button></span>`}</div>
     ${trash ? '' : areaSegs(r.briefs)}
     ${trash ? `<p class="help" style="margin-top:10px">${L('删除的资料在这里保留 {0} 天，之后连同只有它用到的附件一起清除。', trash.trash_days)}</p>` : ''}
-    ${rows.length ? `<div class="card">${rows.join('')}</div>` : kept.length ? '' : `<div class="empty"><p>${state.area && r.briefs.length ? L('没有标为“{0}”的资料。', L(AREA[state.area])) : none}</p></div>`}
-    ${kept.length ? `<div class="sec-line"><h2 class="sec">${L('长期')}</h2><span class="help">${L('目标、清单这类一直留着的')}</span></div><div class="card">${kept.map(briefRow).join('')}</div>` : ''}`;
-  if (want === 'active') keepOffline(r.briefs);
+    ${body || `<div class="empty"><p>${state.area && r.briefs.length ? L('没有标为“{0}”的资料。', L(AREA[state.area])) : none}</p></div>`}`;
 }
 // A brief in the trash: it cannot be opened, only brought back or removed.
 function trashRow(b, days) {
@@ -2474,7 +2562,7 @@ async function openBrief(id) {
   try { r = await api('GET', '/api/briefs/' + id); }
   catch (e) { $('#view').innerHTML = `<div class="empty"><p>${esc(L('打不开这份资料：{0}', e.message))}</p></div>`; return; }
   if (state.page !== 'brief') return;
-  state.brief = r.brief; state.briefLog = r.log;
+  state.brief = r.brief; state.briefLog = r.log; takeKinds(r);
   renderSide(); renderBrief();
 }
 const inBrowser = mime => ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'].includes(mime);
@@ -2482,7 +2570,7 @@ const inBrowser = mime => ['image/png', 'image/jpeg', 'image/gif', 'image/webp',
 // read back from the fields before anything is added, removed or saved.
 const localInput = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 function briefDraft(b) {
-  return { title: b.title, deadline: b.deadline ? localInput(b.deadline) : '', tags: (b.tags || []).join(' '), area: b.area || '', standing: !!b.standing, cover: b.cover || '',
+  return { title: b.title, deadline: b.deadline ? localInput(b.deadline) : '', tags: (b.tags || []).join(' '), area: b.area || '', kind: b.kind || '', standing: !!b.standing, cover: b.cover || '',
     from: (b.date_range || [])[0] || '', to: (b.date_range || [])[1] || '', project: b.project || '',
     checklist: b.checklist.map(c => ({ id: c.id, text: c.text })), attachments: b.attachments.map(a => ({ ...a })),
     sections: b.sections.map(s => ({ heading: s.heading, body_md: s.body_md, display_mode: s.display_mode || '' })) };
@@ -2509,7 +2597,9 @@ function readBriefForm() {
   const d = state.briefDraft;
   if (!d || !$('#be-title')) return;
   d.title = $('#be-title').value; d.deadline = $('#be-deadline').value; d.tags = $('#be-tags').value;
-  d.area = $('#be-area').value; d.standing = $('#be-standing').checked;
+  d.area = $('#be-area').value;
+  if ($('#be-kind')) d.kind = $('#be-kind').value;
+  if ($('#be-standing')) d.standing = $('#be-standing').checked;
   d.from = $('#be-from').value; d.to = $('#be-to').value; d.project = $('#be-project').value.trim();
   document.querySelectorAll('#view [data-be]').forEach(el => {
     const i = +el.dataset.i, k = el.dataset.be;
@@ -2528,6 +2618,7 @@ function briefChange(b, d) {
   if (!same(tags, b.tags || [])) change.tags = tags;
   if ((b.deadline ? localInput(b.deadline) : '') !== d.deadline) change.deadline = d.deadline ? new Date(d.deadline).toISOString() : '';
   if ((b.area || '') !== d.area) change.area = d.area;
+  if ((b.kind || '') !== d.kind) change.kind = d.kind;
   if (!!b.standing !== d.standing) change.standing = d.standing;
   if ((b.cover || '') !== d.cover) change.cover = d.cover;
   // One day given is that day alone; none takes the days off.
@@ -2558,7 +2649,8 @@ function renderBriefEdit() {
     </div>
     <div class="two">
       <div><label class="lb" for="be-area">${L('工作还是生活')}</label>${areaPick('be-area', d.area)}</div>
-      <div><label class="chk" style="margin-top:26px"><input type="checkbox" id="be-standing" ${d.standing ? 'checked' : ''}>${L('长期保留：目标、清单这类不会“办完”的')}</label></div>
+      ${(state.kinds || []).length ? `<div><label class="lb" for="be-kind">${L('分类')}</label>${kindPick('id="be-kind"', d.kind, L('未分类'))}</div>`
+        : `<div><label class="chk" style="margin-top:26px"><input type="checkbox" id="be-standing" ${d.standing ? 'checked' : ''}>${L('长期保留：目标、清单这类不会“办完”的')}</label></div>`}
     </div>
     <h2 class="sec">${L('清单')}</h2>
     ${d.checklist.map((c, i) => `<div class="row"><input type="text" data-be="check" data-i="${i}" value="${esc(c.text)}" maxlength="500" aria-label="${esc(L('清单的一项'))}">
@@ -2624,26 +2716,28 @@ function renderBrief() {
   if (state.briefDraft) return renderBriefEdit();
   const b = state.brief, done = b.checklist.filter(c => c.done).length, all = b.checklist.length && done === b.checklist.length;
   const meta = [{ active: L('进行中'), done: L('已完成'), archived: L('已归档') }[b.status]];
-  if (b.standing && b.status === 'active') meta[0] = L('长期');
+  if (b.standing && b.status === 'active') meta[0] = b.kind ? '' : L('长期');
+  if (b.kind) meta.unshift(esc(b.kind));
   if (b.deadline) { const [text, soon] = dueText(b.deadline); meta.push(b.status === 'active' && soon && !b.standing ? `<span class="due">${esc(text)}</span>` : esc(L('截止 {0}', shortDate(b.deadline)))); }
   if (b.area && state.limited) meta.push(L(AREA[b.area]));
   if (b.waiting && b.status === 'active') meta.push(waitBit(b.waiting));
   if (b.date_range) meta.push(b.date_range[0] === b.date_range[1] ? b.date_range[0] : b.date_range[0] + ' – ' + b.date_range[1].slice(5));
   if (b.source_agent) meta.push(esc(L('来自 {0}', b.source_agent)));
   if (b.project && !state.limited) meta.push(`<a href="/project/${encodeURIComponent(b.project)}" data-plink="${esc(b.project)}">${esc(b.project)}</a>`);
+  const hasKinds = (state.kinds || []).length > 0, kindSel = hasKinds ? kindPick('id="brief-kind"', b.kind, L('未分类')) : '';
   const bar = state.limited ? '' : b.status === 'active'
     ? `<button class="btn ${all ? 'primary' : ''}" data-act="brief-status" data-status="done">${L('完成')}</button>
        <button class="btn" data-act="brief-status" data-status="archived">${L('归档')}</button>
        ${b.waiting ? '' : `<button class="btn" data-act="wait-edit" title="${esc(L('这件事卡在别人那里：记下在等谁，过几天没消息就提醒你。'))}">${L('等回复')}</button>`}
-       ${b.standing ? '' : `<button class="btn" data-act="brief-pin">${b.pinned ? L('不在首页显示') : L('在首页显示')}</button>`}
-       <button class="btn" data-act="brief-standing" title="${esc(L('目标、遗愿清单这类不会“办完”的：单独列在“长期”里，不算进行中，也不催截止日期。'))}">${b.standing ? L('不再长期保留') : L('设为长期')}</button>
+       ${b.standing ? `<button class="btn" data-act="brief-pin" title="${esc(L('长期留着的资料平时不在首页；点这里让它一直在。'))}">${b.pinned ? L('不在首页显示') : L('在首页显示')}</button>` : ''}
+       ${hasKinds ? '' : `<button class="btn" data-act="brief-standing" title="${esc(L('目标、遗愿清单这类不会“办完”的：单独列在“长期”里，不算进行中，也不催截止日期。'))}">${b.standing ? L('不再长期保留') : L('设为长期')}</button>`}
        <button class="btn" data-act="brief-edit">${L('编辑')}</button>
        ${shareBtn('brief', b.id, b.title)}
-       <button class="btn" data-act="brief-delete">${L('删除')}</button>${areaPick('brief-area', b.area)}`
+       <button class="btn" data-act="brief-delete">${L('删除')}</button>${kindSel}${areaPick('brief-area', b.area)}`
     : `<button class="btn" data-act="brief-status" data-status="active">${L('重新打开')}</button>
        <button class="btn" data-act="brief-edit">${L('编辑')}</button>
        ${shareBtn('brief', b.id, b.title)}
-       <button class="btn" data-act="brief-delete">${L('删除')}</button>${areaPick('brief-area', b.area)}`;
+       <button class="btn" data-act="brief-delete">${L('删除')}</button>${kindSel}${areaPick('brief-area', b.area)}`;
   const checks = b.checklist.length ? `<div class="sec-line"><h2 class="sec">${L('清单')}</h2><span class="help">${done}/${b.checklist.length}</span></div>
     <div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" ${state.limited ? 'disabled' : 'data-act="brief-check"'} data-id="${esc(c.id)}" aria-pressed="${c.done}">
       <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : '';
@@ -2651,7 +2745,7 @@ function renderBrief() {
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
-    <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>
+    <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.filter(Boolean).join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
     ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
   briefContents();
@@ -2852,7 +2946,7 @@ async function keepOffline(list) {
 }
 // The briefs in hand, for the sidebar's list.
 async function loadSideBriefs() {
-  try { state.sideBriefs = (await api('GET', '/api/briefs')).briefs || []; if (state.side === 'briefs') renderSide(); } catch (_) {}
+  try { const r = await api('GET', '/api/briefs?status=shown'); takeKinds(r); state.sideBriefs = r.briefs || []; if (state.side === 'briefs') renderSide(); } catch (_) {}
 }
 async function briefChanged() {
   loadSideBriefs();
@@ -2920,7 +3014,7 @@ function areaSegs(list) {
   const seg = (k, label) => `<button class="seg ${state.area === k ? 'on' : ''}" data-area="${k}">${label}</button>`;
   return `<div class="segs areas">${seg('', L('全部'))}${seg('work', L('工作'))}${seg('life', L('生活'))}</div>`;
 }
-const areaPick = (id, area) => `<select id="${id}" aria-label="${esc(L('工作还是生活'))}"><option value="">${L('未分类')}</option>
+const areaPick = (id, area) => `<select id="${id}" aria-label="${esc(L('工作还是生活'))}"><option value="">${L('不分工作生活')}</option>
   <option value="work" ${area === 'work' ? 'selected' : ''}>${L('工作')}</option><option value="life" ${area === 'life' ? 'selected' : ''}>${L('生活')}</option></select>`;
 $('#view').addEventListener('click', e => {
   const seg = e.target.closest('[data-area]');
@@ -2933,6 +3027,22 @@ $('#view').addEventListener('change', async e => {
     try { state.brief = (await api('PATCH', `/api/briefs/${state.brief.id}`, { area: e.target.value })).brief; briefChanged(); toast(L('已保存')); }
     catch (err) { toast(L('失败：') + err.message); }
     if (state.page === 'brief') renderBrief();
+  }
+  // A brief's kind, picked on its page or beside it in the list of the unsorted.
+  if (e.target.id === 'brief-kind') {
+    try { state.brief = (await api('PATCH', `/api/briefs/${state.brief.id}`, { kind: e.target.value })).brief; briefChanged(); toast(e.target.value ? L('已归到“{0}”', e.target.value) : L('已取出分类')); }
+    catch (err) { toast(L('失败：') + err.message); }
+    if (state.page === 'brief') renderBrief();
+  }
+  const pick = e.target.closest('[data-kind-for]');
+  if (pick && pick.value) {
+    try {
+      const b = (await api('PATCH', `/api/briefs/${pick.dataset.kindFor}`, { kind: pick.value })).brief;
+      const row = (state.inbox.briefs || []).find(x => x.id === b.id);
+      if (row) { row.kind = b.kind; row.standing = b.standing; }
+      toast(L('已归到“{0}”', b.kind)); loadSideBriefs();
+    } catch (err) { toast(L('失败：') + err.message); }
+    if (state.page === 'inbox') drawInbox();
   }
   if (e.target.id === 'board-area') {
     try { await api('PUT', '/api/boards/' + encodeURIComponent(state.boardPart), { area: e.target.value }); toast(L('已保存')); await loadBoards(); }
@@ -3005,6 +3115,54 @@ $('#share').addEventListener('click', async e => {
   await loadShare();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#share').hidden) $('#share').hidden = true; });
+
+// ---- the kinds, edited ----
+// The list is changed as a whole and saved at once: each line says what the
+// kind was called before, so a renamed kind keeps its briefs.
+function openKinds() {
+  state.kindsDraft = (state.kinds || []).map(k => ({ name: k.name, keep: k.keep, was: k.name, n: k.active + k.done }));
+  state.kindsGone = 0;
+  renderKinds();
+}
+function readKinds() {
+  document.querySelectorAll('#share .kind-row').forEach((row, i) => { const k = state.kindsDraft[i]; if (k) { k.name = row.querySelector('input').value; k.keep = row.querySelector('select').value === 'keep'; } });
+}
+function renderKinds() {
+  const d = state.kindsDraft;
+  $('#share').innerHTML = `<div class="share-card"><h3>${L('资料的分类')}</h3>
+    <p class="help">${L('分类由你来定，每份资料只属于一个；AI 只能从这里选，不能自己加。')}</p>
+    <p class="help" style="margin-top:6px">${L('“办完就收起”：没办完的在首页，办完后收到这一类的“已完成”里。“一直留着”：档案、计划、游记这类不会办完的，平时不上首页，办完的也留在列表里。')}</p>
+    ${d.map((k, i) => `<div class="kind-row" data-i="${i}"><input type="text" maxlength="24" value="${esc(k.name)}" placeholder="${esc(L('分类的名字'))}" aria-label="${esc(L('分类的名字'))}">
+      <select aria-label="${esc(L('办完之后'))}"><option value="">${L('办完就收起')}</option><option value="keep" ${k.keep ? 'selected' : ''}>${L('一直留着')}</option></select>
+      <button class="btn small" data-kinds="up" ${i ? '' : 'disabled'} aria-label="${esc(L('上移'))}">↑</button><button class="btn small" data-kinds="down" ${i < d.length - 1 ? '' : 'disabled'} aria-label="${esc(L('下移'))}">↓</button>
+      <button class="btn small" data-kinds="rm">${L('删除')}</button></div>`).join('')}
+    ${d.length ? '' : `<p class="help" style="margin:12px 0">${L('还没有分类。比如：档案、计划、旅行、办事。')}</p>`}
+    ${state.kindsGone ? `<p class="help due" style="margin-top:8px">${L('删掉的分类里有 {0} 份资料，保存后它们回到“未分类”。', state.kindsGone)}</p>` : ''}
+    <div class="bar" style="margin:14px 0 0"><button class="btn" data-kinds="add">${L('添加分类')}</button><span style="flex:1"></span><button class="btn primary" data-kinds="save">${L('保存')}</button><button class="btn" data-share="close">${L('取消')}</button></div></div>`;
+  $('#share').hidden = false;
+}
+$('#share').addEventListener('click', async e => {
+  const t = e.target.closest('[data-kinds]');
+  if (!t) return;
+  readKinds();
+  const d = state.kindsDraft, row = t.closest('.kind-row'), i = row ? +row.dataset.i : -1;
+  switch (t.dataset.kinds) {
+    case 'add': d.push({ name: '', keep: false, was: '', n: 0 }); renderKinds(); { const all = document.querySelectorAll('#share .kind-row input'); all[all.length - 1].focus(); } return;
+    case 'up': [d[i - 1], d[i]] = [d[i], d[i - 1]]; return renderKinds();
+    case 'down': [d[i + 1], d[i]] = [d[i], d[i + 1]]; return renderKinds();
+    case 'rm': state.kindsGone += d[i].n || 0; d.splice(i, 1); return renderKinds();
+    case 'save': {
+      if (d.some(k => !k.name.trim())) return toast(L('每个分类都要有名字'));
+      { const seen = new Set(); for (const k of d) { const key = k.name.trim().toLowerCase(); if (seen.has(key)) return toast(L('有两个分类都叫“{0}”', k.name.trim())); seen.add(key); } }
+      t.disabled = true;
+      try { takeKinds(await api('PUT', '/api/brief-kinds', { kinds: d.map(k => ({ name: k.name, keep: k.keep, was: k.was })) })); }
+      catch (err) { t.disabled = false; return toast(L('失败：') + err.message); }
+      $('#share').hidden = true; toast(L('已保存'));
+      loadSideBriefs();
+      if (state.page === 'inbox') openInbox(); else if (state.page === 'brief' && state.brief && state.brief.id && !state.briefDraft) openBrief(state.brief.id); else if (state.page === 'home') openHome();
+    }
+  }
+});
 const shareBtn = (kind, ref, title) => `<button class="btn" data-act="share-open" data-kind="${kind}" data-ref="${esc(ref)}" data-title="${esc(title)}">${L('分享')}</button>`;
 
 // The page as somebody with only a link sees it: that one thing, read only.
@@ -5029,6 +5187,8 @@ $('#view').addEventListener('click', async e => {
       return openConfig();
     case 'brief-status':
     case 'brief-standing':
+    case 'kinds-edit': return openKinds();
+    case 'kind-fold': { const k = t.dataset.kind; state.kindOpen = state.kindOpen || {}; state.kindOpen[k] = !state.kindOpen[k]; return drawInbox(); }
     case 'wait-edit': { state.waitForm = true; renderBrief(); const el = $('#wait-on'); if (el) el.focus(); return; }
     case 'wait-cancel': state.waitForm = false; return renderBrief();
     case 'wait-save': case 'wait-asked': case 'wait-clear': {

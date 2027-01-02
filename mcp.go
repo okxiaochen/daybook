@@ -68,6 +68,7 @@ Three things the page does with what you write, in any brief:
 - Amounts go in a ledger, never in a table you add up yourself: a line ` + "```ledger" + `, then one line per amount as "label | amount | note", then ` + "```" + `. Put [x] in front of a line that is settled, [ ] in front of one still open, [-] in front of one shown but not counted. The page adds up the total, the settled and the open, and get_brief returns the same sums under ledgers: quote those, do not write totals into the text. To change one amount or its state, rewrite that line.
 
 When the next move is somebody else's (a refund to arrive, a reply, a delivery), say so with waiting: {"on": "who, for what", "follow_up_days": 5}. The user then sees on whom each brief waits and for how long, and the brief is brought up when it is time to ask again. After asking again, set followed_up to that day; when the answer is there, send waiting: {} and write what came of it.
+The user sorts briefs into kinds of their own making (records, trips, errands, whatever theirs are). list_briefs returns the list under kinds. Give a new brief the kind it plainly belongs to, by that name; when none fits, leave kind out and say so, and the user decides: you cannot add a kind, and a name that is not on the list is refused with the list. A kind marked keep holds what is never done, and its briefs are long-lived without your saying so.
 When the user has put photos into a brief and asks you to write it up, read it (get_brief), look at each picture (get_brief_photo) and then write the text around them with update_brief, each picture where it belongs with a caption that says what it shows.
 
 After filing, give the user the brief's url. To change a brief, use update_brief on the same id instead of filing another; read it first with get_brief, because the user may have ticked items since. Times are RFC 3339; dates are YYYY-MM-DD in the user's time zone.` + journalInstructions
@@ -211,8 +212,9 @@ func briefFields(creating bool) props {
 		"tags": schemaList(schemaString("A topic, e.g. car, returns, travel. Without the #."), "One to three topics to find it by. They are the same topics the journal uses, "+
 			"and each has a page that lists what carries it. Reuse the user's own topics (list_tags) before making a new one."),
 		"project":     schemaString("The project it belongs to, when it belongs to one of the user's projects."),
-		"pinned":      map[string]any{"type": "boolean", "description": "Whether it is kept on the user's home page while active. Default true."},
-		"standing":    map[string]any{"type": "boolean", "description": "True for what is kept for the long run and is never done in a few days: goals for the year, a bucket list, a reference the user comes back to. It is listed apart from what is in progress, and no deadline chases it. Default false: most briefs are for one errand."},
+		"pinned":      map[string]any{"type": "boolean", "description": "Keeps a long-lived brief on the user's home page. Leave it out unless the user asks for that: a brief in progress is on the home page anyway, and so is one that waits on somebody or has money still open. Default false."},
+		"kind":        schemaString("The kind the user sorts it into: one of the names list_briefs returns under kinds, and only one of those. Leave it out when none fits; an empty string takes it out of its kind."),
+		"standing":    map[string]any{"type": "boolean", "description": "True for what is kept for the long run and is never done in a few days: goals for the year, a bucket list, a reference the user comes back to. It is listed apart from what is in progress, and no deadline chases it. Default false: most briefs are for one errand. Only for a brief without a kind: one with a kind is long-lived when its kind is kept."},
 		"area":        map[string]any{"type": "string", "enum": []string{areaWork, areaLife, ""}, "description": "The side of the user's life it belongs to, when that is plain: work or life. They filter by it, and a guest or a token held to work sees only work. Leave it out when unsure; an empty string removes it."},
 		"linked_task": schemaObject(props{"app": schemaString("The task manager it is in."), "ref": schemaString("The task's id there.")}, "app", "ref"),
 		"waiting": schemaObject(props{
@@ -356,17 +358,19 @@ func briefTools() []mcpTool {
 		{
 			Name:        "list_briefs",
 			Title:       "List briefs",
-			Description: "List the user's briefs, without their text: title, status, checklist progress, deadline, what each waits on (and follow_up_due when it is time to ask again), url. By default the ones still in the inbox. Use it to find a brief to update before filing a second one on the same subject.",
+			Description: "List the user's briefs, without their text: title, status, checklist progress, deadline, what each waits on (and follow_up_due when it is time to ask again), url. By default the ones still in the inbox. Use it to find a brief to update before filing a second one on the same subject. It also returns kinds: the kinds the user sorts briefs into, in their order, each with keep and how many briefs it holds; each brief says its kind, and one without is unsorted.",
 			Scopes:      []string{"briefs:read"},
 			Schema: schemaObject(props{
 				"status":  map[string]any{"type": "string", "enum": []string{briefActive, briefDone, briefArchived, "all"}, "description": "Default active."},
 				"project": schemaString("Only the briefs that belong to this project."),
+				"kind":    schemaString("Only the briefs of this kind, by its name."),
 			}),
 			ReadOnly: true,
 			Run: func(c *mcpCall) (any, error) {
 				var in struct {
 					Status  string `json:"status"`
 					Project string `json:"project"`
+					Kind    string `json:"kind"`
 				}
 				if err := c.into(&in); err != nil {
 					return nil, err
@@ -376,12 +380,13 @@ func briefTools() []mcpTool {
 				}
 				list := []BriefSummary{}
 				for _, b := range listBriefs(in.Status) {
-					if c.tok.Area != "" && b.Area != c.tok.Area || in.Project != "" && b.Project != in.Project {
+					if c.tok.Area != "" && b.Area != c.tok.Area || in.Project != "" && b.Project != in.Project || in.Kind != "" && kindKey(in.Kind) != kindKey(b.Kind) {
 						continue
 					}
 					list = append(list, b.linked(c.base).summary())
 				}
-				return map[string]any{"briefs": list}, nil
+				kinds, loose := kindInfos(c.tok.Area)
+				return map[string]any{"briefs": list, "kinds": kinds, "unsorted": loose}, nil
 			},
 		},
 		{

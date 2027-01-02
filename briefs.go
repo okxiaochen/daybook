@@ -203,15 +203,21 @@ func (b Brief) stored() Brief {
 		w.Days, w.Due = 0, false
 		b.Waiting = &w
 	}
+	b.OnHome = b.Pinned
 	return b
 }
 
 // Brief is one brief as stored and as sent.
 type Brief struct {
-	ID          string          `json:"id"`
-	Title       string          `json:"title"`
-	Status      string          `json:"status"`
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Status string `json:"status"`
+	// Pinned puts a long-lived brief on the home page. Until 0.1.26 every
+	// brief was pinned unless somebody said otherwise, so the mark on those
+	// says nothing: what counts is OnHome, which only a version that means
+	// it writes. Pinned is read from it and written beside it (stored).
 	Pinned      bool            `json:"pinned"`
+	OnHome      bool            `json:"on_home,omitempty"`
 	DateRange   []string        `json:"date_range,omitempty"`
 	Tags        []string        `json:"tags,omitempty"`
 	Project     string          `json:"project,omitempty"`
@@ -234,6 +240,10 @@ type Brief struct {
 	// progress": goals for a year, a bucket list, a reference. It is listed
 	// apart, not counted as in progress, and no deadline chases it.
 	Standing bool `json:"standing,omitempty"`
+	// Kind is the one of the user's kinds it is sorted into, by name
+	// (kinds.go). A brief of a kind is standing when the kind is kept, and
+	// not otherwise: Standing then follows the kind, whatever was stored.
+	Kind string `json:"kind,omitempty"`
 	// Area is the side of the user's life it belongs to: work, life, or
 	// neither said (see sides.go).
 	Area string `json:"area,omitempty"`
@@ -256,6 +266,7 @@ type BriefInput struct {
 	Project     *string          `json:"project"`
 	Pinned      *bool            `json:"pinned"`
 	Standing    *bool            `json:"standing"`
+	Kind        *string          `json:"kind"`
 	Area        *string          `json:"area"`
 	Cover       *string          `json:"cover"`
 	Status      *string          `json:"status"`
@@ -293,17 +304,23 @@ type BriefSummary struct {
 	Total       int       `json:"checklist_total"`
 	Files       int       `json:"attachments"`
 	Standing    bool      `json:"standing,omitempty"`
+	Kind        string    `json:"kind,omitempty"`
 	Area        string    `json:"area,omitempty"`
 	Cover       string    `json:"cover,omitempty"`
 	Project     string    `json:"project,omitempty"`
 	Waiting     *Waiting  `json:"waiting,omitempty"`
-	URL         string    `json:"url,omitempty"`
+	// What its ledgers still have open: how many lines, and what they come
+	// to in each unit.
+	OpenLines   int      `json:"open_lines,omitempty"`
+	OpenAmounts []string `json:"open_amounts,omitempty"`
+	URL         string   `json:"url,omitempty"`
 }
 
 func (b Brief) summary() BriefSummary {
 	s := BriefSummary{ID: b.ID, Title: b.Title, Status: b.Status, Pinned: b.Pinned, Tags: b.Tags, DateRange: b.DateRange,
 		SourceAgent: b.SourceAgent, Deadline: b.Deadline, Created: b.Created, Updated: b.Updated, Closed: b.Closed, Deleted: b.Deleted,
-		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Area: b.Area, Cover: b.Cover, Project: b.Project, Waiting: b.Waiting, URL: b.URL}
+		Total: len(b.Checklist), Files: len(b.Attachments), Standing: b.Standing, Kind: b.Kind, Area: b.Area, Cover: b.Cover, Project: b.Project, Waiting: b.Waiting, URL: b.URL}
+	s.OpenLines, s.OpenAmounts = briefOpen(b)
 	for _, c := range b.Checklist {
 		if c.Done {
 			s.Done++
@@ -364,10 +381,21 @@ func noBrief(id string) error {
 	return &CLIError{Msg: fmt.Sprintf("there is no brief %q.", id), Hint: "list them: `daybook brief list --status all`, or the list_briefs tool", Code: exitFailure, HTTP: http.StatusNotFound}
 }
 
-func readBrief(id string) (Brief, error) {
+func readBrief(id string) (Brief, error) { return readBriefIn(id, loadKinds()) }
+
+// readBriefIn reads a brief against the kinds as they are now: a list reads
+// them once for all its briefs.
+func readBriefIn(id string, kinds []BriefKind) (Brief, error) {
 	var b Brief
 	if !briefIDRe.MatchString(id) || !readJSONFile(briefPath(id), &b) {
 		return b, noBrief(id)
+	}
+	b.Pinned, b.OnHome = b.OnHome, false
+	// A kind that is no longer on the list is no kind.
+	if k, ok := findKind(kinds, b.Kind); ok {
+		b.Kind, b.Standing = k.Name, k.Keep
+	} else {
+		b.Kind = ""
 	}
 	if b.Sections == nil {
 		b.Sections = []BriefSection{}
@@ -390,8 +418,9 @@ func readBrief(id string) (Brief, error) {
 func listBriefs(status string) []Brief {
 	entries, _ := os.ReadDir(briefsDir())
 	out := []Brief{}
+	kinds := loadKinds()
 	for _, e := range entries {
-		b, err := readBrief(e.Name())
+		b, err := readBriefIn(e.Name(), kinds)
 		if err != nil || (status != "" && status != "all" && b.Status != status) {
 			continue
 		}
@@ -699,7 +728,20 @@ func (b *Brief) apply(in BriefInput) (changed []string, err error) {
 	if in.Pinned != nil && *in.Pinned != b.Pinned {
 		b.Pinned, changed = *in.Pinned, append(changed, "pinned")
 	}
-	if in.Standing != nil && *in.Standing != b.Standing {
+	if in.Kind != nil {
+		kind, err := cleanKind(*in.Kind)
+		if err != nil {
+			return nil, err
+		}
+		if kind != b.Kind {
+			b.Kind, changed = kind, append(changed, "kind")
+			if k, ok := findKind(loadKinds(), kind); ok {
+				b.Standing = k.Keep
+			}
+		}
+	}
+	// Whether a sorted brief is kept is its kind's to say.
+	if in.Standing != nil && *in.Standing != b.Standing && b.Kind == "" {
 		b.Standing, changed = *in.Standing, append(changed, "standing")
 	}
 	if in.Area != nil {
@@ -834,7 +876,7 @@ func createBrief(in BriefInput, by string) (Brief, bool, error) {
 		return Brief{}, false, usageErr("", "a brief needs a title.")
 	}
 	now := time.Now()
-	b := Brief{ID: "brief_" + newID(), Status: briefActive, Pinned: true, Created: now,
+	b := Brief{ID: "brief_" + newID(), Status: briefActive, Created: now,
 		Sections: []BriefSection{}, Checklist: []CheckItem{}, Attachments: []AttachmentRef{}}
 	// The holder of a token is the author unless it names another.
 	if strings.HasPrefix(by, agentPrefix) {
@@ -1299,7 +1341,7 @@ func briefRoutes(mux *hubMux) {
 		list := []BriefSummary{}
 		side := sideOf(r)
 		// One project's briefs, for its page: the counts stay those of all.
-		project := r.URL.Query().Get("project")
+		project, kind := r.URL.Query().Get("project"), r.URL.Query().Get("kind")
 		counts := map[string]int{briefActive: 0, briefDone: 0, briefArchived: 0, "deleted": len(listTrash())}
 		if side != "" {
 			counts["deleted"] = 0
@@ -1315,11 +1357,15 @@ func briefRoutes(mux *hubMux) {
 			} else {
 				counts[b.Status]++
 			}
-			if (status == "all" || b.Status == status) && (project == "" || b.Project == project) {
+			// "shown" is what the page of all briefs lists: the ones in
+			// progress, and the finished ones of a kind that is kept.
+			in := status == "all" || b.Status == status || status == "shown" && (b.Status == briefActive || b.Status == briefDone && b.Kind != "" && b.Standing)
+			if in && (project == "" || b.Project == project) && (kind == "" || kindKey(kind) == kindKey(b.Kind)) {
 				list = append(list, b.linked(base).summary())
 			}
 		}
-		sendJSON(w, 200, map[string]any{"briefs": list, "counts": counts})
+		kinds, loose := kindInfos(side)
+		sendJSON(w, 200, map[string]any{"briefs": list, "counts": counts, "kinds": kinds, "unsorted": loose})
 	})
 
 	mux.scoped("POST /api/briefs", "briefs:write", func(w http.ResponseWriter, r *http.Request) {
@@ -1356,7 +1402,9 @@ func briefRoutes(mux *hubMux) {
 		if log == nil {
 			log = []Change{}
 		}
-		res := map[string]any{"brief": b.linked(requestBase(r, loadConfig())), "log": log}
+		// The kinds come along: the page offers them beside the brief.
+		kinds, loose := kindInfos(sideOf(r))
+		res := map[string]any{"brief": b.linked(requestBase(r, loadConfig())), "log": log, "kinds": kinds, "unsorted": loose}
 		if sums := briefLedgers(b); len(sums) > 0 {
 			res["ledgers"] = sums
 		}
@@ -1629,7 +1677,7 @@ func deleteBrief(id, by string) (Brief, error) {
 		return b, err
 	}
 	b.Deleted = time.Now()
-	if err := writeJSON(briefPath(id), b); err != nil {
+	if err := writeJSON(briefPath(id), b.stored()); err != nil {
 		return b, err
 	}
 	_ = appendJSONL(filepath.Join(briefDir(id), "log.jsonl"), Change{Time: b.Deleted, By: by, Action: "deleted"})
@@ -1824,8 +1872,13 @@ func briefLines(list []BriefSummary) string {
 		if !s.Deadline.IsZero() {
 			extra += "  due " + s.Deadline.Local().Format(dateFmt)
 		}
-		if s.Standing {
+		if s.Kind != "" {
+			extra += "  [" + s.Kind + "]"
+		} else if s.Standing {
 			extra += "  kept"
+		}
+		if s.OpenLines > 0 {
+			extra += "  open " + strings.Join(s.OpenAmounts, " ")
 		}
 		if s.Waiting != nil {
 			extra += "  " + briefWaitText(*s.Waiting)
@@ -1888,7 +1941,7 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		if status == "deleted" {
 			return nil, "", true, fail("open the hub's page: "+cfg.HubURL, "the trash is looked at on the hub, by the user.")
 		}
-		if err := call("GET", "/api/briefs?status="+url.QueryEscape(status)+"&project="+url.QueryEscape(c.Str("project")), nil); err != nil {
+		if err := call("GET", "/api/briefs?status="+url.QueryEscape(status)+"&project="+url.QueryEscape(c.Str("project"))+"&kind="+url.QueryEscape(c.Str("kind")), nil); err != nil {
 			return nil, "", true, err
 		}
 		if out.Briefs == nil {
@@ -1922,6 +1975,15 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 		}
 		res, text := briefTagsSaid(out.Brief, len(c.Args) > 1 || c.Has("clear"))
 		return res, text, true, nil
+	case "kind":
+		if len(c.Args) == 1 && !c.Has("clear") {
+			if err := call("GET", one, nil); err != nil {
+				return nil, "", true, err
+			}
+		} else if err := call("PATCH", one, map[string]any{"kind": strings.Join(c.Args[1:], " ")}); err != nil {
+			return nil, "", true, err
+		}
+		return map[string]any{"ok": true, "brief": out.Brief}, kindSaid(out.Brief), true, nil
 	case "wait":
 		if err := call("PATCH", one, map[string]any{"waiting": waitArgs(c)}); err != nil {
 			return nil, "", true, err
@@ -2047,6 +2109,9 @@ func briefText(b Brief) string {
 	if len(b.DateRange) == 2 {
 		meta = append(meta, b.DateRange[0]+" to "+b.DateRange[1])
 	}
+	if b.Kind != "" {
+		meta = append(meta, "kind "+b.Kind)
+	}
 	if len(b.Tags) > 0 {
 		meta = append(meta, "#"+strings.Join(b.Tags, " #"))
 	}
@@ -2084,6 +2149,13 @@ func briefText(b Brief) string {
 	return s.String()
 }
 
+func kindSaid(b Brief) string {
+	if b.Kind == "" {
+		return b.Title + " is unsorted."
+	}
+	return b.Title + " is of kind " + b.Kind + "."
+}
+
 // briefShown is a brief as `daybook brief show` gives it: the brief, what its ledgers add up to, and the text of both.
 // The sums are worked out here from the text, so a joined computer and the hub print the same.
 func briefShown(b Brief) (map[string]any, string) {
@@ -2117,7 +2189,9 @@ A section's body is free Markdown: sub-headings (## and ###), lists, tables, quo
 
 What the page does with the text: anything in ` + "`backticks`" + ` is copied at a tap (order numbers, addresses, phone numbers). A block that opens with a line ` + "```qr" + ` and closes with a line ` + "```" + ` is drawn as a QR code of the text between them (up to about 600 bytes). A block that opens with ` + "```ledger" + ` holds amounts, one line each as "label | amount | note", with [x] in front of a settled line, [ ] in front of an open one and [-] in front of one not counted: the page adds them up and ` + "`daybook brief show`" + ` prints the totals, so do not write totals yourself.
 
-"waiting": {"on": "the shop, for the refund", "follow_up_days": 5} says the next move is somebody else's; ` + "`daybook brief wait`" + ` does the same from the command line.`
+"waiting": {"on": "the shop, for the refund", "follow_up_days": 5} says the next move is somebody else's; ` + "`daybook brief wait`" + ` does the same from the command line.
+
+"kind": "Trips" sorts it into one of the user's kinds (` + "`daybook kind list`" + `); a name that is not on that list is refused, so leave it out when none fits.`
 
 func briefCommands() []*Cmd {
 	idArg := Arg{Name: "id", Summary: "The brief's id (brief_…), as `brief list` prints it."}
@@ -2126,7 +2200,8 @@ func briefCommands() []*Cmd {
 			Path:    []string{"brief", "list"},
 			Summary: "List the briefs: things prepared for the user to act on, each with sections, a checklist and attachments.",
 			Opts: []Opt{{Name: "status", Value: "active|done|archived|all|deleted", Summary: "Which ones. Default active: those still in the inbox. deleted: the trash, which `brief restore` brings back from."},
-				{Name: "project", Value: "name", Summary: "Only the briefs that belong to this project."}},
+				{Name: "project", Value: "name", Summary: "Only the briefs that belong to this project."},
+				{Name: "kind", Value: "name", Summary: "Only the briefs of this kind (`daybook kind list`)."}},
 			Run: func(c *Ctx) (any, string, error) {
 				status := c.Str("status")
 				if status == "" {
@@ -2146,6 +2221,9 @@ func briefCommands() []*Cmd {
 				}
 				for _, x := range briefs {
 					if p := c.Str("project"); p != "" && x.Project != p {
+						continue
+					}
+					if k := c.Str("kind"); k != "" && kindKey(k) != kindKey(x.Kind) {
 						continue
 					}
 					list = append(list, x.linked(base).summary())
@@ -2186,7 +2264,9 @@ func briefCommands() []*Cmd {
 				{Name: "from", Value: "date", Summary: "First day it is about, for a trip or anything that spans days."},
 				{Name: "to", Value: "date", Summary: "Last day it is about."},
 				{Name: "tag", Value: "tag", Summary: "A tag. Repeat for more.", Repeat: true},
-				{Name: "standing", Summary: "Kept for the long run and never \"in progress\": goals for the year, a bucket list. Listed apart, and no deadline chases it."},
+				{Name: "kind", Value: "name", Summary: "The kind it is sorted into, one of the user's (`daybook kind list`). One that is not on the list is refused."},
+				{Name: "standing", Summary: "Kept for the long run and never \"in progress\": goals for the year, a bucket list. For a brief without a kind; with one, the kind says."},
+				{Name: "pin", Summary: "Keep it on the home page though it is long-lived. A brief in progress is there anyway."},
 				{Name: "area", Value: "work|life", Summary: "The side of your life it belongs to. The page filters by it, and a token or guest link can be held to one side."},
 				{Name: "key", Value: "text", Summary: "An idempotency key: running the command again with it returns the same brief instead of a second one."},
 			},
@@ -2289,6 +2369,36 @@ func briefCommands() []*Cmd {
 					return nil, "", err
 				}
 				return map[string]any{"ok": true, "path": path, "files": len(b.Attachments)}, fmt.Sprintf("Saved %d file(s) to %s.", len(b.Attachments), path), nil
+			},
+		},
+		{
+			Path:    []string{"brief", "kind"},
+			Summary: "Show, or set, the kind a brief is sorted into.",
+			Discussion: "A brief has one kind or none, and the kinds are the user's list (`daybook kind list`): a name that is not on it is refused. " +
+				"With a name, the brief is put into that kind; with none, its kind is printed.",
+			Args:     []Arg{idArg, {Name: "name", Summary: "One of the user's kinds.", Optional: true, Rest: true}},
+			Opts:     []Opt{{Name: "clear", Summary: "Leave the brief unsorted."}},
+			Examples: []string{"daybook brief kind brief_1a2b3c Trips", "daybook brief kind brief_1a2b3c --clear"},
+			Run: func(c *Ctx) (any, string, error) {
+				if len(c.Args) > 1 && c.Has("clear") {
+					return nil, "", usageErr("", "give a kind, or --clear, not both.")
+				}
+				if res, text, handled, err := briefOnHub("kind", c); handled {
+					return res, text, err
+				}
+				if len(c.Args) == 1 && !c.Has("clear") {
+					b, err := readBrief(c.Arg(0))
+					if err != nil {
+						return nil, "", err
+					}
+					return map[string]any{"ok": true, "brief": b}, kindSaid(b), nil
+				}
+				kind := strings.Join(c.Args[1:], " ")
+				b, err := updateBrief(c.Arg(0), BriefInput{Kind: &kind}, cliAuthor())
+				if err != nil {
+					return nil, "", err
+				}
+				return map[string]any{"ok": true, "brief": b}, kindSaid(b), nil
 			},
 		},
 		{
@@ -2449,6 +2559,14 @@ func cmdBriefAdd(c *Ctx) (any, string, error) {
 	if c.Has("standing") {
 		yes := true
 		in.Standing = &yes
+	}
+	if c.Has("kind") {
+		kind := c.Str("kind")
+		in.Kind = &kind
+	}
+	if c.Has("pin") {
+		yes := true
+		in.Pinned = &yes
 	}
 	if c.Has("area") {
 		area := c.Str("area")

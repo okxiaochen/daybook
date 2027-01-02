@@ -97,11 +97,11 @@ func TestABriefWaits(t *testing.T) {
 		list, _ := decode(t, rec)["briefs"].([]any)
 		return list
 	}
-	s.page("POST", "/api/briefs", map[string]any{"title": "Pinned", "checklist": []string{"x"}})
-	if h := home(); len(h) != 1 || at(h[0], "title") != "Pinned" {
-		t.Fatalf("home, nothing due: %v", h)
+	s.page("POST", "/api/briefs", map[string]any{"title": "In hand", "checklist": []string{"x"}})
+	if h := home(); len(h) != 2 || at(h[0], "title") != "In hand" || at(h[1], "title") != "Refund" {
+		t.Fatalf("home, nothing due: what waits on somebody else comes last: %v", h)
 	}
-	// Nine days in, with five to wait: it is time to ask, and it comes first, pinned or not.
+	// Nine days in, with five to wait: it is time to ask, and it comes first.
 	out, failed = s.call(agent, "update_brief", map[string]any{"brief_id": id, "waiting": map[string]any{"since": day(9), "follow_up_days": 5}})
 	if failed || at(out, "brief", "waiting", "on") != "the shop, for the refund" || at(out, "brief", "waiting", "waited_days") != float64(9) || at(out, "brief", "waiting", "follow_up_due") != true {
 		t.Fatalf("a wait that began earlier: %v", out)
@@ -118,8 +118,8 @@ func TestABriefWaits(t *testing.T) {
 	if w := at(decode(t, rec), "brief", "waiting").(map[string]any); w["follow_up_due"] != nil || w["waited_days"] != float64(9) || w["since"] != day(9) || w["followed_up"] != day(0) {
 		t.Fatalf("after asking again: %v", w)
 	}
-	if h := home(); len(h) != 1 {
-		t.Fatalf("home after asking again: %v", h)
+	if h := home(); len(h) != 2 || at(h[1], "title") != "Refund" {
+		t.Fatalf("home after asking again: it is behind what is in hand: %v", h)
 	}
 	for name, bad := range map[string]map[string]any{"a day to come": {"since": now.AddDate(0, 0, 2).Format(dateFmt)}, "no days": {"follow_up_days": 400},
 		"asked before it began": {"followed_up": day(20)}, "not a date": {"since": "last week"}} {

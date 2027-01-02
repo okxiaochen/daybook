@@ -1296,6 +1296,9 @@ func TestPublicListen(t *testing.T) {
 	if rec := ask("DELETE", "/api/briefs/brief_000000000000", guest, nil); rec.Code != 403 {
 		t.Errorf("a guest asked to delete a brief: %d", rec.Code)
 	}
+	if rec := ask("PUT", "/api/brief-kinds", guest, map[string]any{"kinds": []map[string]any{{"name": "x"}}}); rec.Code != 403 || len(loadKinds()) != 0 {
+		t.Errorf("a guest changed the kinds: %d", rec.Code)
+	}
 	// The user takes it back.
 	var guestID string
 	for _, sess := range loadAccess().Sessions {
@@ -1707,7 +1710,7 @@ func TestToolsRefuseUnknownArguments(t *testing.T) {
 	if files, _ := filepath.Glob(filepath.Join(homeDir(), "attachments", "*")); len(files) != 0 {
 		t.Fatal("and nothing was done with the rest of the call")
 	}
-	if res, isErr := s.call(tok, "list_briefs", map[string]any{"stauts": "active", "tag": "x"}); !isErr || !strings.Contains(fmt.Sprint(res["text"]), `no argument "stauts", "tag".`) || !strings.Contains(fmt.Sprint(res["text"]), "it takes: project, status") {
+	if res, isErr := s.call(tok, "list_briefs", map[string]any{"stauts": "active", "tag": "x"}); !isErr || !strings.Contains(fmt.Sprint(res["text"]), `no argument "stauts", "tag".`) || !strings.Contains(fmt.Sprint(res["text"]), "it takes: kind, project, status") {
 		t.Fatalf("unknown arguments are named: %v", res)
 	}
 	if res, isErr := s.call(tok, "upload_attachment", map[string]any{"name": "label.pdf", "content_base64": "JVBERi0xLjQ="}); isErr || at(res, "attachment", "id") == nil {

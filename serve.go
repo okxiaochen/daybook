@@ -261,6 +261,7 @@ func newServer(port int) http.Handler {
 	accessRoutes(hub)
 	oauthRoutes(hub)
 	briefRoutes(hub)
+	kindRoutes(hub)
 	journalRoutes(hub)
 	tagRoutes(hub)
 	shareRoutes(hub)

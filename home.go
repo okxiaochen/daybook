@@ -145,20 +145,45 @@ func recentReports(n int) []RecentDay {
 	return out
 }
 
-// homeBriefs are the briefs kept on the home page: in progress and pinned.
-// One that has waited long enough to ask again comes first, pinned or not.
+// homeBriefs are the briefs that want something of the user: the ones in
+// progress, and of the long-lived ones those that wait on somebody, have a
+// line of a ledger still open, or were pinned there. What is most pressing
+// comes first: a follow-up that is due, a deadline passed or within three
+// days, money still open, then the rest; what waits on somebody else, with
+// nothing for the user to do yet, comes last.
 func homeBriefs() []BriefSummary {
-	out := []BriefSummary{}
-	for _, b := range listBriefs(briefActive) {
-		due := b.Waiting != nil && b.Waiting.Due
-		if (b.Pinned && !b.Standing) || due {
-			out = append(out, b.summary())
-		}
+	type row struct {
+		s    BriefSummary
+		rank int
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i].Waiting != nil && out[i].Waiting.Due, out[j].Waiting != nil && out[j].Waiting.Due
-		return a && !b
-	})
+	now := time.Now()
+	var rows []row
+	for _, b := range listBriefs(briefActive) {
+		s := b.summary()
+		waits := b.Waiting != nil
+		if b.Standing && !waits && s.OpenLines == 0 && !b.Pinned {
+			continue
+		}
+		rank := 4
+		switch {
+		case waits && b.Waiting.Due:
+			rank = 0
+		case !b.Standing && !b.Deadline.IsZero() && b.Deadline.Before(now):
+			rank = 1
+		case !b.Standing && !b.Deadline.IsZero() && b.Deadline.Before(now.Add(72*time.Hour)):
+			rank = 2
+		case s.OpenLines > 0:
+			rank = 3
+		case waits:
+			rank = 5
+		}
+		rows = append(rows, row{s, rank})
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].rank < rows[j].rank })
+	out := make([]BriefSummary, len(rows))
+	for i, r := range rows {
+		out[i] = r.s
+	}
 	return out
 }
 

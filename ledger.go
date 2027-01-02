@@ -251,3 +251,40 @@ func ledgerLines(sums []LedgerSum) string {
 	}
 	return s.String()
 }
+
+// briefOpen is what a brief's ledgers still have open: how many lines, and
+// what those come to in each unit. Lists show it, and the home page brings
+// up a brief that has any.
+func briefOpen(b Brief) (lines int, amounts []string) {
+	var all ledger
+	var units []string
+	seen, open := map[string]bool{}, map[string]bool{}
+	for _, s := range b.Sections {
+		if !strings.Contains(s.BodyMD, "ledger") {
+			continue
+		}
+		ledgers, _ := parseLedgers(s.BodyMD)
+		for _, l := range ledgers {
+			for _, r := range l.Rows {
+				all.Rows = append(all.Rows, r)
+				if !seen[r.Unit] {
+					seen[r.Unit], units = true, append(units, r.Unit)
+				}
+				if r.Mark == ledgerOpen {
+					lines++
+					open[r.Unit] = true
+				}
+			}
+		}
+	}
+	if lines == 0 {
+		return 0, nil
+	}
+	// The totals come in the order their units first appear.
+	for i, t := range all.totals() {
+		if open[units[i]] {
+			amounts = append(amounts, t.Open)
+		}
+	}
+	return lines, amounts
+}

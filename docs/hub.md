@@ -247,11 +247,11 @@ How every tool behaves:
 
 | Tool | Scope | What it is for |
 |---|---|---|
-| `create_brief` | `briefs:write` | File a brief. Returns `{created, brief}` with the brief's `url`. `standing: true` keeps it for the long run; `area` marks it work or life; `cover` puts a picture on top. Its text is free Markdown with files placed in it. |
+| `create_brief` | `briefs:write` | File a brief. Returns `{created, brief}` with the brief's `url`. `kind` sorts it into one of the user's kinds; `standing: true` keeps a brief without a kind for the long run; `area` marks it work or life; `cover` puts a picture on top. Its text is free Markdown with files placed in it. |
 | `update_brief` | `briefs:write` | Change one: `brief_id`, any fields, `add_*`, `if_version`. |
 | `complete_checklist_item` | `briefs:write` | Tick (`done: false` unticks) `item_id` of `brief_id`. |
 | `archive_brief` | `briefs:write` | Take it out of the inbox: `outcome` `done` or `archived` (default). |
-| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `project` when one is named; one brief in full. |
+| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `kind` or `project` when one is named, with `kinds` (the user's list, and how many briefs each has) and `unsorted`; one brief in full. |
 | `get_brief_photo` | `briefs:read` | One picture among a brief's files, as a picture the model can look at (up to 5 MB): `brief_id`, `attachment_id`. |
 | `upload_attachment` | `briefs:write` or `journal:write` | Store a file: `text`, or `content_base64` (small files), or neither, which returns an `upload_url`. `journal: true` files it with the journal (a token that has only the journal always does). |
 | `search_entries` | `briefs:read`, `days:read` or `journal:read` | Briefs, reports and journal days that contain every word of `query`; each kind only with its scope. |
@@ -349,7 +349,8 @@ any of your machines:
 
 | Command | Tool |
 |---|---|
-| `daybook brief add`, `list`, `show`, `check`, `status`, `attach`, `tag`, `wait`, `zip` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment`, `update_brief` (`tag` and `wait`), `get_brief` (`zip`: the files it lists) |
+| `daybook brief add`, `list`, `show`, `check`, `status`, `attach`, `tag`, `kind`, `wait`, `zip` | `create_brief`, `list_briefs`, `get_brief`, `complete_checklist_item`, `archive_brief`, `upload_attachment`, `update_brief` (`tag`, `kind` and `wait`), `get_brief` (`zip`: the files it lists) |
+| `daybook kind list` | `list_briefs` (its `kinds`) |
 | `daybook note`, `show`, `days`, `search` | `add_note`, `get_day`, `list_days`, `search_entries` |
 | `daybook edit` | `update_report` |
 | `daybook project list`, `show`, `roadmap`, `roadmap --draft` | `list_projects`, `get_project`, `write_roadmap`, `draft_roadmap` |
@@ -405,6 +406,8 @@ line:
 - handing access out: tokens, devices and what they may do, sign-in links and
   invitations;
 - publishing: share links;
+- how your briefs are sorted: the list of kinds (`daybook kind add`, `rename`,
+  `keep`, `move`, `rm`). An agent puts a brief in a kind; the kinds are yours;
 - what cannot be brought back: deleting a brief for good and emptying the
   trash, removing a state, removing an entry or a piece of material of the
   journal, removing a metric source;
@@ -432,7 +435,7 @@ fixed but the title; see [Written freely](#written-freely).
   "id": "brief_7ee65eea0b52",
   "title": "Return the jacket to REI",
   "status": "active",
-  "pinned": true,
+  "kind": "Errands",
   "sections": [
     {"heading": "Steps", "body_md": "1. Print the label\n2. Pack the box\n3. Drop it at UPS"},
     {"heading": "At the counter", "body_md": "One **prepaid return** to REI.", "display_mode": "show_to_staff"}
@@ -469,8 +472,10 @@ fixed but the title; see [Written freely](#written-freely).
 | `date_range` | Two dates, for a trip or anything that spans days; one date twice for a single day. The brief is named at the top of each of those days, and its own page links to the ones among them that have a journal or a report. An empty list takes it off. |
 | `tags` | Up to 20. They are the journal's topics too: see [Topics](#the-journal). |
 | `project` | The project it belongs to, by the name the project has on the Projects list. The brief's page links to the project, and the project's page lists its briefs. |
+| `kind` | The kind it is sorted into: one of the names on your own list, see [Kinds](#kinds). A name that is not on the list is refused; an empty string takes the brief out of its kind. |
 | `status` | `active` (in the inbox), `done` (you did what it was for) or `archived` (put away without that). |
-| `pinned` | Shown on the home page while active. True by default. |
+| `pinned` | Keeps a long-lived brief on the home page. False by default; it changes nothing for a brief that is there anyway. See [What the home page lists](#what-the-home-page-lists). |
+| `open_lines`, `open_amounts` | In a list: how many lines of its [ledgers](#written-freely) are still open, and what they come to. Worked out when read. |
 | `waiting` | Who the brief is held up by, and since when: see [Waiting on someone](#waiting-on-someone). |
 | `source_agent` | Who wrote it. The token's name, unless the writer says otherwise. |
 | `linked_task` | A task elsewhere that this belongs to. Kept and shown; nothing is written back to that app. |
@@ -479,8 +484,8 @@ fixed but the title; see [Written freely](#written-freely).
 A new brief needs a title and at least one of sections, checklist and
 attachments.
 
-**Life cycle.** A new brief is `active` and on the home page. Finished or
-archived, it leaves the inbox and is named at the top of the page of the day
+**Life cycle.** A new brief is `active`, and on the home page unless it is
+one that is kept for the long run. Finished or archived, it leaves the inbox and is named at the top of the page of the day
 that happened. It can be reopened. Search finds briefs of any
 status, by title, tags, section text, checklist items and file names.
 
@@ -520,9 +525,10 @@ the volume larger and raises this setting with it
 hub only; a collector holds none of them.
 
 **From a collector.** `daybook brief add`, `list`, `show`, `check`, `status`,
-`attach`, `tag`, `wait` and `zip`, run on a machine that joined a hub, act on the hub's briefs
-with that machine's device token. Deleting and restoring are done on the
-hub.
+`attach`, `tag`, `kind`, `wait` and `zip`, and `daybook kind list`, run on a
+machine that joined a hub, act on the hub's briefs with that machine's
+device token. Deleting and restoring are done on the hub, and so is changing
+the list of kinds.
 
 **All the files at once.** A brief with more than one file has "Download
 all" above them: one archive (`.zip`) of every file, under the names they
@@ -634,14 +640,84 @@ A file of the journal cannot go into a brief, by an id under `attachments`,
 by a line in the text or as the cover: a brief can be handed to an agent or
 shared, and the journal is neither.
 
+### Kinds
+
+Briefs pile up, and they are not all the same thing: errands that end,
+records that never do, plans, trips. Kinds are how you sort them: a short
+list of names that is yours to make ("Records", "Plans", "Trips",
+"Errands"), with each brief in one of them or in none. Daybook comes with no
+kinds; until you add one, everything here is as it was.
+
+**The list is yours.** "Kinds" on the briefs page adds, renames, reorders
+and removes them; on the hub's command line, `daybook kind add`, `rename`,
+`keep`, `move` and `rm` do the same (`PUT /api/brief-kinds`, yours alone).
+Up to 24 kinds, a name up to 24 characters. No token changes the list: an
+agent sorts a brief into a kind you have and cannot add one. Renaming a kind
+renames it on every brief of it. Removing one removes nothing else: its
+briefs are unsorted again.
+
+**What becomes of the finished ones.** Each kind says one of two things:
+
+| | While in progress | Once finished |
+|---|---|---|
+| Finished ones step aside (the default) | on the home page | folded under the kind's "Finished" line |
+| Kept (`keep`) | not on the home page, unless something about it wants you | stay listed with the others |
+
+The first is for errands: a return, a claim, a form. The second is for what
+is never really done: records, plans, travelogues. A brief of a kept kind is
+long-lived by that alone (`standing` reads `true` for it), as described
+under [Kept for the long run](#kept-for-the-long-run).
+
+**Sorting a brief.** The picker on its page, or the one beside it under
+"Unsorted" on the briefs page; `daybook brief kind <id> <name>` (`--clear`
+takes it out); `--kind` of `daybook brief add`; `kind` of `create_brief` and
+`update_brief`. The name is matched without regard to case and kept the way
+your list spells it. One that is not on the list is refused, and the refusal
+names the kinds there are.
+
+**Reading by kind.** The briefs page and the sidebar are grouped by kind, in
+the order of your list, with the unsorted ones first. `list_briefs`,
+`daybook brief list --kind <name>` and `GET /api/briefs?kind=<name>` give
+the briefs of one kind, and every list answers with `kinds` (each with
+`name`, `keep` and how many briefs are `active` and `done`) and `unsorted`,
+so an agent sees the list before it files anything. `daybook kind list`
+prints the same.
+
+Kinds do not replace the other two ways of marking a brief: tags are for a
+topic that runs across kinds (and across the journal), and work or life is
+still its own mark.
+
+### What the home page lists
+
+Not every brief: the ones that want something from you.
+
+- every brief in progress that is not kept for the long run;
+- a long-lived one while it [waits on someone](#waiting-on-someone), while a
+  [ledger](#written-freely) in it has lines still open, or when you pinned
+  it ("Show on home" on its page, `pinned: true`, `daybook brief add --pin`).
+
+They come in this order: time to ask again, deadline passed, deadline within
+three days, amounts still open, the rest, and last the ones that wait and
+are not yet due. A line above them adds it up ("1 to ask after · 1 due
+within 3 days · 2 amounts open").
+
+Before 0.1.26 every new brief was pinned, which made the mark mean nothing.
+Pins from then are not counted; pin again the long-lived ones you want
+there.
+
 ### Kept for the long run
 
 Most briefs are for one errand and end up done. Some are not: goals for a
-year, a bucket list, a reference you come back to. Mark such a brief
-`standing: true` (`create_brief`, `update_brief`, `daybook brief add
---standing`, or "Keep for the long run" on its page). It is then listed
-under its own heading below the ones in progress, is not counted as in
-progress (`counts.standing`), is not put on the home page, and its deadline,
+year, a bucket list, a reference you come back to. A brief of a [kind that
+is kept](#kinds) is one of these by that alone. A brief without a kind can
+be marked by itself: `standing: true` (`create_brief`, `update_brief`,
+`daybook brief add --standing`, or "Keep for the long run" on its page while
+you have no kinds). For a brief that has a kind, the kind decides and
+`standing` sent for it changes nothing.
+
+A long-lived brief is listed with its kind (or under "Kept" when you
+have no kinds), is not counted as in progress (`counts.standing`), is on the
+home page only as [said above](#what-the-home-page-lists), and its deadline,
 if it has one, is shown without being chased. Its items are ticked like any
 other's, and it can still be finished or archived.
 
@@ -1316,7 +1392,8 @@ for a file over 25 MB, `507` when the room for files is used up.
 
 | Route | Scope | |
 |---|---|---|
-| `GET /api/briefs?status=active\|done\|archived\|all` | `briefs:read` | `{briefs, counts}`. `&project=<name>` keeps the briefs of one project; the counts stay those of all. |
+| `GET /api/briefs?status=active\|done\|archived\|all\|shown` | `briefs:read` | `{briefs, counts, kinds, unsorted}`. `shown` is what a list shows by default: the ones in progress, and the finished ones of kinds that are kept. `&kind=<name>` and `&project=<name>` keep the briefs of one kind or project; the counts stay those of all. |
+| `PUT /api/brief-kinds` | yours alone | `{"kinds": [{"name": "Records", "keep": true, "was": "Archive"}, …]}`: the whole list, in order. `was` names the kind a line used to be, which is how one is renamed; a kind no line claims is removed. `{ok, kinds, unsorted}`. |
 | `POST /api/briefs` | `briefs:write` | Body: a brief. `{ok, created, brief}`. An `Idempotency-Key` header works like the field. |
 | `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}`, and `ledgers` when its text holds any: each one's totals. |
 | `GET /api/briefs/{id}/files.zip` | `briefs:read` | Every file of the brief, in one archive. `404` when it has none. |
@@ -1430,6 +1507,7 @@ In `~/.daybook` (or `DAYBOOK_HOME`), beside the days:
 ```
 days/<date>/                   the report, and each machine's record of that day
 briefs/<id>/brief.json         a brief; log.jsonl and versions/ beside it
+brief-kinds.json               the kinds of briefs, in your order
 trash/briefs/<id>/             a brief you deleted, for 30 days
 attachments/<id>/              meta.json (name, type, size, sha256, who, whose) and data
 journal/<date>/                entry.md (history/ beside it), material.jsonl, meta.json,

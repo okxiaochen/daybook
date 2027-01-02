@@ -130,6 +130,11 @@ files, hold a section up full screen in large type, and put it away when you
 are done. It then belongs to that day, and search still finds it — "which
 cabin filter did I buy last time".
 
+When there are many, sort them into kinds of your own making (records,
+plans, trips, errands): the page groups them, finished errands fold away,
+and the home page lists only the ones that want something from you. An AI
+puts a brief into a kind you have and cannot add one.
+
 An agent on the same computer files one with `daybook brief add`. An agent
 anywhere else does it over MCP, with a token you make for it in Settings →
 Agents; see [For agents](#for-agents).

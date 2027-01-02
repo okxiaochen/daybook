@@ -443,6 +443,8 @@ func TestTheCommandLineAndTheToolsCoverTheSame(t *testing.T) {
 		"device.add": "access", "device.rm": "access", "device.scope": "access",
 		"share.add": "publishing", "share.list": "publishing", "share.label": "publishing", "share.rm": "publishing",
 		"brief.rm": "cannot be brought back by anyone else", "brief.restore": "the trash is the user's",
+		"kind.add": "the list of kinds is the user's", "kind.rename": "the list of kinds is the user's", "kind.keep": "the list of kinds is the user's",
+		"kind.move": "the list of kinds is the user's", "kind.rm": "the list of kinds is the user's",
 		"state.rm":             "cannot be brought back",
 		"metric.source.enable": "runs by itself", "metric.source.disable": "runs by itself", "metric.source.run": "runs by itself", "metric.source.rm": "cannot be brought back",
 	}
@@ -450,7 +452,7 @@ func TestTheCommandLineAndTheToolsCoverTheSame(t *testing.T) {
 	same := map[string]string{
 		"note": "add_note", "show": "get_day", "days": "list_days", "edit": "update_report", "search": "search_entries",
 		"brief.list": "list_briefs", "brief.show": "get_brief", "brief.add": "create_brief", "brief.check": "complete_checklist_item",
-		"brief.status": "archive_brief", "brief.attach": "upload_attachment", "brief.tag": "update_brief",
+		"brief.status": "archive_brief", "brief.attach": "upload_attachment", "brief.tag": "update_brief", "brief.kind": "update_brief", "kind.list": "list_briefs",
 		// The archive holds the files get_brief names, each with its address.
 		"brief.wait": "update_brief", "brief.zip": "get_brief",
 		"journal.add": "add_journal_material", "journal.list": "list_journal", "journal.show": "get_journal_day", "journal.write": "write_journal",

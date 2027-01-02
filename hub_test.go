@@ -298,8 +298,8 @@ func TestBriefLifecycle(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("created %v, err %v", created, err)
 	}
-	if b.Title != "Return the jacket to REI" || b.Status != briefActive || !b.Pinned || b.Version != 1 || b.SourceAgent != "muse" {
-		t.Fatalf("a new brief is active, on the home page, at version 1, and names its author: %+v", b)
+	if b.Title != "Return the jacket to REI" || b.Status != briefActive || b.Pinned || b.Version != 1 || b.SourceAgent != "muse" {
+		t.Fatalf("a new brief is active, not pinned, at version 1, and names its author: %+v", b)
 	}
 	if ids := b.Checklist[0].ID + " " + b.Checklist[1].ID + " " + b.Checklist[2].ID; ids != "c1 c2 drop" {
 		t.Fatalf("items get ids, and keep the ones they came with: %s", ids)
