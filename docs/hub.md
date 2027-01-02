@@ -253,7 +253,7 @@ How every tool behaves:
 | Tool | Scope | What it is for |
 |---|---|---|
 | `create_brief` | `briefs:write` | File a brief. Returns `{created, brief}` with the brief's `url`. `kind` sorts it into one of the user's kinds; `standing: true` keeps a brief without a kind for the long run; `area` marks it work or life; `cover` puts a picture on top. Its text is free Markdown with files placed in it. |
-| `update_brief` | `briefs:write` | Change one: `brief_id`, any fields, `add_*`, `if_version`. |
+| `update_brief` | `briefs:write` | Change one: `brief_id`, any fields, `add_*`, `if_version`. `mark_steps` moves steps of its timelines along and resends no text. |
 | `complete_checklist_item` | `briefs:write` | Tick (`done: false` unticks) `item_id` of `brief_id`. |
 | `archive_brief` | `briefs:write` | Take it out of the inbox: `outcome` `done` or `archived` (default). |
 | `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `kind` or `project` when one is named, with `kinds` (the user's list, and how many briefs each has) and `unsorted`; one brief in full. |
@@ -680,8 +680,19 @@ into a form:
   it was written (`2027 H1`, `12/03`, `next week`); it is not read as a
   date, and it and the note may be left out. The note takes what a sentence
   takes: a link, something in backticks, a link to one of the brief's files.
-  Words after `timeline` are its title. Nothing in it is checked or counted,
-  and marking a step is rewriting its line.
+  Words after `timeline` are its title. Nothing in it is checked or counted.
+
+  A step is moved along without touching the rest of the text. On the
+  brief's own page each dot is a button: a click takes the step from still
+  to come to under way, then to done, then back. An agent sends
+  `update_brief` with `mark_steps: [{"step": "Wait for the refund", "state":
+  "done"}]`, and the command is `daybook brief step <id> <step> done`. The
+  state is `done`, `now` or `next`; the step is named by its title, by a
+  part of the title no other step has, or by its number over the whole
+  brief (1 is the first step of the first timeline). Only the mark in front
+  of that line is rewritten, and like a tick on the checklist it keeps no
+  version. A shared page and the page held up show the timeline and change
+  nothing.
 
   ```
   ```timeline
@@ -1485,7 +1496,7 @@ for a file over 25 MB, `507` when the room for files is used up.
 | `POST /api/briefs` | `briefs:write` | Body: a brief. `{ok, created, brief}`. An `Idempotency-Key` header works like the field. |
 | `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}`, and `ledgers` when its text holds any: each one's totals. |
 | `GET /api/briefs/{id}/files.zip` | `briefs:read` | Every file of the brief, in one archive. `404` when it has none. |
-| `PATCH /api/briefs/{id}` | `briefs:write` | The fields to change. |
+| `PATCH /api/briefs/{id}` | `briefs:write` | The fields to change. `mark_steps: [{step, state}]` moves steps of a timeline along. |
 | `POST /api/briefs/{id}/check` | `briefs:write` | `{"item": "c1", "done": true}` |
 | `POST /api/attachments?name=…` | `briefs:write` | The body is the file. `{ok, attachment}` |
 | `POST /api/briefs/{id}/attachments?name=…` | `briefs:write` | The same, added to the brief. |

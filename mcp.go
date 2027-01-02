@@ -66,7 +66,7 @@ Four things the page does with what you write, in any brief:
 - Something the user will copy or read out (an order number, a confirmation code, a phone number, an address) goes in ` + "`backticks`" + `: a tap on it copies it.
 - Something another person should get by scanning (a link, a Wi-Fi password, a contact) goes in a block of its own, a line ` + "```qr" + `, the text, a line ` + "```" + `: the page draws the QR code, large in a show_to_staff section. Up to about 600 bytes. A code the shop issued (a return barcode) is not redrawn: attach the picture of it.
 - Amounts go in a ledger, never in a table you add up yourself: a line ` + "```ledger" + `, then one line per amount as "label | amount | note", then ` + "```" + `. Put [x] in front of a line that is settled, [ ] in front of one still open, [-] in front of one shown but not counted. The page adds up the total, the settled and the open, and get_brief returns the same sums under ledgers: quote those, do not write totals into the text. To change one amount or its state, rewrite that line.
-- Steps in the order they come (milestones, the stages of a plan, what happened when) go in a timeline, not in a list: a line ` + "```timeline" + `, then one line per step as "what | when | note", then ` + "```" + `. Put [x] in front of a step that is done and [>] in front of the one under way; any other is still to come. when and note may be left out.
+- Steps in the order they come (milestones, the stages of a plan, what happened when) go in a timeline, not in a list: a line ` + "```timeline" + `, then one line per step as "what | when | note", then ` + "```" + `. Put [x] in front of a step that is done and [>] in front of the one under way; any other is still to come. when and note may be left out. To move a step along later, send update_brief only mark_steps: the user does the same by a tap on the step.
 
 When the next move is somebody else's (a refund to arrive, a reply, a delivery), say so with waiting: {"on": "who, for what", "follow_up_days": 5}. The user then sees on whom each brief waits and for how long, and the brief is brought up when it is time to ask again. After asking again, set followed_up to that day; when the answer is there, send waiting: {} and write what came of it.
 The user sorts briefs into kinds of their own making (records, trips, errands, whatever theirs are). list_briefs returns the list under kinds. Give a new brief the kind it plainly belongs to, by that name; when none fits, leave kind out and say so, and the user decides: you cannot add a kind, and a name that is not on the list is refused with the list. A kind marked keep holds what is never done, and its briefs are long-lived without your saying so.
@@ -277,6 +277,10 @@ func briefFields(creating bool) props {
 	p["add_sections"] = schemaList(bare(sectionSchema).(map[string]any), "Sections to add after the ones there, without resending those.")
 	p["add_checklist"] = schemaList(bare(checkSchema).(map[string]any), "Items to add to the end of the checklist, without resending the list.")
 	p["add_attachments"] = schemaList(schemaString("An attachment id."), "Attachments to add to the ones there.")
+	p["mark_steps"] = schemaList(schemaObject(props{
+		"step":  schemaString("The step's title, or its number over the whole brief (1 is the first step)."),
+		"state": map[string]any{"type": "string", "enum": []string{stepDone, stepNow, stepNext}},
+	}, "step", "state"), "Moves a timeline along without resending any text: each step named gets its state (done; now, for the one under way; next, for one still to come) and every other line stays as it is.")
 	p["if_version"] = map[string]any{"type": "integer", "description": "The version you read. The change is refused if the brief has changed since."}
 	return p
 }

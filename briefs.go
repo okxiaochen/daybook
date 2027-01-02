@@ -278,6 +278,9 @@ type BriefInput struct {
 	AddSections    []BriefSection  `json:"add_sections"`
 	AddChecklist   []CheckItem     `json:"add_checklist"`
 	AddAttachments []AttachmentRef `json:"add_attachments"`
+	// MarkSteps moves steps of the brief's timelines along: the mark in
+	// front of each is rewritten, and no other text (timeline.go).
+	MarkSteps []StepMark `json:"mark_steps"`
 
 	// IfVersion refuses the change when the brief has moved on since the
 	// caller read it. IdempotencyKey makes a repeated create return the
@@ -660,6 +663,15 @@ func (b *Brief) apply(in BriefInput) (changed []string, err error) {
 		}
 		changed = append(changed, "sections")
 	}
+	if len(in.MarkSteps) > 0 {
+		marked, said, err := markSteps(b.Sections, in.MarkSteps)
+		if err != nil {
+			return nil, err
+		}
+		if len(said) > 0 {
+			b.Sections, changed = marked, append(changed, stepsChanged+strings.Join(said, "; "))
+		}
+	}
 	if in.Checklist != nil || len(in.AddChecklist) > 0 {
 		list := b.Checklist
 		if in.Checklist != nil {
@@ -924,15 +936,19 @@ func updateBrief(id string, in BriefInput, by string) (Brief, error) {
 	if len(changed) == 1 && changed[0] == "status" {
 		action = map[string]string{briefActive: "reopened", briefDone: "done", briefArchived: "archived"}[b.Status]
 	}
-	// Where it is filed is not its text: only a change to the text is worth a version.
+	// Where it is filed is not its text: only a change to the text is worth
+	// a version. A step moved along is a tick, like one on the checklist.
 	var keep *Brief
 	for _, c := range changed {
-		if c != "status" && c != "pinned" {
+		if c != "status" && c != "pinned" && !strings.HasPrefix(c, stepsChanged) {
 			keep = &old
 		}
 	}
 	return saveBrief(b, keep, by, action, strings.Join(changed, ", "))
 }
+
+// stepsChanged opens the word on a change that marked steps of a timeline.
+const stepsChanged = "steps: "
 
 // checkItem ticks or unticks one item, named by its id, its place in the
 // list (1 is the first) or its exact text.
@@ -1984,6 +2000,11 @@ func briefOnHub(cmd string, c *Ctx) (res any, text string, handled bool, err err
 			return nil, "", true, err
 		}
 		return map[string]any{"ok": true, "brief": out.Brief}, kindSaid(out.Brief), true, nil
+	case "step":
+		if err := call("PATCH", one, map[string]any{"mark_steps": []StepMark{{Step: c.Arg(1), State: c.Arg(2)}}}); err != nil {
+			return nil, "", true, err
+		}
+		return map[string]any{"ok": true, "brief": out.Brief}, stepsSaid(out.Brief), true, nil
 	case "wait":
 		if err := call("PATCH", one, map[string]any{"waiting": waitArgs(c)}); err != nil {
 			return nil, "", true, err
@@ -2369,6 +2390,25 @@ func briefCommands() []*Cmd {
 					return nil, "", err
 				}
 				return map[string]any{"ok": true, "path": path, "files": len(b.Attachments)}, fmt.Sprintf("Saved %d file(s) to %s.", len(b.Attachments), path), nil
+			},
+		},
+		{
+			Path:    []string{"brief", "step"},
+			Summary: "Move a step of a brief's timeline along: done, now, or next.",
+			Discussion: "A timeline is a block of the brief's text that opens with ```timeline, one line per step. This rewrites the mark in front of one step and nothing else: " +
+				"done ([x]) for a step that is finished, now ([>]) for the one under way, next ([ ]) for one still to come. " +
+				"The step is named by its title, by a part of the title that no other step has, or by its number over the whole brief (1 is the first). On the page, a click on the step's dot does the same.",
+			Args:     []Arg{idArg, {Name: "step", Summary: "The step's title, a part of it, or its number."}, {Name: "state", Summary: "done, now or next."}},
+			Examples: []string{`daybook brief step brief_1a2b3c "Send the return" done`, "daybook brief step brief_1a2b3c 2 now"},
+			Run: func(c *Ctx) (any, string, error) {
+				if res, text, handled, err := briefOnHub("step", c); handled {
+					return res, text, err
+				}
+				b, err := updateBrief(c.Arg(0), BriefInput{MarkSteps: []StepMark{{Step: c.Arg(1), State: c.Arg(2)}}}, cliAuthor())
+				if err != nil {
+					return nil, "", err
+				}
+				return map[string]any{"ok": true, "brief": b}, stepsSaid(b), nil
 			},
 		},
 		{

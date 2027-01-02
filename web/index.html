@@ -311,6 +311,13 @@
   .tl-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .md .tl .tl-note { margin: .2em 0 0; color: var(--dim); overflow-wrap: anywhere; }
   .tl-done .tl-head b { font-weight: 500; }
+  button.tl-dot { font: inherit; padding: 0; appearance: none; -webkit-appearance: none; cursor: pointer; transition: transform .12s; }
+  button.tl-dot::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }   /* a finger needs more than the dot */
+  button.tl-dot:hover { border-color: var(--accent); }
+  button.tl-dot:active { transform: scale(.9); }
+  button.tl-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .md .tl .tl-hint { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+  @media print { .tl-hint { display: none; } }
   /* A ledger: what is still open stands out, what is settled steps back. */
   .md-table.ledger { overflow-x: visible; }
   .ledger .lg-title { font-weight: 600; font-size: 13.5px; margin: 0 0 2px; }
@@ -1116,7 +1123,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
-  '还没到': 'To come', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
+  '还没到': 'To come', '（点一下改状态）': ' (click to change)', '点一下圆点，改这一步的状态': 'Click a dot to move that step along', '没改成：这份资料刚被改过，现在显示的是最新的，请再点一次': 'Not changed: this brief was changed just now. It is shown as it stands; click again', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
   'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.', '没有已归档的资料。': 'No archived briefs.',
   '截止 {0}': 'Due {0}', '已过期 {0}': 'Was due {0}', '今天截止': 'Due today', '明天截止': 'Due tomorrow',
   '来自 {0}': 'From {0}', '{0} 个附件': '{0} attached', '清单': 'Checklist', '附件': 'Files',
@@ -1632,8 +1639,9 @@ const TL_ICON = {
 function timelineHTML(lines, title) {
   const word = { done: L('已完成'), now: L('进行中'), next: L('还没到') };
   const steps = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (!line) continue;
     const mm = line.match(/^\s*(?:[-*]\s+)?\[([ xX>])\]\s*(.*)$/), cells = (mm ? mm[2] : line.replace(/^\s*[-*]\s+/, '')).split('|');
     const what = cells[0].trim(), when = (cells[1] || '').trim(), note = cells.slice(2).join('|').trim();
     if (!what && !when && !note) continue;
@@ -1641,9 +1649,29 @@ function timelineHTML(lines, title) {
   }
   if (!steps.length) return '';
   return `<div class="tl">${title ? `<p class="tl-title">${inline(title)}</p>` : ''}<ol>${steps.map(x => `<li class="tl-${x.state}">
-      <span class="tl-dot" title="${esc(word[x.state])}"><svg viewBox="0 0 24 24" aria-hidden="true">${TL_ICON[x.state]}</svg></span>
+      <span class="tl-dot" title="${esc(word[x.state])}" data-what="${esc(x.what)}"><svg viewBox="0 0 24 24" aria-hidden="true">${TL_ICON[x.state]}</svg></span>
       <div class="tl-step"><p class="tl-head">${x.what ? `<b>${inline(x.what)}</b>` : ''}${x.when ? `<span class="tl-when">${inline(x.when)}</span>` : ''}${x.state === 'now' ? `<span class="mark wait">${word.now}</span>` : `<span class="tl-say">${esc(word[x.state])}</span>`}</p>
       ${x.note ? `<p class="tl-note">${inline(x.note)}</p>` : ''}</div></li>`).join('')}</ol></div>`;
+}
+// On the page of a brief that its reader may change, each step's dot is a
+// button: a click moves the step along, to come → under way → done, and
+// back to the start. The steps are numbered over the whole brief in the
+// order they stand, which is how timeline.go counts them; the title goes
+// with the number, so a brief that changed meanwhile is not marked at the
+// wrong step. Anywhere else (a shared page, the page held up, the journal)
+// the dots stay what they are drawn as.
+const TL_NEXT = { next: 'now', now: 'done', done: 'next' };
+function stepButtons() {
+  const dots = [...document.querySelectorAll('#view .bmain .bsec .tl-dot')];
+  dots.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = d.className; b.innerHTML = d.innerHTML;
+    b.dataset.act = 'tl-step'; b.dataset.step = i + 1; b.dataset.what = d.dataset.what || '';
+    b.title = d.title + L('（点一下改状态）'); b.setAttribute('aria-label', (d.dataset.what || '') + ' · ' + b.title);
+    d.replaceWith(b);
+  });
+  const first = dots.length && document.querySelector('#view .bmain .bsec .tl');
+  if (first) first.insertAdjacentHTML('beforeend', `<p class="tl-hint">${L('点一下圆点，改这一步的状态')}</p>`);
 }
 // What stands between two lines of ```: a QR code, a ledger, a timeline, or text shown as it was typed.
 function fenced(kind, info, body) {
@@ -2813,6 +2841,7 @@ function renderBrief() {
     ${tagChips(b.tags, 'margin:8px 0 0')}
     ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
   briefContents();
+  if (!state.limited) stepButtons();
 }
 // The days a brief is about that have something written: the journal's
 // entries of a trip, the reports of a week of work. Read from the list of
@@ -5233,6 +5262,20 @@ $('#view').addEventListener('click', async e => {
       try { await api('DELETE', `/api/trash/briefs/${t.dataset.id}`); }
       catch (err) { return toast(L('失败：') + err.message); }
       return openInbox('deleted');
+    case 'tl-step': {
+      const b = state.brief, li = t.closest('li');
+      if (!b || !li || state.limited) return;
+      const to = TL_NEXT[li.classList.contains('tl-done') ? 'done' : li.classList.contains('tl-now') ? 'now' : 'next'];
+      li.className = 'tl-' + to; t.querySelector('svg').innerHTML = TL_ICON[to];   // at once; the page is drawn again from the answer
+      try { const r = await api('PATCH', `/api/briefs/${b.id}`, { mark_steps: [{ step: t.dataset.step, title: t.dataset.what, state: to }] }); if (state.brief === b) state.brief = r.brief; }
+      catch (err) {
+        // Most often the brief was changed elsewhere since this page read it: show what it says now.
+        try { const r = await api('GET', '/api/briefs/' + b.id); if (state.brief === b) state.brief = r.brief; toast(L('没改成：这份资料刚被改过，现在显示的是最新的，请再点一次')); }
+        catch (e) { toast(L('失败：') + err.message); }
+      }
+      if (state.page === 'brief' && state.brief && state.brief.id === b.id && !state.briefDraft) renderBrief();
+      return;
+    }
     case 'brief-check': {
       const b = state.brief, c = b.checklist.find(x => x.id === t.dataset.id);
       if (!c) return;

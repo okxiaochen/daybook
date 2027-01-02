@@ -365,10 +365,19 @@ func TestWhoIsListedTheShortList(t *testing.T) {
 func TestAChangeDoesNotRepeatWhatFilingSaid(t *testing.T) {
 	sandbox(t)
 	create, update := briefFields(true), briefFields(false)
-	c, _ := json.Marshal(create)
-	u, _ := json.Marshal(update)
-	if len(u)*2 > len(c) {
-		t.Errorf("update_brief's fields are %d characters beside create_brief's %d", len(u), len(c))
+	// The fields the two share, as each describes them.
+	shared := func(fields props) int {
+		n := 0
+		for name := range create {
+			if other, ok := update[name]; ok && other != nil {
+				raw, _ := json.Marshal(fields[name])
+				n += len(raw)
+			}
+		}
+		return n
+	}
+	if c, u := shared(create), shared(update); u*2 > c {
+		t.Errorf("the fields update_brief shares with create_brief take %d characters beside %d there", u, c)
 	}
 	for name, field := range create {
 		if name == "idempotency_key" || name == "source_agent" {
