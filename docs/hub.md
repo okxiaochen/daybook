@@ -470,7 +470,7 @@ fixed but the title; see [Written freely](#written-freely).
 | `attachments` | Files uploaded beforehand, named by id (a plain string will do). 25 MB each. A file a section places in its text is one of them by that alone. |
 | `deadline` | A date (the end of that day, local time) or an RFC 3339 time. |
 | `date_range` | Two dates, for a trip or anything that spans days; one date twice for a single day. The brief is named at the top of each of those days, and its own page links to the ones among them that have a journal or a report. An empty list takes it off. |
-| `tags` | Up to 20. They are the journal's topics too: see [Topics](#the-journal). |
+| `tags` | Up to 20. They are the journal's topics too: see [Topics](#the-journal). A list shows them on the brief's row. |
 | `project` | The project it belongs to, by the name the project has on the Projects list. The brief's page links to the project, and the project's page lists its briefs. |
 | `kind` | The kind it is sorted into: one of the names on your own list, see [Kinds](#kinds). A name that is not on the list is refused; an empty string takes the brief out of its kind. |
 | `status` | `active` (in the inbox), `done` (you did what it was for) or `archived` (put away without that). |
@@ -739,8 +739,10 @@ counts the days.
 | `followed_up` | The day you last asked again. The days are counted from it. |
 | `waited_days`, `follow_up_due` | Worked out when the brief is read: how long it has waited, and whether it is time to ask. Not stored, and ignored when sent. |
 
-Every list shows it ("Waiting on the shop, day 6"). When it is time to ask
-again the brief comes first on the home page, pinned or not, and says so.
+Every list shows it as a coloured mark at the start of the brief's line
+("Waiting on the shop · day 6"). When it is time to ask again the mark turns
+to the warning colour and says so, and the brief comes first on the home
+page, pinned or not.
 On its page, "Waiting" in the bar sets it, and the strip under the title has
 "I asked again" (the days count from today), "Got an answer" (the wait is
 over) and "Change". On the command line: `daybook brief wait <id> "the shop"

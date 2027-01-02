@@ -469,6 +469,12 @@
   a.it:hover .tx { color: var(--accent); }
   a.it .go { color: var(--dim); font-size: 18px; line-height: 1; }
   .due { color: var(--warn); }
+  /* A brief's row: what it waits on and its topics are small marks ahead of the rest of the line. */
+  .card .it .help.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+  .mark { border-radius: 99px; padding: 1px 9px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .mark.wait { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .mark.wait.due { background: var(--warn-soft); color: var(--warn); }
+  .mark.topic { background: var(--panel); color: var(--dim); }
   .checks .ck { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .checks .ck + .ck { border-top: 1px solid var(--line); }
   .checks .box { flex: none; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--dim); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--bg); font-size: 14px; line-height: 1; }
@@ -2465,19 +2471,22 @@ const kindPick = (attrs, kind, none) => `<select ${attrs} aria-label="${esc(L('�
 // said again; was: a finished one, stepped back; pick: with the kinds to
 // sort it into beside it.
 function briefRow(b, opts) {
-  const o = opts && typeof opts === 'object' ? opts : {}, bits = [];
+  const o = opts && typeof opts === 'object' ? opts : {}, bits = [], marks = [];
+  // Whom it waits on comes first and in colour: it is the one thing on the line that asks something of you.
+  if (b.waiting && b.status === 'active') marks.push(waitMark(b.waiting));
+  for (const t of b.tags || []) marks.push(`<span class="mark topic">#${esc(t)}</span>`);
   if (b.kind && !o.grouped) bits.push(esc(b.kind));
   // What is kept for the long run is not chased: its date is only shown.
   if (b.deadline && b.status === 'active') { const [text, soon] = dueText(b.deadline); bits.push(b.standing ? esc(L('截止 {0}', shortDate(b.deadline))) : `<span class="${soon ? 'due' : ''}">${esc(text)}</span>`); }
   if (b.date_range) bits.push(spanText(b.date_range));
   else if (b.status !== 'active' && b.closed_at) bits.push(localDate(b.closed_at));
-  if (b.waiting && b.status === 'active') bits.push(waitBit(b.waiting));
   if (b.open_lines && b.status === 'active') bits.push(esc(L('未结 {0}', (b.open_amounts || []).join(' + '))));
   if (b.area && !state.area && !state.heldTo) bits.push(L(AREA[b.area]));
   if (b.checklist_total) bits.push(`${b.checklist_done}/${b.checklist_total}`);
   if (b.attachments) bits.push(L('{0} 个附件', b.attachments));
   if (b.source_agent) bits.push(esc(b.source_agent));
-  const text = `${esc(b.title)}<span class="help">${bits.join(' · ')}</span>`, thumb = b.cover ? `<img class="bthumb" src="${bsrc(b.cover)}" alt="" loading="lazy">` : '';
+  const line = marks.join('') + (bits.length ? `<span>${bits.join(' · ')}</span>` : '');
+  const text = `${esc(b.title)}${line ? `<span class="help brow">${line}</span>` : ''}`, thumb = b.cover ? `<img class="bthumb" src="${bsrc(b.cover)}" alt="" loading="lazy">` : '';
   if (o.pick) return `<div class="it ${o.was ? 'was' : ''}"><a class="tx" href="/brief/${b.id}" data-brief="${b.id}">${text}</a>${thumb}${kindPick(`class="kind-pick" data-kind-for="${b.id}"`, '', L('归到…'))}</div>`;
   return `<a class="it ${o.was ? 'was' : ''}" href="/brief/${b.id}" data-brief="${b.id}"><span class="tx">${text}</span>${thumb}<span class="go">›</span></a>`;
 }
@@ -2695,6 +2704,10 @@ $('#view').addEventListener('change', e => { if (e.target.id === 'be-file') { ad
 function waitBit(w) {
   const text = `${esc(L('在等 {0}', w.on))} · ${L('第 {0} 天', (w.waited_days || 0) + 1)}`;
   return w.follow_up_due ? `<span class="due">${text} · ${L('该跟进了')}</span>` : text;
+}
+// The same words as a mark in a list: calm while the wait is young, in the warning colour once it is time to ask.
+function waitMark(w) {
+  return `<span class="mark wait ${w.follow_up_due ? 'due' : ''}">${esc(L('在等 {0}', w.on))} · ${L('第 {0} 天', (w.waited_days || 0) + 1)}${w.follow_up_due ? ' · ' + L('该跟进了') : ''}</span>`;
 }
 function waitStrip(b) {
   const w = b.waiting;
@@ -5185,8 +5198,6 @@ $('#view').addEventListener('click', async e => {
       if (!confirm(L('收回这个链接？它会立刻失效。'))) return;
       try { await api('DELETE', '/api/shares/' + encodeURIComponent(t.dataset.id)); } catch (err) { toast(L('失败：') + err.message); return; }
       return openConfig();
-    case 'brief-status':
-    case 'brief-standing':
     case 'kinds-edit': return openKinds();
     case 'kind-fold': { const k = t.dataset.kind; state.kindOpen = state.kindOpen || {}; state.kindOpen[k] = !state.kindOpen[k]; return drawInbox(); }
     case 'wait-edit': { state.waitForm = true; renderBrief(); const el = $('#wait-on'); if (el) el.focus(); return; }
@@ -5206,6 +5217,9 @@ $('#view').addEventListener('click', async e => {
       } catch (err) { toast(L('失败：') + err.message); t.disabled = false; }
       return;
     }
+    // These three share what follows; nothing goes between them.
+    case 'brief-status':
+    case 'brief-standing':
     case 'brief-pin': {
       const b = state.brief, change = t.dataset.act === 'brief-pin' ? { pinned: !b.pinned } : t.dataset.act === 'brief-standing' ? { standing: !b.standing } : { status: t.dataset.status };
       t.disabled = true;
