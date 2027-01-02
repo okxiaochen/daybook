@@ -1021,13 +1021,20 @@ type BriefHit struct {
 
 // searchBriefs finds the briefs that contain every word of the query,
 // whatever their status, with the lines that matched.
-func searchBriefs(query string, limit int) []BriefHit {
+func searchBriefs(query string, limit int) []BriefHit { return searchBriefsOn("", query, limit) }
+
+// searchBriefsOn searches for a caller held to one side: its briefs, in the
+// words it is shown, so that no search finds what a link there leads to.
+func searchBriefsOn(area, query string, limit int) []BriefHit {
 	words := strings.Fields(strings.ToLower(query))
 	hits := []BriefHit{}
 	if len(words) == 0 {
 		return hits
 	}
 	for _, b := range listBriefs("all") {
+		if area != "" && b.Area != area {
+			continue
+		}
 		lines := []string{b.Title, strings.Join(b.Tags, " ")}
 		for _, s := range b.Sections {
 			lines = append(lines, s.Heading)
@@ -1038,6 +1045,11 @@ func searchBriefs(query string, limit int) []BriefHit {
 		}
 		for _, a := range b.Attachments {
 			lines = append(lines, a.Name)
+		}
+		if area != "" {
+			for i := range lines {
+				lines[i] = string(veil([]byte(lines[i]), area))
+			}
 		}
 		lower := strings.ToLower(strings.Join(lines, "\n"))
 		all := true
@@ -1402,7 +1414,7 @@ func briefRoutes(mux *hubMux) {
 			sendErr(w, err)
 			return
 		}
-		sendJSON(w, 200, map[string]any{"ok": true, "created": created, "brief": b.linked(requestBase(r, loadConfig()))})
+		sendJSON(w, 200, briefAnswer(r, b, map[string]any{"ok": true, "created": created}))
 	})
 
 	mux.scoped("GET /api/briefs/{id}", "briefs:read", func(w http.ResponseWriter, r *http.Request) {
@@ -1420,7 +1432,7 @@ func briefRoutes(mux *hubMux) {
 		}
 		// The kinds come along: the page offers them beside the brief.
 		kinds, loose := kindInfos(sideOf(r))
-		res := map[string]any{"brief": b.linked(requestBase(r, loadConfig())), "log": log, "kinds": kinds, "unsorted": loose}
+		res := briefAnswer(r, b, map[string]any{"log": log, "kinds": kinds, "unsorted": loose})
 		if sums := briefLedgers(b); len(sums) > 0 {
 			res["ledgers"] = sums
 		}
@@ -1451,7 +1463,7 @@ func briefRoutes(mux *hubMux) {
 			sendErr(w, err)
 			return
 		}
-		sendJSON(w, 200, map[string]any{"ok": true, "brief": b.linked(requestBase(r, loadConfig()))})
+		sendJSON(w, 200, briefAnswer(r, b, map[string]any{"ok": true}))
 	})
 
 	mux.scoped("POST /api/briefs/{id}/check", "briefs:write", func(w http.ResponseWriter, r *http.Request) {
@@ -1468,7 +1480,7 @@ func briefRoutes(mux *hubMux) {
 			sendErr(w, err)
 			return
 		}
-		sendJSON(w, 200, map[string]any{"ok": true, "brief": b.linked(requestBase(r, loadConfig()))})
+		sendJSON(w, 200, briefAnswer(r, b, map[string]any{"ok": true}))
 	})
 
 	// Throwing a brief away and bringing it back are the page's alone: no
@@ -1494,7 +1506,7 @@ func briefRoutes(mux *hubMux) {
 			sendErr(w, err)
 			return
 		}
-		sendJSON(w, 200, map[string]any{"ok": true, "brief": b.linked(requestBase(r, loadConfig()))})
+		sendJSON(w, 200, briefAnswer(r, b, map[string]any{"ok": true}))
 	})
 	mux.HandleFunc("DELETE /api/trash/briefs/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if err := purgeBrief(r.PathValue("id"), byYou); err != nil {
@@ -2208,7 +2220,7 @@ Only title is required, with at least one of sections, checklist and attachments
 
 A section's body is free Markdown: sub-headings (## and ###), lists, tables, quotes, links. Its heading may be left out, so a piece that reads straight through can be one section. A line of its own, ![caption](att_…), places a picture, a video or a recording there (` + "`daybook brief attach`" + ` prints the id); several such lines in a row are laid out side by side. "cover": "att_…" shows one picture large at the top.
 
-What the page does with the text: anything in ` + "`backticks`" + ` is copied at a tap (order numbers, addresses, phone numbers). A block that opens with a line ` + "```qr" + ` and closes with a line ` + "```" + ` is drawn as a QR code of the text between them (up to about 600 bytes). A block that opens with ` + "```ledger" + ` holds amounts, one line each as "label | amount | note", with [x] in front of a settled line, [ ] in front of an open one and [-] in front of one not counted: the page adds them up and ` + "`daybook brief show`" + ` prints the totals, so do not write totals yourself. A block that opens with ` + "```timeline" + ` holds steps in the order they come, one line each as "what | when | note", with [x] in front of a step that is done and [>] in front of the one under way: the page draws them along a rail.
+What the page does with the text: anything in ` + "`backticks`" + ` is copied at a tap (order numbers, addresses, phone numbers). A block that opens with a line ` + "```qr" + ` and closes with a line ` + "```" + ` is drawn as a QR code of the text between them (up to about 600 bytes). A block that opens with ` + "```ledger" + ` holds amounts, one line each as "label | amount | note", with [x] in front of a settled line, [ ] in front of an open one and [-] in front of one not counted: the page adds them up and ` + "`daybook brief show`" + ` prints the totals, so do not write totals yourself. A block that opens with ` + "```timeline" + ` holds steps in the order they come, one line each as "what | when | note", with [x] in front of a step that is done and [>] in front of the one under way: the page draws them along a rail. [[brief_…]] in the text, or [[brief_…|words]], links to another brief: it is shown with that brief's title, or with the words, and that brief lists this one.
 
 "waiting": {"on": "the shop, for the refund", "follow_up_days": 5} says the next move is somebody else's; ` + "`daybook brief wait`" + ` does the same from the command line.
 

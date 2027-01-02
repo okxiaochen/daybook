@@ -257,6 +257,7 @@ func sharedContent(s Share) (map[string]any, error) {
 		if err != nil {
 			return nil, gone
 		}
+		b = shareVeiled(b)
 		brief := map[string]any{"title": b.Title, "sections": b.Sections, "checklist": b.Checklist, "attachments": b.Attachments, "tags": b.Tags, "updated_at": b.Updated}
 		if !b.Deadline.IsZero() {
 			brief["deadline"] = b.Deadline

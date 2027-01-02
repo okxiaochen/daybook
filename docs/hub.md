@@ -256,7 +256,7 @@ How every tool behaves:
 | `update_brief` | `briefs:write` | Change one: `brief_id`, any fields, `add_*`, `if_version`. `mark_steps` moves steps of its timelines along and resends no text. |
 | `complete_checklist_item` | `briefs:write` | Tick (`done: false` unticks) `item_id` of `brief_id`. |
 | `archive_brief` | `briefs:write` | Take it out of the inbox: `outcome` `done` or `archived` (default). |
-| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `kind` or `project` when one is named, with `kinds` (the user's list, and how many briefs each has) and `unsorted`; one brief in full. |
+| `list_briefs`, `get_brief` | `briefs:read` | Summaries by `status`, and by `kind` or `project` when one is named, with `kinds` (the user's list, and how many briefs each has) and `unsorted`; one brief in full, with `links_to` and `linked_from`. |
 | `get_brief_photo` | `briefs:read` | One picture among a brief's files, as a picture the model can look at (up to 5 MB): `brief_id`, `attachment_id`. |
 | `upload_attachment` | `briefs:write` or `journal:write` | Store a file: `text`, or `content_base64` (small files), or neither, which returns an `upload_url`. `journal: true` files it with the journal (a token that has only the journal always does). |
 | `search_entries` | `briefs:read`, `days:read` or `journal:read` | Briefs, reports and journal days that contain every word of `query`; each kind only with its scope. |
@@ -701,6 +701,16 @@ into a form:
   [ ] Check the card statement
   ```
   ```
+- **A link to another brief.** `[[brief_…]]` is shown as a link with the
+  title that brief has now, `[[brief_…|words]]` with your words, and a
+  Markdown link to this hub's `/brief/<id>` counts as well, whole or as a
+  path. The brief that is mentioned lists the ones that mention it, under
+  "Linked from": nothing is written there. Links count in the text, in
+  ledgers and timelines and in the checklist; not in code, and not in a
+  `show_to_staff` section. Only ids are read, never titles. A link to a brief
+  that is not there is saved, shown as gone, and named in the `warning` of
+  `create_brief` and `update_brief`. The links are worked out from the
+  current text each time, so an earlier text put back brings its links back.
 - **A cover**: `"cover": "att_…"`, a picture among its files.
 - A picture on another site is not shown, only linked: the page loads
   nothing from elsewhere.
@@ -873,6 +883,10 @@ nothing else of the hub, whatever its scopes say:
 - A brief or board of the other side, or with no mark, does not exist for
   them: it is in no list and no search, and asking for it by id answers
   "there is no brief". A brief's file likewise.
+- A text of their side can mention a brief they may not see. They get the
+  words the writer gave the link, or "another brief", and no link. In the
+  answers its id reads `other-…`, the same whether that brief is of the other
+  side or never was; sent back in a change, it becomes the link it was.
 - What they file is of their side, and the mark is not theirs to change.
 - Everything that carries no mark is out of reach: the days and their
   reports, the journal, state, numbers and their sources, widgets by
@@ -905,6 +919,8 @@ daybook share rm shr_…
   its history. A journal entry: the text and the photos and clips it was
   written from; not the lines you jotted down, and not what is still waiting.
   A report: its text; not the day's notes, journal or briefs.
+- A shared brief does not say which briefs link to it. Where its text links
+  to another one, only the words are shown.
 - It lasts 1 to 365 days, or until taken back (`--days 0`). Taken back or run
   out, the page, its data and its files all answer `404` at once. A brief you
   deleted answers `410`.
@@ -1494,7 +1510,7 @@ for a file over 25 MB, `507` when the room for files is used up.
 | `GET /api/briefs?status=active\|done\|archived\|all\|shown` | `briefs:read` | `{briefs, counts, kinds, unsorted}`. `shown` is what a list shows by default: the ones in progress, and the finished ones of kinds that are kept. `&kind=<name>` and `&project=<name>` keep the briefs of one kind or project; the counts stay those of all. |
 | `PUT /api/brief-kinds` | yours alone | `{"kinds": [{"name": "Records", "keep": true, "was": "Archive"}, …]}`: the whole list, in order. `was` names the kind a line used to be, which is how one is renamed; a kind no line claims is removed. `{ok, kinds, unsorted}`. |
 | `POST /api/briefs` | `briefs:write` | Body: a brief. `{ok, created, brief}`. An `Idempotency-Key` header works like the field. |
-| `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}`, and `ledgers` when its text holds any: each one's totals. |
+| `GET /api/briefs/{id}` | `briefs:read` | `{brief, log}`, and `ledgers` when its text holds any: each one's totals. `links_to` and `linked_from` when there are any: `{id, title, kind, status, url}` of the briefs it links to and of those that link to it, as far as the caller may see them. |
 | `GET /api/briefs/{id}/files.zip` | `briefs:read` | Every file of the brief, in one archive. `404` when it has none. |
 | `PATCH /api/briefs/{id}` | `briefs:write` | The fields to change. `mark_steps: [{step, state}]` moves steps of a timeline along. |
 | `POST /api/briefs/{id}/check` | `briefs:write` | `{"item": "c1", "done": true}` |
@@ -1627,6 +1643,7 @@ audit.jsonl                    what was done with tokens, and who was let in
 idempotency.json               keys seen in the last three months
 secrets.env                    credentials of metric sources read here; only you can read it
 local.key                      what this machine's own programs show the server; only you can read it
+veil.key                       what ids are hidden with from callers held to a side; only you can read it
 ```
 
 `local.key` is how the menu bar app is let in when the hub listens to the

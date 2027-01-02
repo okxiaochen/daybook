@@ -134,7 +134,13 @@ func sidedGate(pattern string, r *http.Request, area string) error {
 	}
 	switch part[1] {
 	case "briefs":
-		return briefOnSide(part[2], area)
+		if err := briefOnSide(part[2], area); err != nil {
+			return err
+		}
+		// What it read had the ids of the other side replaced (brieflinks.go).
+		if pattern == "PATCH /api/briefs/{id}" || pattern == "POST /api/briefs/{id}/check" {
+			return unveilBody(r, part[2])
+		}
 	case "boards":
 		return boardOnSide(part[2], area)
 	case "widgets":
@@ -168,6 +174,11 @@ func sidedCall(tool string, raw json.RawMessage, area string) (json.RawMessage, 
 	}
 	if id, ok := args["brief_id"].(string); ok && id != "" {
 		if err := briefOnSide(id, area); err != nil {
+			return raw, err
+		}
+		// What it read had the ids of the other side replaced (brieflinks.go).
+		args = map[string]any{}
+		if err := json.Unmarshal(unveil(raw, id), &args); err != nil {
 			return raw, err
 		}
 	}

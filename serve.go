@@ -87,6 +87,9 @@ func guard(port int, mux *hubMux) http.Handler {
 					return
 				}
 			}
+			if tok.Area != "" {
+				w = veiledWriter{w, tok.Area}
+			}
 			mux.ServeHTTP(w, withToken(r, tok))
 			return
 		}
@@ -138,6 +141,9 @@ func guard(port int, mux *hubMux) http.Handler {
 								sendErr(w, err)
 								return
 							}
+						}
+						if guest.Area != "" {
+							w = veiledWriter{w, guest.Area}
 						}
 						mux.ServeHTTP(w, withVia(withToken(r, guest), viaGuest))
 						return

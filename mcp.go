@@ -189,7 +189,8 @@ var (
 		"heading": schemaString("What this part is, in a few words. Leave it out for a part that needs none: a piece that reads straight through can be one section with sub-headings of its own."),
 		"body_md": schemaString("Its text, in Markdown, as free as the content asks: sub-headings (## and ###), lists, tables, quotes (>), links, emphasis. " +
 			"To place a picture, a video or a recording in the text, give it a line of its own: ![caption](att_…), with the id upload_attachment returned or one get_brief lists. " +
-			"Several such lines in a row are laid out side by side. A picture from another site is not shown; upload it."),
+			"Several such lines in a row are laid out side by side. A picture from another site is not shown; upload it. " +
+			"To mention another brief, write [[brief_…]] with its id: it is shown as a link with that brief's current title, and that brief lists this one. [[brief_…|words]] shows your words instead."),
 		"display_mode": map[string]any{"type": "string", "enum": []string{showToStaff}, "description": "Set only on a section the user will hold up to another person: it is shown full screen in large type."},
 	}, "body_md")
 	checkSchema = schemaObject(props{
@@ -324,7 +325,7 @@ func briefTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"created": created, "brief": b.linked(c.base)}, nil
+				return warnLinks(map[string]any{"created": created, "brief": b.linked(c.base)}, b, c.tok.Area, c.base), nil
 			},
 			Idempotent: true,
 		},
@@ -334,7 +335,7 @@ func briefTools() []mcpTool {
 			Description: "Change a brief that is already filed. Fields you leave out stay as they are. sections, checklist, attachments and tags replace " +
 				"what is there; add_sections, add_checklist and add_attachments add to it. Items the user already ticked stay ticked unless you send done for them. " +
 				"The earlier text is kept as a version. Read the brief first (get_brief), and pass its version as if_version when you rewrite content. " +
-				"Every field it shares with create_brief means what it means there and is written the same way; they are described there, not again here.",
+				"Every field it shares with create_brief means what it means there and is written the same way; they are described there, not again here. In the text, [[brief_…]] or [[brief_…|words]] links to another brief; keep a [[other-…]] you read as it is.",
 			Scopes: []string{"briefs:write"},
 			Schema: schemaObject(briefFields(false), "brief_id"),
 			Run: func(c *mcpCall) (any, error) {
@@ -350,7 +351,11 @@ func briefTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"brief": b.linked(c.base)}, nil
+				res := map[string]any{"brief": b.linked(c.base)}
+				if in.Sections != nil || len(in.AddSections) > 0 || in.Checklist != nil || len(in.AddChecklist) > 0 {
+					warnLinks(res, b, c.tok.Area, c.base)
+				}
+				return res, nil
 			},
 		},
 		{
@@ -449,7 +454,7 @@ func briefTools() []mcpTool {
 		{
 			Name:        "get_brief",
 			Title:       "Read a brief",
-			Description: "Read one brief in full: sections, checklist with what is ticked, attachments, deadline, what it waits on, status and version; and, under ledgers, what each ledger in its text comes to. To see what one of its pictures shows, get_brief_photo.",
+			Description: "Read one brief in full: sections, checklist with what is ticked, attachments, deadline, what it waits on, status and version; and, under ledgers, what each ledger in its text comes to; under links_to and linked_from, the briefs its text links to and those that link to it. To see what one of its pictures shows, get_brief_photo.",
 			Scopes:      []string{"briefs:read"},
 			Schema:      schemaObject(props{"brief_id": briefIDSchema}, "brief_id"),
 			ReadOnly:    true,
@@ -464,7 +469,7 @@ func briefTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
-				res := map[string]any{"brief": b.linked(c.base)}
+				res := addLinks(map[string]any{"brief": b.linked(c.base)}, b, c.tok.Area, c.base)
 				// What its ledgers come to, so that nobody adds them up again.
 				if sums := briefLedgers(b); len(sums) > 0 {
 					res["ledgers"] = sums
@@ -619,12 +624,9 @@ func briefTools() []mcpTool {
 				}
 				res := map[string]any{}
 				if c.tok.can("briefs:read") {
-					hits := searchBriefs(in.Query, in.Limit)
+					hits := searchBriefsOn(c.tok.Area, in.Query, in.Limit)
 					kept := hits[:0]
 					for _, h := range hits {
-						if c.tok.Area != "" && briefOnSide(h.ID, c.tok.Area) != nil {
-							continue
-						}
 						h.URL = c.base + "/brief/" + h.ID
 						kept = append(kept, h)
 					}

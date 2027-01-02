@@ -31,7 +31,7 @@ const backupManifest = "daybook-backup.json"
 // machine's alone.
 var notInBackup = map[string]bool{
 	"logs": true, "locks": true, "update": true, "dist": true, "backup": true, "uploads": true,
-	"idempotency.json": true, "pushed.json": true, "push-status.json": true, "device-jobs.json": true, "hub-token": true, "local.key": true,
+	"idempotency.json": true, "pushed.json": true, "push-status.json": true, "device-jobs.json": true, "hub-token": true, "local.key": true, "veil.key": true,
 }
 
 // secretsInBackup go in only when asked for.

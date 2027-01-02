@@ -90,7 +90,7 @@ func parseLedgerRow(line string) (ledgerRow, error) {
 	if m := ledgerMarkRe.FindStringSubmatch(line); m != nil {
 		r.Mark, line = strings.ToLower(m[1]), m[2]
 	}
-	cells := strings.Split(line, "|")
+	cells := splitCells(line)
 	if len(cells) < 2 {
 		return r, fmt.Errorf("has no amount")
 	}

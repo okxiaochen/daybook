@@ -68,7 +68,7 @@ func timelineSteps(sections []BriefSection) []timelineStep {
 					continue
 				}
 				p := stepLineRe.FindStringSubmatch(strings.TrimRight(lines[i], "\r"))
-				cells := strings.Split(p[3], "|")
+				cells := splitCells(p[3])
 				step := timelineStep{Section: si, Line: i, What: strings.TrimSpace(cells[0]), State: stepNext}
 				if len(cells) > 1 {
 					step.When = strings.TrimSpace(cells[1])

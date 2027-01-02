@@ -500,6 +500,8 @@
   .due { color: var(--warn); }
   /* A brief's row: what it waits on and its topics are small marks ahead of the rest of the line. */
   .card .it .help.brow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+  .ref-gone { color: var(--dim); text-decoration: underline dashed 1px; text-underline-offset: 3px; }
+  .ref-gone small { display: inline-block; margin-left: 5px; font-size: .8em; text-decoration: none; }
   .mark { border-radius: 99px; padding: 1px 9px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
   .mark.wait { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
   .mark.wait.due { background: var(--warn-soft); color: var(--warn); }
@@ -508,6 +510,8 @@
   .mark.done { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 500; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
   .mark.filed { color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
   .checks .ck { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .checks div.ck { cursor: default; }
+  .checks .ck a, .tl .tl-head b a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   .checks .ck + .ck { border-top: 1px solid var(--line); }
   .checks .box { flex: none; width: 22px; height: 22px; margin-top: 1px; border: 1.5px solid var(--dim); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--bg); font-size: 14px; line-height: 1; }
   .checks .ck.done .box { background: var(--accent); border-color: var(--accent); }
@@ -1127,6 +1131,7 @@ const EN = {
   '用 Markdown 写：接下来做什么、正在做什么、已完成的里程碑。': 'Markdown: what is next, what is in progress, milestones reached.',
   '资料': 'Briefs', '搜索日报和资料…': 'Search reports and briefs…', '全部': 'All', '没有日报或资料提到"{0}"。': 'No report or brief mentions "{0}".',
   '进行中': 'In progress', '已完成': 'Done', '已归档': 'Archived',
+  '被这些资料引用': 'Linked from', '另一篇资料': 'another brief', '已不存在': 'no longer exists', '还有 1 篇在引用': '1 brief still links here', '还有 {0} 篇在引用': '{0} briefs still link here',
   '还没到': 'To come', '（点一下改状态）': ' (click to change)', '点一下圆点，改这一步的状态': 'Click a dot to move that step along', '没改成：这份资料刚被改过，现在显示的是最新的，请再点一次': 'Not changed: this brief was changed just now. It is shown as it stands; click again', '按先后排的几步写成一块 ```timeline，每行“事项 | 时间 | 说明”，行首 [x] 已完成、[>] 进行中，不写就是还没到。': 'Steps in the order they come go in a block ```timeline, one line each as “what | when | note”, with [x] in front of one that is done and [>] in front of the one under way; any other is still to come.',
   'AI 整理好、等你去用的东西：清单、步骤、要给人看的页面、附件。': 'What an AI prepared for you to use somewhere else: lists, steps, a page to show someone, files.', '没有已归档的资料。': 'No archived briefs.',
   '截止 {0}': 'Due {0}', '已过期 {0}': 'Was due {0}', '今天截止': 'Due today', '明天截止': 'Due tomorrow',
@@ -1444,16 +1449,46 @@ function toast(msg) {
 // from Latin text around it, so that src/*.go and 2*3*4 stay as written.
 const EM = /(^|[\s(\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF])\*([\p{L}\p{N}](?:[^*\n]*?[^\s*])?)\*(?=$|[\s.,;:!?)\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF])/gu;
 function inline(s) {
-  const code = [];
-  return esc(s)
-    .replace(/`([^`]+)`/g, (_, c) => '\u0001' + (code.push(c) - 1) + '\u0001')
+  const code = [], aside = html => '\u0001' + (code.push(html) - 1) + '\u0001';
+  let text = esc(s).replace(/`([^`]+)`/g, (_, c) => aside('<code>' + c + '</code>'));
+  if (refs) text = text.replace(WIKILINK, (_, id, words) => refHTML(id, words, aside));
+  text = text.replace(PAGELINK, (all, words, host, id) => id.startsWith('other-') ? words
+    : refs && (!host || host.toLowerCase() === refs.host) ? refHTML(id, words, aside) : all);
+  return text
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(EM, '$1<em>$2</em>')
     .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
     .replace(/==(\S(?:[^=\n]*\S)?)==/g, '<mark>$1</mark>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/\u0001(\d+)\u0001/g, (_, i) => '<code>' + code[i] + '</code>');
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => code[i]);
 }
+// Links from one brief to another, by id: [[brief_…]], [[brief_…|words]], or
+// a Markdown link to this hub's /brief/<id> (brieflinks.go reads the same).
+// refs is set while the text of a brief is drawn (withRefs): which briefs it
+// links to, as the server told this reader, and where this hub is reached.
+// An id other-… stands for a brief the reader may not see: only the words
+// are shown. A title is set aside like code, so nothing in it is read as
+// Markdown.
+const WIKILINK = /\[\[(brief_[0-9a-f]{12}|other-[0-9a-f]{12})(?:\|([^\n]*?))?\]\]/g;
+const PAGELINK = /\[([^\]]+)\]\((?:https?:\/\/([^)\s\/]+))?\/brief\/(brief_[0-9a-f]{12}|other-[0-9a-f]{12})\/?(?:[?#][^)\s]*)?\)/g;
+let refs = null;
+function withRefs(r, draw) { const was = refs; refs = r; try { return draw(); } finally { refs = was; } }
+function briefRefs(b) {
+  const list = new Map(((state.links || {}).to || []).map(x => [x.id, x]));
+  return { self: b.id, title: b.title, to: list, host: b.url ? new URL(b.url, location.href).host : location.host };
+}
+function refHTML(id, words, aside) {
+  words = (words || '').trim();
+  if (id.startsWith('other-')) return words || esc(L('另一篇资料'));
+  const to = refs.to.get(id);
+  if (to) return `<a href="/brief/${id}" data-brief="${id}">${words || aside(esc(to.title))}</a>`;
+  if (id === refs.self) return words || aside(esc(refs.title));
+  return `<span class="ref-gone">${words || esc(L('另一篇资料'))}<small>${esc(L('已不存在'))}</small></span>`;
+}
+// The same text with no markup, for a label that is read out.
+const plainRefs = s => s.replace(WIKILINK, (_, id, words) => (words || '').trim() || (refs && refs.to.get(id) || {}).title || L('另一篇资料'));
+// The cells of a line, split at its bars but not at the one in [[brief_…|words]].
+const splitCells = l => l.replace(WIKILINK, m => m.replace(/\|/g, '\u0002')).split('|').map(c => c.replace(/\u0002/g, '|'));
 // ---- QR codes ----
 // Drawn here, with no library: the page loads nothing from elsewhere. Bytes,
 // error correction M, versions 1 to 20: up to about 660 bytes, which is a
@@ -1595,7 +1630,7 @@ function ledgerHTML(lines, title) {
   let bad = 0;
   for (const line of lines) {
     if (!line.trim()) continue;
-    const mm = line.match(/^\s*\[([ xX-])\]\s*(.*)$/), cells = (mm ? mm[2] : line).split('|');
+    const mm = line.match(/^\s*\[([ xX-])\]\s*(.*)$/), cells = splitCells(mm ? mm[2] : line);
     const row = { mark: mm ? mm[1].toLowerCase() : '', label: cells[0].trim(), note: cells.slice(2).join('|').trim(), raw: (cells[1] || '').trim() };
     const a = row.raw.match(AMOUNT);
     if (a && !(a[1] && a[3]) && a[4].replace(/,/g, '').length <= 12) {
@@ -1646,7 +1681,7 @@ function timelineHTML(lines, title) {
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '');
     if (!line) continue;
-    const mm = line.match(/^\s*(?:[-*]\s+)?\[([ xX>])\]\s*(.*)$/), cells = (mm ? mm[2] : line.replace(/^\s*[-*]\s+/, '')).split('|');
+    const mm = line.match(/^\s*(?:[-*]\s+)?\[([ xX>])\]\s*(.*)$/), cells = splitCells(mm ? mm[2] : line.replace(/^\s*[-*]\s+/, ''));
     const what = cells[0].trim(), when = (cells[1] || '').trim(), note = cells.slice(2).join('|').trim();
     if (!what && !when && !note) continue;
     steps.push({ state: !mm ? 'next' : mm[1] === '>' ? 'now' : mm[1] === ' ' ? 'next' : 'done', what, when, note });
@@ -1671,7 +1706,7 @@ function stepButtons() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = d.className; b.innerHTML = d.innerHTML;
     b.dataset.act = 'tl-step'; b.dataset.step = i + 1; b.dataset.what = d.dataset.what || '';
-    b.title = d.title + L('（点一下改状态）'); b.setAttribute('aria-label', (d.dataset.what || '') + ' · ' + b.title);
+    b.title = d.title + L('（点一下改状态）'); b.setAttribute('aria-label', plainRefs(d.dataset.what || '') + ' · ' + b.title);
     d.replaceWith(b);
   });
   const first = dots.length && document.querySelector('#view .bmain .bsec .tl');
@@ -1693,7 +1728,7 @@ function markdown(src) {
   const flush = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
   const lines = src.split('\n');
   const isRow = l => /^\s*\|.*\|\s*$/.test(l);
-  const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const cells = l => splitCells(l.trim().replace(/^\||\|$/g, '')).map(c => c.trim());
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].replace(/\s+$/, '');
     let m;
@@ -2648,6 +2683,8 @@ function trashRow(b, days) {
     <button class="btn small" data-act="trash-purge" data-id="${b.id}" data-name="${esc(b.title)}">${L('彻底删除')}</button></span></div>`;
 }
 
+// A brief as the server answered with it, and the briefs linked with it.
+function takeBrief(r) { state.brief = r.brief; state.links = { to: r.links_to || [], from: r.linked_from || [] }; }
 async function openBrief(id) {
   if (!leaving()) return;
   state.page = 'brief'; state.brief = null; state.briefDraft = null; state.waitForm = false;
@@ -2657,7 +2694,7 @@ async function openBrief(id) {
   try { r = await api('GET', '/api/briefs/' + id); }
   catch (e) { $('#view').innerHTML = `<div class="empty"><p>${esc(L('打不开这份资料：{0}', e.message))}</p></div>`; return; }
   if (state.page !== 'brief') return;
-  state.brief = r.brief; state.briefLog = r.log; takeKinds(r);
+  takeBrief(r); state.briefLog = r.log; takeKinds(r);
   renderSide(); renderBrief();
 }
 const inBrowser = mime => ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'].includes(mime);
@@ -2674,7 +2711,7 @@ function openBriefNew() {
   if (!leaving()) return;
   state.page = 'brief'; go('/inbox'); clearNav(); renderSide();
   state.brief = { id: '', title: '', version: 0, status: 'active', tags: [], checklist: [], attachments: [], sections: [] };
-  state.briefLog = [];
+  state.briefLog = []; state.links = null;
   state.briefDraft = briefDraft(state.brief);
   state.briefDraft.sections.push({ heading: '', body_md: '', display_mode: '' });
   state.editing = true;
@@ -2838,18 +2875,19 @@ function renderBrief() {
        <button class="btn" data-act="brief-edit">${L('编辑')}</button>
        ${shareBtn('brief', b.id, b.title)}
        <button class="btn" data-act="brief-delete">${L('删除')}</button>${kindSel}${areaPick('brief-area', b.area)}`;
+  const ckTag = state.limited ? 'div' : 'button';   // a disabled button would swallow a click on a link in it
   const checks = b.checklist.length ? `<div class="sec-line"><h2 class="sec">${L('清单')}</h2><span class="help">${done}/${b.checklist.length}</span></div>
-    <div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" ${state.limited ? 'disabled' : 'data-act="brief-check"'} data-id="${esc(c.id)}" aria-pressed="${c.done}">
-      <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : '';
+    <div class="card checks">${b.checklist.map(c => `<${ckTag} class="ck ${c.done ? 'done' : ''}" ${state.limited ? 'role="group"' : 'data-act="brief-check"'} data-id="${esc(c.id)}"${state.limited ? '' : ` aria-pressed="${c.done}"`}>
+      <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${checkText(b, c)}</span></${ckTag}>`).join('')}</div>` : '';
   const body = briefBody(b, bsrc, true, `/api/briefs/${b.id}/files.zip`);
   const log = (state.briefLog || []).length ? `<details class="brief-log"><summary>${L('修改记录')}</summary><ul class="raw">${state.briefLog.map(c =>
     `<li>${dateTime(c.t)} · ${esc(c.by)} · ${esc(c.action)}${c.detail ? ' · ' + esc(c.detail) : ''}</li>`).join('')}</ul></details>` : '';
   $('#view').innerHTML = `<div class="bpage"><nav class="bnav" id="brief-nav" hidden></nav><div class="bmain">
     <header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.filter(Boolean).join(' · ')}</span></header>
     ${tagChips(b.tags, 'margin:8px 0 0')}
-    ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${log}</div></div>`;
+    ${body.cover}<div class="bar">${bar}</div>${waitStrip(b)}${briefDays(b)}<nav class="toc" id="brief-toc" hidden></nav>${checks}${body.files}${body.sections}${linkedFrom()}${log}</div></div>`;
   briefContents();
-  if (!state.limited) stepButtons();
+  if (!state.limited) withRefs(briefRefs(b), stepButtons);
 }
 // The days a brief is about that have something written: the journal's
 // entries of a trip, the reports of a week of work. Read from the list of
@@ -2862,16 +2900,26 @@ function briefDays(b) {
   return `<div class="bdays"><span class="lbl">${L('这些天')}</span>${days.map(d => { const t = (!work && d.journal_title) || d.title || d.journal_title || '';
     return `<a class="chip dlink" href="/day/${d.date}" ${!work && d.journal ? `data-jday="${d.date}"` : `data-goto="${d.date}"`}>${d.date.slice(5)}${t ? `<span class="n">${esc(t)}</span>` : ''}</a>`; }).join('')}</div>`;
 }
+// The briefs that link to this one: the server lists the ones this reader may
+// see, in order, and says nothing of others.
+function linkedFrom() {
+  const list = (state.links || {}).from || [];
+  return list.length ? `<div class="sec-line"><h2 class="sec">${L('被这些资料引用')}</h2></div><div class="card" id="linked-from">${list.map(b => briefRow(b)).join('')}</div>` : '';
+}
+const stillLinked = status => { const n = status === 'archived' ? state.links.from.filter(b => b.status === 'active').length : 0; return n ? ' · ' + (n === 1 ? L('还有 1 篇在引用') : L('还有 {0} 篇在引用', n)) : ''; };
+// An item is a button, so a link to another brief in it is drawn as one and
+// followed by a click, not ticked (see the click handler).
+const checkText = (b, c) => withRefs(briefRefs(b), () => inline(c.text));
 // What a brief says, drawn the same for its owner and for somebody with a
 // link: the cover, the sections with their files where the text places them,
 // and the files that were placed nowhere.
 const bsrc = id => '/api/attachments/' + encodeURIComponent(id);
 function briefBody(b, src, show, zip) {
-  const files = new Map((b.attachments || []).map(a => [a.id, a])), placed = new Set(), cover = b.cover && files.get(b.cover);
+  const files = new Map((b.attachments || []).map(a => [a.id, a])), placed = new Set(), cover = b.cover && files.get(b.cover), own = briefRefs(b);
   const sections = (b.sections || []).map((s, i) => {
     const button = show && s.display_mode === 'show_to_staff' ? `<button class="btn primary" data-act="brief-show" data-i="${i}" title="${esc(L('全屏大字，给对方看'))}">${L('展示')}</button>` : '';
     return `<section class="bsec ${s.heading ? 'headed' : ''}">${s.heading || button ? `<div class="sec-line"><h2 class="sec">${esc(s.heading)}</h2>${button}</div>` : ''}
-      <div class="md">${placedMarkdown(s.body_md, files, src, placed)}</div></section>`;
+      <div class="md">${withRefs(s.display_mode === 'show_to_staff' ? null : own, () => placedMarkdown(s.body_md, files, src, placed))}</div></section>`;
   }).join('');
   const rest = (b.attachments || []).filter(a => !placed.has(a.id) && a.id !== b.cover), all = (b.attachments || []).length;
   // Every file in one archive, when there is more than one.
@@ -3126,13 +3174,13 @@ $('#view').addEventListener('click', e => {
 });
 $('#view').addEventListener('change', async e => {
   if (e.target.id === 'brief-area') {
-    try { state.brief = (await api('PATCH', `/api/briefs/${state.brief.id}`, { area: e.target.value })).brief; briefChanged(); toast(L('已保存')); }
+    try { takeBrief(await api('PATCH', `/api/briefs/${state.brief.id}`, { area: e.target.value })); briefChanged(); toast(L('已保存')); }
     catch (err) { toast(L('失败：') + err.message); }
     if (state.page === 'brief') renderBrief();
   }
   // A brief's kind, picked on its page or beside it in the list of the unsorted.
   if (e.target.id === 'brief-kind') {
-    try { state.brief = (await api('PATCH', `/api/briefs/${state.brief.id}`, { kind: e.target.value })).brief; briefChanged(); toast(e.target.value ? L('已归到“{0}”', e.target.value) : L('已取出分类')); }
+    try { takeBrief(await api('PATCH', `/api/briefs/${state.brief.id}`, { kind: e.target.value })); briefChanged(); toast(e.target.value ? L('已归到“{0}”', e.target.value) : L('已取出分类')); }
     catch (err) { toast(L('失败：') + err.message); }
     if (state.page === 'brief') renderBrief();
   }
@@ -3295,7 +3343,7 @@ async function sharedBoot(secret) {
     const parts = briefBody(b, file, false, `/s/${secret}/files.zip`);
     head = `<header class="day btitle under"><h1>${esc(b.title)}</h1><span class="meta">${meta.join(' · ')}</span></header>${parts.cover}<nav class="toc" id="brief-toc" hidden></nav>`;
     body = `${(b.checklist || []).length ? `<h2 class="sec">${L('清单')}</h2><div class="card checks">${b.checklist.map(c => `<button class="ck ${c.done ? 'done' : ''}" disabled aria-pressed="${c.done}">
-        <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${inline(c.text)}</span></button>`).join('')}</div>` : ''}
+        <span class="box">${c.done ? '✓' : ''}</span><span class="tx">${checkText(b, c)}</span></button>`).join('')}</div>` : ''}
       ${parts.files}${parts.sections}`;
   } else if (d.kind === 'journal') {
     const titled = /^\s*#\s+\S/.test(d.day.entry.text_md);
@@ -5243,8 +5291,8 @@ $('#view').addEventListener('click', async e => {
       if (!b.id && !(change.sections || change.checklist || change.attachments)) return toast(L('至少写一节内容、一项清单，或加一个附件'));
       t.disabled = true;
       try {
-        if (!b.id) state.brief = (await api('POST', '/api/briefs', change)).brief;
-        else if (Object.keys(change).length) state.brief = (await api('PATCH', `/api/briefs/${b.id}`, { ...change, if_version: b.version })).brief;
+        if (!b.id) takeBrief(await api('POST', '/api/briefs', change));
+        else if (Object.keys(change).length) takeBrief(await api('PATCH', `/api/briefs/${b.id}`, { ...change, if_version: b.version }));
         state.briefLog = (await api('GET', `/api/briefs/${state.brief.id}`)).log;
       } catch (err) { t.disabled = false; return toast(L('没有保存：') + err.message); }
       state.briefDraft = null; state.editing = false;
@@ -5275,10 +5323,10 @@ $('#view').addEventListener('click', async e => {
       if (!b || !li || state.limited) return;
       const to = TL_NEXT[li.classList.contains('tl-done') ? 'done' : li.classList.contains('tl-now') ? 'now' : 'next'];
       li.className = 'tl-' + to; t.querySelector('svg').innerHTML = TL_ICON[to];   // at once; the page is drawn again from the answer
-      try { const r = await api('PATCH', `/api/briefs/${b.id}`, { mark_steps: [{ step: t.dataset.step, title: t.dataset.what, state: to }] }); if (state.brief === b) state.brief = r.brief; }
+      try { const r = await api('PATCH', `/api/briefs/${b.id}`, { mark_steps: [{ step: t.dataset.step, title: t.dataset.what, state: to }] }); if (state.brief === b) takeBrief(r); }
       catch (err) {
         // Most often the brief was changed elsewhere since this page read it: show what it says now.
-        try { const r = await api('GET', '/api/briefs/' + b.id); if (state.brief === b) state.brief = r.brief; toast(L('没改成：这份资料刚被改过，现在显示的是最新的，请再点一次')); }
+        try { const r = await api('GET', '/api/briefs/' + b.id); if (state.brief === b) takeBrief(r); toast(L('没改成：这份资料刚被改过，现在显示的是最新的，请再点一次')); }
         catch (e) { toast(L('失败：') + err.message); }
       }
       if (state.page === 'brief' && state.brief && state.brief.id === b.id && !state.briefDraft) renderBrief();
@@ -5288,7 +5336,7 @@ $('#view').addEventListener('click', async e => {
       const b = state.brief, c = b.checklist.find(x => x.id === t.dataset.id);
       if (!c) return;
       c.done = !c.done; renderBrief();   // at once; put back if it does not go through
-      try { const r = await api('POST', `/api/briefs/${b.id}/check`, { item: c.id, done: c.done }); if (state.brief === b) state.brief = r.brief; }
+      try { const r = await api('POST', `/api/briefs/${b.id}/check`, { item: c.id, done: c.done }); if (state.brief === b) takeBrief(r); }
       catch (err) { c.done = !c.done; toast(L('失败：') + err.message); }
       if (state.page === 'brief' && state.brief && state.brief.id === b.id) renderBrief();
       return;
@@ -5312,7 +5360,7 @@ $('#view').addEventListener('click', async e => {
       if (act === 'wait-save' && !waiting.on) return toast(L('写上在等谁'));
       t.disabled = true;
       try {
-        state.brief = (await api('PATCH', `/api/briefs/${b.id}`, { waiting })).brief;
+        takeBrief(await api('PATCH', `/api/briefs/${b.id}`, { waiting }));
         state.waitForm = false;
         if (act !== 'wait-save') toast(act === 'wait-asked' ? L('记下了：今天跟进过，天数从今天重新数。') : L('不再等了。'));
         state.briefLog = (await api('GET', `/api/briefs/${b.id}`)).log;
@@ -5327,8 +5375,8 @@ $('#view').addEventListener('click', async e => {
       const b = state.brief, change = t.dataset.act === 'brief-pin' ? { pinned: !b.pinned } : t.dataset.act === 'brief-standing' ? { standing: !b.standing } : { status: t.dataset.status };
       t.disabled = true;
       try {
-        state.brief = (await api('PATCH', `/api/briefs/${b.id}`, change)).brief;
-        if (change.status) toast({ done: L('已完成，记在今天'), archived: L('已归档，记在今天'), active: L('已放回进行中') }[change.status]);
+        takeBrief(await api('PATCH', `/api/briefs/${b.id}`, change));
+        if (change.status) toast({ done: L('已完成，记在今天'), archived: L('已归档，记在今天'), active: L('已放回进行中') }[change.status] + stillLinked(change.status));
         state.briefLog = (await api('GET', `/api/briefs/${b.id}`)).log;
         briefChanged();
       } catch (err) { toast(L('失败：') + err.message); }
