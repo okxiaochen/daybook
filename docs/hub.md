@@ -387,7 +387,9 @@ and the ones that describe one machine (`role`, `host`, `port`).
 text checked to be readable on its background. The stylesheet is written by
 Daybook from those colours. An agent cannot hand in CSS, which could hide or
 disguise what the page asks you to decide; a theme with CSS of your own is
-`daybook theme add`, on the hub.
+`daybook theme add`, on the hub. So is a scene (`--scene`), the background a
+theme may draw behind the page; it is shown in a frame without scripts, network
+or any way to the page, on shared pages too.
 
 **Files.** A model cannot pass a 2 MB PDF through its own output. Call
 `upload_attachment` with only a `name`: the answer has an `upload_url`. Send

@@ -15,6 +15,11 @@ import (
 // styles; most only set the colour variables. A few come built in, and the
 // user's own — usually made by an agent — live in ~/.daybook/themes/<id>.css.
 // The setting `theme` names the one in use; light or dark is `appearance`.
+//
+// A theme may bring a scene: HTML of its own, drawn behind the page, in
+// <id>.scene.html beside the stylesheet. A stylesheet can only restyle what
+// the page has; a scene has elements of its own to draw and move. It is shown
+// in a frame that runs no script, loads nothing and cannot reach the page.
 
 type Theme struct {
 	ID      string `json:"id"`
@@ -22,6 +27,7 @@ type Theme struct {
 	NameZh  string `json:"nameZh,omitempty"`
 	Builtin bool   `json:"builtin"`
 	CSS     string `json:"-"`
+	Scene   bool   `json:"scene,omitempty"`
 	// Colours for the swatch in the theme list, in each mode.
 	Light Swatch `json:"light"`
 	Dark  Swatch `json:"dark"`
@@ -99,7 +105,75 @@ Anything else on the page can be restyled too (fonts, spacing, radius), since
 a theme is ordinary CSS loaded last. The page cannot load anything from the
 internet, so fonts and images must be installed locally or be data: URLs.`
 
+const themeScene = `A scene is what a theme draws behind the page: an HTML fragment with its own
+<style>, SVG and CSS animations, given with --scene. It gets elements of its
+own, so it can do what a stylesheet alone cannot: several things that each move
+by themselves. It fills the window beside the sidebar, and its media queries
+see that width. It is only looked at: no script runs in it, clicks pass through
+it, it loads nothing (images are data: URLs) and it cannot reach the page. The
+text of the page lies on it, so keep the middle calm. <html> has data-dark in
+dark mode. Animate transform and opacity, which cost little, and stop under
+prefers-reduced-motion.`
+
 func themesDir() string { return filepath.Join(homeDir(), "themes") }
+
+func scenePath(id string) string { return filepath.Join(themesDir(), id+".scene.html") }
+
+// sheet is the stylesheet as the page gets it: with a scene, it also says
+// that there is one to show.
+func (t Theme) sheet() string {
+	if !t.Scene {
+		return t.CSS
+	}
+	return t.CSS + "\n:root { --scene: 1; }\n"
+}
+
+// sceneCSP is all a scene may do: draw. Whatever it holds, it has an origin of
+// its own, runs nothing and asks the network for nothing.
+const sceneCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox"
+
+// serveScene sends the scene of the theme in use, as a page of its own.
+func serveScene(w http.ResponseWriter, r *http.Request) {
+	t := activeTheme(loadConfig())
+	raw, err := os.ReadFile(scenePath(t.ID))
+	if !t.Scene || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", sceneCSP)
+	dark := ""
+	if r.URL.Query().Get("dark") == "1" {
+		dark = " data-dark"
+	}
+	_, _ = fmt.Fprintf(w, "<!doctype html><html%s><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><style>:root { color-scheme: light; } :root[data-dark] { color-scheme: dark; } html, body { margin: 0; height: 100%%; overflow: hidden; }</style></head><body>%s</body></html>", dark, raw)
+}
+
+var sceneScript = regexp.MustCompile(`(?i)<script\b`)
+
+// saveScene gives a theme of the user's its scene.
+func saveScene(id, html string) error {
+	if _, ok := userTheme(id); !ok {
+		return fail("see `daybook theme`", "there is no theme %q of yours.", id)
+	}
+	if err := checkScene(html); err != nil {
+		return err
+	}
+	return writeFile(scenePath(id), []byte(strings.TrimSpace(html)+"\n"))
+}
+
+func checkScene(html string) error {
+	switch {
+	case strings.TrimSpace(html) == "":
+		return usageErr("", "the scene is empty.")
+	case len(html) > 1<<20:
+		return usageErr("", "the scene is over 1 MB.")
+	case sceneScript.MatchString(html):
+		return usageErr("move things with CSS animations", "a scene runs no script.")
+	}
+	return nil
+}
 
 var (
 	themeID   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
@@ -138,7 +212,7 @@ func userTheme(id string) (Theme, bool) {
 	if err != nil {
 		return Theme{}, false
 	}
-	t := Theme{ID: id, Name: id, CSS: string(raw)}
+	t := Theme{ID: id, Name: id, CSS: string(raw), Scene: fileExists(scenePath(id))}
 	if m := themeName.FindStringSubmatch(t.CSS); m != nil {
 		t.Name = m[1]
 	}
@@ -270,6 +344,7 @@ func removeTheme(id string) error {
 		}
 		return err
 	}
+	_ = os.Remove(scenePath(id))
 	if cfg := loadConfig(); cfg.Theme == id {
 		cfg.Theme = defaultTheme
 		return saveConfig(cfg)
@@ -361,11 +436,12 @@ func themeCommands() []*Cmd {
 			Path:    []string{"theme", "add"},
 			Summary: "Save a theme of the user's and switch to it.",
 			Discussion: "The id is made from the name unless --id is given. Adding under an existing id replaces that theme, which is how to adjust one: " +
-				"`daybook theme show <id>`, change it, add it again with `--id <id>`.\n\n" + themeVariables,
+				"`daybook theme show <id>`, change it, add it again with `--id <id>`. A scene it has is kept unless --scene gives another.\n\n" + themeVariables + "\n\n" + themeScene,
 			Args: []Arg{{Name: "name", Summary: "Name shown in the theme list, in any language."}},
 			Opts: []Opt{
 				{Name: "css", Value: "css", Summary: "The theme."},
 				{Name: "file", Value: "path", Summary: "Read the theme from a file. `-` reads stdin."},
+				{Name: "scene", Value: "path", Summary: "A file with the scene to draw behind the page: HTML and CSS, no script."},
 				{Name: "id", Value: "id", Summary: "File id: lowercase letters, digits, dashes."},
 				{Name: "no-use", Summary: "Save it without switching to it."},
 			},
@@ -375,9 +451,25 @@ func themeCommands() []*Cmd {
 				if err != nil {
 					return nil, "", err
 				}
+				scene := ""
+				if c.Has("scene") {
+					raw, err := os.ReadFile(expandPath(c.Str("scene")))
+					if err != nil {
+						return nil, "", fail("", "cannot read the scene: %v", err)
+					}
+					scene = string(raw)
+					if err := checkScene(scene); err != nil {
+						return nil, "", err
+					}
+				}
 				id, err := saveUserTheme(c.Str("id"), c.Arg(0), css)
 				if err != nil {
 					return nil, "", err
+				}
+				if c.Has("scene") {
+					if err := saveScene(id, scene); err != nil {
+						return nil, "", err
+					}
 				}
 				text := "Saved theme " + id + ".\n"
 				if !c.Has("no-use") {
@@ -393,10 +485,18 @@ func themeCommands() []*Cmd {
 			Path:    []string{"theme", "show"},
 			Summary: "Print a theme's CSS, to base a new one on it.",
 			Args:    []Arg{{Name: "id", Summary: "Theme id."}},
+			Opts:    []Opt{{Name: "scene", Summary: "Print its scene instead."}},
 			Run: func(c *Ctx) (any, string, error) {
 				t, ok := findTheme(c.Arg(0))
 				if !ok {
 					return nil, "", fail("see `daybook theme`", "there is no theme %q.", c.Arg(0))
+				}
+				if c.Has("scene") {
+					raw, err := os.ReadFile(scenePath(t.ID))
+					if !t.Scene || err != nil {
+						return nil, "", fail("", "the theme %q has no scene.", t.ID)
+					}
+					return map[string]any{"ok": true, "id": t.ID, "name": t.Name, "scene": string(raw)}, string(raw), nil
 				}
 				css := t.CSS
 				if css == "" {
@@ -430,8 +530,9 @@ func themeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /theme.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = io.WriteString(w, activeTheme(loadConfig()).CSS)
+		_, _ = io.WriteString(w, activeTheme(loadConfig()).sheet())
 	})
+	mux.HandleFunc("GET /theme/scene", serveScene)
 	mux.HandleFunc("GET /api/themes", func(w http.ResponseWriter, r *http.Request) {
 		cfg := loadConfig()
 		sendJSON(w, 200, map[string]any{"active": activeTheme(cfg).ID, "appearance": cfg.Appearance, "themes": listThemes()})

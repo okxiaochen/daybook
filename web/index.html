@@ -29,6 +29,13 @@
     display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 100%;
   }
   aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  /* What a theme draws behind the page (theme.go), beside the sidebar. */
+  html.scene { background: var(--bg); }
+  html.scene body { background: transparent; }
+  #scene { position: fixed; z-index: -1; top: 0; left: 220px; width: calc(100% - 220px); height: 100%; border: 0; pointer-events: none; }
+  html.nosb #scene, body.shared #scene { left: 0; width: 100%; }
+  @media (max-width: 900px) { #scene { left: 0; width: 100%; } }
+  @media print { #scene { display: none; } }
   .brand { position: relative; padding: 18px 18px 10px; font-weight: 650; font-size: 17px; letter-spacing: .2px; }
   /* The sidebar's own button puts it away, the one left in the corner of the
      page brings it back. On a narrow window, where it is a drawer, the first
@@ -2565,6 +2572,22 @@ function clearNav() { $('#nav-status').classList.remove('on'); $('#nav-config').
 
 // Swaps the theme stylesheet in place, so a new theme shows without a reload.
 function reloadTheme() { $('link[href^="/theme.css"]').href = '/theme.css?' + Date.now(); }
+// The scene a theme brings, in a frame behind the page. The stylesheet says
+// whether there is one; a shared page asks for both under its own link.
+function showScene() {
+  const on = getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() === '1', old = $('#scene');
+  if (old) old.remove();
+  document.documentElement.classList.toggle('scene', on);
+  if (!on) return;
+  const f = document.createElement('iframe');
+  f.id = 'scene'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.setAttribute('sandbox', ''); f.referrerPolicy = 'no-referrer';
+  f.src = themeLink.getAttribute('href').replace(/theme\.css.*$/, 'theme/scene') + (document.documentElement.hasAttribute('data-dark') ? '?dark=1' : '');
+  document.body.appendChild(f);
+}
+const themeLink = $('link[href*="theme.css"]');
+showScene();
+themeLink.addEventListener('load', showScene);
+new MutationObserver(showScene).observe(document.documentElement, { attributeFilter: ['data-dark'] });
 
 // One theme in the settings list: a round swatch of its background and
 // accent in the current mode, and its name.

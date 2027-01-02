@@ -238,6 +238,8 @@ assistant replies, tool output or file contents.
   a new one ("make a mint green theme"). From a terminal:
   `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
   '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
+  A theme can also draw a moving background of its own behind the page, with
+  `--scene <file>`: HTML and CSS, shut in a frame that runs no script.
 - Leave a folder out entirely: `daybook config add exclude ~/personal`
 - Add material from other tools (merge requests, tickets, documents) with a
   script of your own that prints one JSON object per line:

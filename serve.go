@@ -301,7 +301,7 @@ func newServer(port int) http.Handler {
 	for _, p := range []string{"GET /{$}", "GET /day/{date}", "GET /journal", "GET /journal/{date}", "GET /project/{name...}", "GET /review/{period}", "GET /status", "GET /settings", "GET /search", "GET /analysis", "GET /inbox", "GET /brief/{id}", "GET /boards", "GET /boards/{part}", "GET /board/{id}", "GET /tags", "GET /tag/{tag}"} {
 		hub.shell(p, page)
 	}
-	for _, p := range []string{"GET /theme.css", "GET /favicon.png", "GET /sw.js", "GET /manifest.webmanifest"} {
+	for _, p := range []string{"GET /theme.css", "GET /theme/scene", "GET /favicon.png", "GET /sw.js", "GET /manifest.webmanifest"} {
 		hub.shells[p] = true
 	}
 

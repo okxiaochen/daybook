@@ -125,6 +125,7 @@ the release notes and does not publish a version without one.
 - 资料页上可以直接拖动分类的标题来调整顺序（手机上长按再拖），松手自动保存，侧边栏跟着变，不用再进“分类”里改。
 - 电脑上侧边栏的字小了一号，行也更紧凑，一屏能看到更多；手机上不变。
 - 资料页更宽敞：内容短的资料不再在旁边列目录，整页都留给正文；长资料的正文也更宽。表格占满整个宽度，文字会自动换行，列太多、太窄时才需要左右滑。顶部栏切换资料的列表按分类分组，正在看的那份整行高亮。
+- 皮肤可以自带会动的背景：`daybook theme add <名字> --file <css> --scene <html>`，里面用 HTML、SVG 和 CSS 动画画什么都行，显示在内容后面，分享出去的页面也有。它关在一个单独的框里，不能运行脚本、不能联网，也碰不到页面上的内容。
 - 列表里的资料如果清单还没勾完，会用醒目的标签写出还剩几项待办，不再只是一个灰色的“0/3”。
 - 列表里资料下面的话题标签可以点了，点一下打开那个话题的页面。
 
@@ -246,6 +247,7 @@ the release notes and does not publish a version without one.
 - On the page of briefs a kind is moved by dragging its heading (on a phone, hold it a moment first). The order is saved when you let go and the sidebar follows; there is no need to open Kinds for it.
 - On a computer the sidebar is set in smaller type with tighter rows, so more of it fits; on a phone it stays as it was.
 - A brief has more room: a short one no longer lists its contents beside it and keeps the whole page for its text, and a long one is wider. Tables take the full width and wrap, and scroll sideways only when the columns would get too narrow. The list for switching briefs in the bar is grouped by kind, with the one being read highlighted.
+- A theme can bring a moving background: `daybook theme add <name> --file <css> --scene <html>`, drawn with HTML, SVG and CSS animations behind the page, on shared pages too. It is shut in a frame of its own: no script, no network, no way to what is on the page.
 - A brief in a list whose checklist is not finished says how many items are left in a mark that stands out, where it used to be a grey “0/3”.
 - The topics under a brief in a list can be clicked: each opens its page.
 

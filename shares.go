@@ -377,7 +377,7 @@ func shareRoutes(mux *hubMux) {
 		}
 		// The page, with its stylesheet and icon asked for under the link:
 		// the usual addresses need a sign-in.
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'")
 		page := bytes.Replace(indexHTML, []byte(`<link rel="stylesheet" href="/theme.css">`), []byte(`<link rel="stylesheet" href="/s/`+secret+`/theme.css"><meta name="robots" content="noindex">`), 1)
 		page = bytes.Replace(page, []byte(`<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`), nil, 1)
 		page = bytes.Replace(page, []byte(`<link rel="icon" type="image/png" href="/favicon.png?v=2">`), []byte(`<link rel="icon" type="image/png" href="/s/`+secret+`/favicon.png">`), 1)
@@ -392,7 +392,15 @@ func shareRoutes(mux *hubMux) {
 			return
 		}
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		_, _ = io.WriteString(w, activeTheme(loadConfig()).CSS)
+		_, _ = io.WriteString(w, activeTheme(loadConfig()).sheet())
+	})
+	mux.open("GET /s/{secret}/theme/scene", func(w http.ResponseWriter, r *http.Request) {
+		headers(w)
+		if _, ok := findShare(r.PathValue("secret")); !ok {
+			http.NotFound(w, r)
+			return
+		}
+		serveScene(w, r)
 	})
 	mux.open("GET /s/{secret}/favicon.png", func(w http.ResponseWriter, r *http.Request) {
 		headers(w)
