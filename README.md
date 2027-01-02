@@ -1,289 +1,149 @@
-# Daybook
+<p align="center"><img src="docs/icon.png" width="128" alt=""></p>
+<h1 align="center">Daybook</h1>
+<p align="center">A work journal that writes itself, and a place for what your AI prepares for you.</p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
-A work journal that writes itself. It collects what you did on every machine —
-Claude Code, Codex and Cursor sessions, git commits, Lark calendar, tasks finished in Cadence —
-and writes one Markdown report per day.
+<p align="center"><img src="docs/en-demo.gif" width="800" alt="A 19-second tour of Daybook: the home page, a day's report, a trip brief being ticked off, a board of numbers, and a theme with a moving background"></p>
 
-One Go binary, no dependencies. A Mac is the **hub**: it collects, writes the
-reports and serves a local web page. Any other machine is a **collector** the
-hub reaches over ssh; nothing is configured there by hand.
+By the end of the day, what you did is spread over coding sessions, commits and a calendar. Daybook collects it from every machine you work on and writes one short report a day. It also keeps what your AI makes for you to use later, such as a packing list, a plan or a chart, and opens it on your phone.
 
-It also keeps what an AI prepares for you to use elsewhere (**briefs**), what
-your machines and agents need to agree on (**state**), and the handful of
-numbers you look at every day (**boards**) — all of it open to any agent over
-MCP, and to you from a phone. The hub can live on a small server of your own
-instead of the Mac, so that it answers with every computer switched off.
+It is one program with no dependencies, and your data is plain files on a computer of yours.
 
-![A day's report on the local page](docs/day-light.png)
+## Features
 
-| Each project's roadmap and timeline | Dark mode follows the system |
-|---|---|
-| ![Project page](docs/project.png) | ![Dark mode](docs/day-dark.png) |
+- **A report every day.** Daybook reads your Claude Code, Codex and Cursor sessions, git commits, Lark calendar and the tasks you finished in Cadence, and writes them up by project, with the time spent and what is left open.
+- **All your machines in one report.** Your Mac collects from other Macs and Linux machines over ssh.
+- **Your edits stay.** Change a report and Daybook never rewrites it. What arrives later is added at the end.
+- **Projects and reviews.** Each project has a roadmap and a timeline. A month, a quarter or a year is written up when you ask.
+- **Themes.** Light and dark follow your system. Pick another color, or have your AI make a theme.
+- **English and Chinese.** The page, the menu bar app and the reports come in both.
 
-<sub>Screenshots use made-up demo data.</sub>
+### New in the beta
+
+These are in the beta of 0.1.26, and not yet in the finished version. See [Install](#install) for how to get it.
+
+- **Briefs.** Your AI files a list, a trip or the steps of an installation, and you open it on your phone. Tick items off, see what is still to pay, copy an order number with a tap, or hold a page up in large type at a counter.
+- **Briefs that know each other.** Link one to another and both show it. Sort them into kinds of your own and give them topics.
+- **Boards.** The few numbers you look at every day, with their history. Ask your AI for a chart, and it keeps itself up to date.
+- **Who is using what.** A project claims a test environment or a port, and every machine and agent sees who has it.
+- **A private journal.** Drop in a line, photos or a recording during the day, and write it up later, or have your AI do it in your voice. It is kept apart from the work reports.
+- **Share links.** Give somebody one brief, journal entry or report. They need no account, see nothing else, and you can take the link back.
+- **Open to your AI.** Claude and other agents connect over MCP. You choose what each may read and change, and every change is logged.
+- **Always on, if you like.** Put Daybook on a small server of your own, and it answers your phone with every computer switched off.
+- **Backgrounds that move.** A theme can draw its own scene behind the page.
+
+<p align="center"><img src="docs/en-day.png" width="800" alt="A day's report: a summary, what was done in each project with the time spent, and what is left open"></p>
+
+<p align="center"><img src="docs/en-brief.png" width="800" alt="A brief for a weekend trip, with a checklist and a timeline"></p>
+
+<p align="center"><img src="docs/en-phone.png" width="560" alt="The same brief on a phone, and its reservation held up in large type"></p>
+
+<p align="center"><img src="docs/en-board.png" width="800" alt="A board with four numbers, a calendar of visitors, a bar chart of orders, and who holds the test environment"></p>
+
+<p align="center"><img src="docs/en-project.png" width="800" alt="A project's page with its roadmap and timeline"></p>
+
+<p align="center"><img src="docs/en-dark.png" width="800" alt="The home page in dark mode"></p>
+
+<p align="center"><img src="docs/en-theme.png" width="800" alt="A theme made by a user, with plankton and sea plants moving behind the page"></p>
+
+<p align="center"><sub>All pictures use made-up data. The deep-sea theme is an example and does not come with Daybook; its plankton photos are by NOAA, in the public domain.</sub></p>
 
 ## Install
 
-On the Mac that will be the hub:
+You need macOS 13 or later. Run this in Terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/okxiaochen/daybook/main/install.sh | sh
 ```
 
-That puts `Daybook.app` in `/Applications`, links `daybook` into
-`~/.local/bin`, registers the daily run and the web page with launchd, and
-installs a Claude Code skill so agents know the tool. Reports are then at
-<http://daybook.localhost:7788>, and the menu bar has a place to jot a note.
-Add `-s -- --cli` after `sh` for the command-line tool without the app.
+For the beta, with everything above:
 
-Or download `Daybook-<version>-macOS.zip` from the releases page, move the app
-to `/Applications` and open it once (right-click → Open the first time: it is
-not notarised).
+```sh
+curl -fsSL https://raw.githubusercontent.com/okxiaochen/daybook/main/install.sh | sh -s -- --beta
+```
+
+This installs Daybook.app and the `daybook` command, and sets up the daily report. Open <http://daybook.localhost:7788> to see it. If you already have Daybook, switch to the beta under **Settings → Version**.
+
+The reports are written by an AI command line you are signed in to, [Claude Code](https://claude.com/claude-code) unless you choose another. Without one, a report is a plain outline of what was collected.
+
+**Without Terminal.** Download the zip from the [latest release](https://github.com/okxiaochen/daybook/releases/latest), move Daybook to your Applications folder and open it. macOS blocks it the first time because it isn't notarized by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+**On a server.** [docs/self-hosting.md](docs/self-hosting.md) puts Daybook on Fly.io with one command, or on any Linux machine. This needs the beta.
 
 ### Install with an AI agent
 
-Tell your agent: *"Install Daybook from https://github.com/okxiaochen/daybook
-and set it up."* Everything below is for the agent.
+Tell your agent: *"Install Daybook from https://github.com/okxiaochen/daybook and set it up."* The steps below are for the agent.
 
-1. Run the install command above. It asks nothing.
-2. Run `daybook doctor --json`. Each entry with `"state": "problem"` has a
-   `fix`: run it, then run doctor again until none are left. `off` is fine —
-   it is a source this machine does not have.
-3. Run `daybook doctor --model` once. It sends a one-line prompt through the
-   configured AI command line and proves reports can be written. If `claude`
-   is not what the user runs, set theirs with
-   `daybook config set summarizer_cmd "<command>"` (and `review_cmd`); it
-   must read the prompt on stdin and print only the answer.
-4. Ask the user only what cannot be found out: whether they work on other
-   machines (`daybook remote add user@host` for each; ssh must already work
-   without a password), and whether to log in to Lark (`lark-cli auth login`)
-   for calendar events.
-5. Leave every other setting at its default. `daybook config list --json`
-   shows each default and why; `daybook schema` lists every command.
+1. Run the install command above, the beta one if the user wants briefs, boards or MCP. It asks nothing.
+2. Run `daybook doctor --json`. Each entry with `"state": "problem"` has a `fix`: run it, then run doctor again until none are left. `off` is fine. It is a source this machine does not have.
+3. Run `daybook doctor --model` once. It sends a one-line prompt through the configured AI command line and proves reports can be written. If `claude` is not what the user runs, set theirs with `daybook config set summarizer_cmd "<command>"` (and `review_cmd`). It must read the prompt on stdin and print only the answer.
+4. Ask the user only what cannot be found out: whether they work on other machines (`daybook remote add user@host` for each; ssh must already work without a password), and whether to log in to Lark (`lark-cli auth login`) for calendar events.
+5. Leave every other setting at its default. `daybook config list --json` shows each default and why, and `daybook schema` lists every command.
 
-## Updates
+## Use
 
-Daybook checks GitHub for a newer release once a day and says so on the page
-and in the menu bar; installing is one click, or `daybook update install`.
-The download must carry a signature from the Daybook release key, the version
-being replaced is kept in `~/.daybook/backup` (the last two are), and reports and settings are
-not touched. Remote collectors are upgraded on the next pull.
-`daybook config set update_check off` stops the checking.
+Nothing is required: the report is written every day at 18:30, and days that were missed are filled in.
 
-New features are tried in beta versions first. To receive them, pick Beta
-under Settings → Version, or run `daybook config set update_channel beta`.
-Betas use the same reports and settings, and the finished version is offered
-when it comes out. Going back to stable does not downgrade by itself: the next
-stable version is offered, or run the install command again to get the current
-one now.
+| To | Do this |
+|---|---|
+| Read a report | Open <http://daybook.localhost:7788>, or run `daybook show yesterday` |
+| Add something that isn't on the computer | Write a line on the home page or in the menu bar app, or run `daybook note "…"` |
+| Correct a report | Click **Edit** on its page |
+| Change when reports are written | `daybook config set report_times 18:30,22:30` |
+| Say how reports should read | Write it in **Settings**, or run `daybook instructions --set "…"` |
+| Add another machine | `daybook remote add user@host` |
+| Leave a folder out | `daybook config add exclude ~/personal` |
+| Add material from another tool | `daybook source add` with a script of yours |
+| Change the look | **Settings → Appearance**, or ask your AI for a theme |
+| Find out what is wrong | `daybook doctor` |
 
-Add a remote machine (Linux or Mac) from the hub:
+In the beta:
 
-```sh
-daybook remote add me@devbox
-```
+| To | Do this |
+|---|---|
+| Have your AI file a brief | Ask it: "make this a brief in Daybook" |
+| Connect an AI on another machine or in the cloud | **Settings → Agents** |
+| Open Daybook on your phone | On your own network, run `daybook config set listen lan`, then `daybook access`. From anywhere, [put it on a server](docs/self-hosting.md). |
+| Show somebody one page | Click **Share** on it |
+| Put a chart on the home page | Ask your AI, e.g. "show last month's visitors as a heatmap" |
+| Take a shared environment | `daybook state claim test-env/staging --by my-project` |
+| Save or move everything | `daybook backup`, and `daybook restore` on the other machine |
 
-`ssh me@devbox` must work without a password prompt. The collector is copied
-over, set up, and replaced automatically whenever the hub is upgraded.
+[docs/usage.md](docs/usage.md) has the commands and details, and [docs/hub.md](docs/hub.md) is the reference for agents and scripts.
 
-## Daily use
+## Privacy
 
-Nothing is required: the report is written every day at 18:30, and each run
-also fills in days that were missed and material that arrived late. Once a
-day is over, shortly after midnight or when the computer is next on, its
-report is brought up to date with what was done after it was written. Until
-then the report's page says how much is not in it yet, and "Update" writes
-it in.
+**What is sent to an AI.** Collecting uses no AI. To write a report, Daybook sends one prompt through your own AI command line. It holds the prompts you typed and the first prompt of automatic agent runs (each cut to 300 characters), commit subjects, calendar titles and times, finished tasks, your notes, and whatever your own source scripts print. It never holds the assistant's replies, tool output or what is in your files. To use no AI at all, run `daybook config set summarizer_cmd none`.
 
-```sh
-daybook config set report_times 18:30,22:30  # a first draft, and a late update
-daybook config set run_on_login on           # catch up at login if a time was missed
-```
+**Where your data is.** Everything is in `~/.daybook`, as plain files. There is no account and no analytics. If you put Daybook on a server, the data is on that server, in your own account.
 
-```sh
-daybook note "Design review, agreed to drop the v1 API" # material for the report
-daybook show yesterday
-daybook edit --find "fixed the bug" --replace "found the cause; fix not merged"
-daybook build --from 2026-12-14 --to 2026-12-16        # any past days
-```
+**Who can open it.** Only your own computer, unless you let in other devices. Those need a link or a passkey from you. An agent reaches only what you allowed, and can't read the journal unless you said so.
 
-A report you edited — on the page or with `daybook edit` — is never rewritten.
-Material that arrives later is appended to it.
+**Network.** Daybook checks GitHub for updates, which you can turn off. In the beta, it asks [Open-Meteo](https://open-meteo.com/) when you add a place or the weather to your journal, and reads the sources of numbers you enabled. The page itself loads nothing from other sites.
 
-The page opens on a home view: anything that needs attention (a failed or
-missed run, a machine that stopped syncing, a finished month without a review),
-what the last report left open, today so far, this week against the same days
-last week, and the latest reports. It calls no model.
+## Limits
 
-Under Reviews, a month, a quarter or a year is written up when you ask for it.
-A year can also have a letter, written freely from everything on record, which
-can be shared as a picture (`daybook summary letter 2026 --write`).
-What matters most may be on no record; `--note` adds it in your own words.
-
-## Briefs
-
-A brief is something an AI prepared for you to use somewhere else: a shopping
-list with a page to show the shop assistant, a return with its labels and
-deadline, the steps of an installation. The AI files it; you open it on the
-page (a phone is the usual place), tick its items, download or print its
-files, hold a section up full screen in large type, and put it away when you
-are done. It then belongs to that day, and search still finds it — "which
-cabin filter did I buy last time".
-
-When there are many, sort them into kinds of your own making (records,
-plans, trips, errands): the page groups them, finished errands fold away,
-and the home page lists only the ones that want something from you. An AI
-puts a brief into a kind you have and cannot add one.
-
-An agent on the same computer files one with `daybook brief add`. An agent
-anywhere else does it over MCP, with a token you make for it in Settings →
-Agents; see [For agents](#for-agents).
-
-## State
-
-Something only one project can use at a time — a shared sequence, a port, a
-staging environment — is claimed, and every machine and agent sees who has
-it:
-
-```sh
-daybook state claim shared-sequence/Q --by project-x --note "load test until Friday"
-daybook state get shared-sequence/Q        # on any machine: who holds it, since when
-daybook state release shared-sequence/Q --by project-x
-```
-
-A second claim is refused and names the holder. Values without a holder are
-`daybook state set env/staging '{"branch": "main"}'`. Every change is kept as
-history.
-
-## Numbers and boards
-
-A board shows the numbers you care about, from wherever they live. Tell
-Daybook where to read them (an address that answers JSON, a page, a command
-of yours), or report them yourself:
-
-```sh
-daybook metric snapshot "Project A" "DAU=12345, Conversion=4.8%"
-daybook metric source add '{"name": "Project A", "kind": "url_json", "schedule": "daily 08:00",
-  "source_url": "https://stats.example.com/dash/a",
-  "recipe": {"endpoint": "https://stats.example.com/api/summary",
-             "extract": [{"label": "DAU", "path": "$.data.dau"}]}}'
-```
-
-Each reading is kept, so a dashboard that only shows the present still gets
-a history here: the card shows the change since last time, links to the
-original, and says so when a reading failed instead of showing old numbers
-as new. A source inside your company network is read by a machine that can
-reach it, which sends only the numbers.
-
-Charts are made by asking: "put project A's DAU of the last 30 days on my
-home page as a heatmap". The agent writes a small description of the chart,
-previews it, and saves it; from then on it draws itself from new data.
-`daybook widget add --help` has the format.
-
-## Other devices
-
-`daybook config set listen lan` lets devices on your network in, with the
-link `daybook access` prints. For a phone anywhere, an agent in the cloud,
-and reports that are written while the Mac sleeps, put the hub on a server:
-[docs/self-hosting.md](docs/self-hosting.md). `deploy/fly.sh <name>` does it
-in one command on Fly.io, in your own account. Machines then send to it
-(`daybook device add` there, `daybook join` here) instead of being pulled
-over ssh, and `daybook backup` / `daybook restore` move what you already
-have.
-
-## For agents
-
-Every command is non-interactive and takes `--json`; errors are JSON on stderr
-with a `hint` naming the fix. `daybook schema` prints the whole command surface.
-`daybook doctor --json` lists each problem with the command that fixes it, and
-`daybook config list --json` lists every setting.
-
-An agent that is not on this computer talks to Daybook over MCP, at `/mcp`,
-with a token:
-
-```sh
-daybook token add muse --scope briefs:write    # prints the token once
-claude mcp add --transport http daybook http://localhost:7788/mcp \
-  --header "Authorization: Bearer dbk_…"
-```
-
-A connector that only takes an address (claude.ai and the like) signs in by
-itself: it sends you to an approval page on your hub, where you choose what
-it may do. That needs the hub at an HTTPS address.
-
-A token reaches only what its scopes name (`briefs`, `days`, `state`,
-`metrics`, `boards`; read or write), never the settings page, and what it
-changes is logged under its name (`daybook audit`).
-The tools file and update briefs, claim and release state, report and query
-numbers, propose sources, build boards, and, with the `admin` scope you
-have to name on purpose, ask one of your machines for a short list of jobs
-that the person there allows first. None runs a command. What makes
-Daybook fetch something on a schedule or touch a machine starts only with
-your own click. [docs/hub.md](docs/hub.md) is the contract: tools, REST
-routes, scopes, what collectors send, and what is on disk.
-
-## What is sent to a model
-
-Collection calls no model. On each scheduled run, for a day that has new
-material, one prompt goes to `claude -p --model haiku` (your existing Claude Code login; no
-API key). It contains only: the prompts *you* typed, cut to 300 characters;
-the first prompt of each non-interactive agent run, cut the same way; commit
-subjects; calendar titles and times; finished task titles; your notes. Never
-assistant replies, tool output or file contents.
-
-- Say how reports should be written (template, grouping, what to leave out):
-  `daybook instructions --set "..."`, or the settings page. It is added to the
-  built-in rules and wins where they disagree.
-- Change how the page looks: pick a theme in settings, or have your AI make
-  a new one ("make a mint green theme"). From a terminal:
-  `daybook theme`, `daybook theme use ocean`, `daybook theme add <name> --css
-  '<css>'`, and `daybook config set appearance dark` (or `light`, `auto`).
-  A theme can also draw a moving background of its own behind the page, with
-  `--scene <file>`: HTML and CSS, shut in a frame that runs no script.
-- Leave a folder out entirely: `daybook config add exclude ~/personal`
-- Add material from other tools (merge requests, tickets, documents) with a
-  script of your own that prints one JSON object per line:
-  `{"id": "...", "t": "...", "kind": "...", "project": "...", "text": "..."}`.
-  `daybook source add --help` has the whole format, `daybook source test
-  <script>` shows what a report would get from it, `daybook source add
-  <script>` turns it on, and `daybook source list` shows every source. What it
-  prints is sent to the model as part of the day's material.
-- Use another AI command line or a wrapper — anything that reads the prompt on
-  stdin and prints only the answer: `daybook config set summarizer_cmd "<cmd>"`,
-  then `daybook doctor --model` to prove it works. It runs under `sh -c`, so it
-  must be an executable on PATH or an absolute path, not a shell alias.
-- Use no model at all: `daybook config set summarizer_cmd none`
-
-## Where things are
-
-Everything lives in `~/.daybook`: `config.json`, `days/<date>/report.md`
-beside the per-machine records it was built from, `briefs/` with their
-`attachments/`, `states/`, `metrics/`, `snapshots/` and `boards.json`. They
-are plain files; `daybook backup` puts them in one archive, which is also
-the export. Sources are detected at run
-time and skipped when absent — `daybook doctor` shows which are in use.
+- It is for one person. There are no accounts for a team and no hosted version.
+- On a phone it is a web page you add to the home screen, without push notifications.
+- The app needs a Mac. Linux can be a machine that is collected from or, in the beta, the server. There is no Windows version.
+- Time spent is an estimate from when you typed and committed.
+- It keeps no to-do list. That belongs in your task manager.
+- What is on a server of yours is not end-to-end encrypted.
 
 ## Build from source
 
+You need Go, and Xcode or its Command Line Tools for the app.
+
 ```sh
+git clone https://github.com/okxiaochen/daybook.git
+cd daybook
 make test     # vet and unit tests
-make dist     # archives in dist/, for macOS and for Linux
-make app      # dist/Daybook.app
 make install  # install on this machine
+make app      # dist/Daybook.app
+make dist     # archives for macOS and Linux
 ```
 
-To publish: `scripts/release.sh 0.2.0` builds and signs the app and the
-archives into `build/release/0.2.0`; add `--publish` to tag and create the
-GitHub release. Publishing needs a section for the version in `CHANGELOG.md`,
-in Chinese and English, which opens the release notes. `0.2.0-beta.1` publishes
-a beta from the section for `0.2.0`; only machines on the beta channel see it.
-The signing key is `~/.config/daybook/release-key`, made once
-with `swift scripts/sign-release.swift keygen`; its public half is pinned in
-`update.go`. Losing it means installed copies can no longer be updated in
-place, so keep a copy somewhere safe.
-
-`DAYBOOK_HOME` moves the data folder, which is how to try things without
-touching a real installation.
+Set `DAYBOOK_HOME` to another folder to try things without touching your real data. Publishing is described in [docs/releasing.md](docs/releasing.md).
 
 ## License
 
